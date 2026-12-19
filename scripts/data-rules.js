@@ -112,6 +112,28 @@ function ApplyPokemonReleaseReviews(pokemon, announced = [], manifest = {}) {
     return pokemon;
 }
 
+function VerifiedSuperMegaRaid(entry, manifest) {
+    return manifest.superMegaRaids?.find(review => PokemonAuditRuleMatches(review, entry)
+        && review.tier === entry.raid_tier && review.status === 'verified'
+        && review.sources?.some(url => /^https:\/\//.test(url)));
+}
+
+// A feed promotion can mean only a level unlock. Keep unreleased projections
+// and research-only raid debuts separate from the released boss roster.
+function ReviewMegaRaidTier(entry, manifest) {
+    if (!IsRaidBossReleased(entry) || !/^Mega(?:Y|Z)?$/.test(entry.form)
+            || ![8, 9].includes(entry.raid_tier) || VerifiedSuperMegaRaid(entry, manifest)) return;
+    const fields = ['raid_tier'];
+    if (typeof entry.super_max_released !== 'boolean') {
+        entry.super_max_released = IsSuperMaxAvailable(entry);
+        fields.push('super_max_released');
+    }
+    entry.raid_tier = entry.raid_tier === 9 || entry.class === 'POKEMON_CLASS_LEGENDARY' ? 6 : 4;
+    const key = 'unconfirmed-super-mega';
+    if (!entry._auditCorrections?.some(change => change.key === key))
+        entry._auditCorrections = [...(entry._auditCorrections || []), {key, fields}];
+}
+
 /** Apply narrow, documented corrections before preview patches, preserving raw source data. */
 function ApplyPokemonAuditOverrides(pokemon, manifest = {}) {
     for (const entry of pokemon) {
@@ -128,6 +150,7 @@ function ApplyPokemonAuditOverrides(pokemon, manifest = {}) {
             }
             if (applied.length) entry._auditCorrections = [...(entry._auditCorrections || []), {key: rule.key, fields: applied}];
         }
+        ReviewMegaRaidTier(entry, manifest);
         for (const rule of manifest.restrictions || []) {
             if (PokemonAuditRuleMatches(rule, entry)) {
                 entry._raidRestriction = rule.reason;

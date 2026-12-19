@@ -567,6 +567,7 @@
         "projected": "Proyectado",
         "verified": "Historial verificado",
         "announced": "Incursión anunciada",
+        "unconfirmed-super-mega": "Se usa el perfil normal hasta confirmar la aparición en una supermegaincursión",
         "source-tag": "Etiqueta original; historial no verificado",
         "projected-stats": "Estadísticas proyectadas; valores finales de GO sin confirmar",
         "game-data-placeholder": "Estadísticas del Game Master; movimientos provisionales",

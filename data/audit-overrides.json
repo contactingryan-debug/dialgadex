@@ -728,6 +728,62 @@
             ]
         }
     ],
+    "superMegaRaids": [
+        {
+            "id": 36,
+            "form": "Mega",
+            "tier": 8,
+            "status": "verified",
+            "sources": [
+                "https://www.pokemongo.com/en/news/clefable-super-mega-raid-day-2026"
+            ]
+        },
+        {
+            "id": 150,
+            "form": "Mega",
+            "tier": 9,
+            "status": "verified",
+            "sources": [
+                "https://www.pokemongo.com/en/news/mega-mewtwo-gofest-2026"
+            ]
+        },
+        {
+            "id": 150,
+            "form": "MegaY",
+            "tier": 9,
+            "status": "verified",
+            "sources": [
+                "https://www.pokemongo.com/en/news/mega-mewtwo-gofest-2026"
+            ]
+        },
+        {
+            "id": 398,
+            "form": "Mega",
+            "tier": 8,
+            "status": "verified",
+            "sources": [
+                "https://www.pokemongo.com/en/news/staraptor-super-mega-raid-day-2026"
+            ]
+        },
+        {
+            "id": 478,
+            "form": "Mega",
+            "tier": 8,
+            "status": "scheduled",
+            "sources": [
+                "https://www.pokemongo.com/en/news/froslass-super-mega-raid-day-2027"
+            ]
+        },
+        {
+            "id": 609,
+            "form": "Mega",
+            "tier": 8,
+            "status": "verified",
+            "sources": [
+                "https://www.pokemongo.com/en/news/chandelure-super-mega-raid-day-2026"
+            ]
+        }
+    ],
     "releaseReviews": [
         {
             "key": "mega-clefable-release",

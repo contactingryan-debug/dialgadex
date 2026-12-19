@@ -567,6 +567,7 @@
         "projected": "Projected",
         "verified": "Verified raid history",
         "announced": "Announced raid",
+        "unconfirmed-super-mega": "Using the regular raid profile until a Super Mega raid appearance is confirmed",
         "source-tag": "Upstream tag; history not independently verified",
         "projected-stats": "Projected stats; final GO values unconfirmed",
         "game-data-placeholder": "Game Master stats; placeholder moves",

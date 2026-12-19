@@ -16,7 +16,7 @@ let jb_catch_profiles;
 let jb_future_moves = [];
 const CATCH_XL_URL = 'data/catch-xl-profiles.json?v=ebb12b28669b';
 const PLUS_PREDICTIONS_URL = 'data/plus-move-projections.json?v=020149956aa7';
-const AUDIT_MANIFEST_URL = 'data/audit-overrides.json?v=f84e958146aa';
+const AUDIT_MANIFEST_URL = 'data/audit-overrides.json?v=167a805640b0';
 
 // The refresh job publishes one complete, checked battle dataset beside both boards.
 const GAME_DATA_URL = 'https://raw.githubusercontent.com/contactingryan-debug/dialgadex/leaderboard-data/game-data.json.gz';
@@ -140,6 +140,24 @@ async function LoadBattleData() {
     return {origin:{kind:'fallback'}, data:Object.fromEntries(BATTLE_FILES.map((k,i) => [k,files[i]]))};
 }
 
+// Only a reviewed raid event can use the existing date, roster and Game Master
+// release gate. Never promote from an announced patch or fallback feed.
+function ConfirmScheduledRaids(audit, origin, roster) {
+    if (origin.kind !== 'master') return audit;
+    const {forms} = BattleReleasePlan();
+    const superMegaRaids = (audit.superMegaRaids || []).map(review => {
+        if (review.status !== 'scheduled') return review;
+        const gate = forms.find(rule => rule.key === PokemonDataKey(review));
+        const boss = roster.find(p => PokemonAuditRuleMatches(review, p));
+        if (gate?.move && Date.parse(origin.resources?.committedAt) >= Date.parse(gate.since)
+                && IsRaidBossReleased(boss) && boss.raid_tier === review.tier
+                && boss.super_max_released === true && boss.temp_cm?.includes(gate.move))
+            return {...review, status:'verified'};
+        return review;
+    });
+    return {...audit, superMegaRaids};
+}
+
 async function LoadJSONData() {
     const local = url => FetchJSON(url, null, IncreaseLoadingVal);
     try {
@@ -148,11 +166,11 @@ async function LoadJSONData() {
             local(PLUS_PREDICTIONS_URL), local(CATCH_XL_URL)
         ]);
         jb_names = names.species;
-        jb_audit_manifest = audit;
         jb_plus_predictions = predictions;
         jb_catch_profiles = catchProfiles;
         jb_data_origin = battle.origin;
         const [roster, announced, fast, charged] = BATTLE_FILES.map(file => battle.data[file]);
+        jb_audit_manifest = ConfirmScheduledRaids(audit, battle.origin, roster);
         jb_source_pkm = structuredClone(roster);
         jb_source_spec = structuredClone(announced);
         jb_source_cm = charged;
@@ -373,7 +391,11 @@ function PatchSpeculative(useUpcoming) {
             let unpatch_obj = {
                 id: pkm_obj.id,
                 name: pkm_obj.name,
-                form: pkm_obj.form
+                form: pkm_obj.form,
+                // A release or tier patch can also change derived raid fields.
+                raid_tier: pkm_obj.raid_tier,
+                super_max_released: pkm_obj.super_max_released,
+                _auditCorrections: pkm_obj._auditCorrections
             };
 
             for (const k of Object.keys(patch)) {

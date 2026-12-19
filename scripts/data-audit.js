@@ -91,9 +91,12 @@ function GetPokemonAuditInfo(id, form, context) {
     const releaseReview = (context.manifest.releaseReviews || []).find(rule => PokemonAuditRuleMatches(rule, display));
     const applied = [...((selected || display)._auditCorrections || current?._auditCorrections || [])];
     const currentRaidReleased = IsRaidBossReleased(current);
+    const raidReview = VerifiedSuperMegaRaid(selected || display, context.manifest);
+    if (raidReview) corrections.push({reason: AuditText('verified'), sources: raidReview.sources});
     const evidence = !tier ? 'no-raid-tag' : !currentRaidReleased
         ? releaseReview?.raidStatus === 'announced' ? 'announced' : 'projected'
-        : corrections.some(rule => Object.hasOwn(rule.values, 'raid_tier'))
+        : applied.some(change => change.key === 'unconfirmed-super-mega') ? 'unconfirmed-super-mega'
+        : raidReview || corrections.some(rule => Object.hasOwn(rule.values, 'raid_tier'))
         || (releaseReview?.raidStatus === 'verified' && current?.released)
         ? 'verified' : releaseReview?.raidStatus === 'announced' ? 'announced' : 'source-tag';
     const verifiedRelease = current?._releaseReview && releaseReview?.raidStatus === 'verified';

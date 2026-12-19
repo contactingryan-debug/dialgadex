@@ -3,8 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const releaseReview = JSON.parse(readFileSync(new URL('../data/audit-overrides.json', import.meta.url), 'utf8'))
-    .releaseReviews.find(review => review.id === 609 && review.form === 'Mega');
+const manifest = JSON.parse(readFileSync(new URL('../data/audit-overrides.json', import.meta.url), 'utf8'));
 
 function fixture(preview = true) {
     const context = vm.createContext({performance,setTimeout,structuredClone});
@@ -90,7 +89,7 @@ function releaseFixture(preview = false) {
     const result = fixture(false);
     result.evaluate(`
         jb_source_pkm = structuredClone(jb_pkm);
-        jb_audit_manifest = {releaseReviews:[${JSON.stringify(releaseReview)}]};
+        jb_audit_manifest = ${JSON.stringify(manifest)};
         jb_spec = [{...structuredClone(jb_pkm[0]),id:609,name:'Mega Chandelure',form:'Mega',
             released:true,shadow:false,raid_tier:8,types:['Ghost','Fire'],
             stats:{baseAttack:335,baseDefense:227,baseStamina:155},temp_cm:['Ominous Wind+'],
@@ -99,6 +98,7 @@ function releaseFixture(preview = false) {
         jb_cm.push({name:'Ominous Wind+',duration:2500,power:145,energy_delta:-100,mega_temp:true});
         jb_max_id=807;
         ApplyPokemonReleaseReviews(jb_pkm,jb_spec,jb_audit_manifest);
+        ApplyPokemonAuditOverrides(jb_pkm,jb_audit_manifest);
         settings_speculative=${preview};
         if(settings_speculative) PatchSpeculative(true);
     `);
@@ -136,7 +136,7 @@ test('release bridges prefer released main data and require an explicit verified
     assert.deepEqual(json('roster'),json('[mainRecord]'));
     for(const status of ['announced',undefined]) {
         evaluate(`roster=[];ApplyPokemonReleaseReviews(roster,jb_spec,
-            {releaseReviews:[{...jb_audit_manifest.releaseReviews[0],raidStatus:${JSON.stringify(status)}}]})`);
+            {releaseReviews:[{...jb_audit_manifest.releaseReviews.find(r=>r.id===609),raidStatus:${JSON.stringify(status)}}]})`);
         assert.deepEqual(json('roster'),[]);
     }
     evaluate(`roster=[];ApplyPokemonReleaseReviews(roster,[],jb_audit_manifest);

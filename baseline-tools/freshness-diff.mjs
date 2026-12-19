@@ -16,6 +16,8 @@ function reviewForm(change, before, after) {
         review.push('Verify release and raid access independently');
     if (source.raid_tier && Math.max(source.raid_tier.before, source.raid_tier.after) >= 4)
         review.push('Check the raid tier and HP');
+    if (current.corrections?.after?.includes('unconfirmed-super-mega'))
+        review.push('Regular raid profile retained. Verify a Super Mega raid appearance before promotion.');
     if (current.superMax?.before && !current.superMax.after && after.current?.level)
         review.push('Check whether Super Max should persist after the tier change');
     if (current.catch || current.xl || preview.catch || preview.xl)

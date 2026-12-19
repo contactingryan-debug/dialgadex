@@ -567,6 +567,7 @@
         "projected": "Projeté",
         "verified": "Historique de raid vérifié",
         "announced": "Raid annoncé",
+        "unconfirmed-super-mega": "Profil ordinaire en attendant la confirmation d’une apparition en Super Méga-Raid",
         "source-tag": "Catégorie source ; historique non vérifié",
         "projected-stats": "Statistiques projetées ; valeurs finales de GO non confirmées",
         "game-data-placeholder": "Statistiques du Game Master ; capacités provisoires",

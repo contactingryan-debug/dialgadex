@@ -344,3 +344,67 @@ test('research-released Megas remain current attackers while their raid debuts s
     assert.equal(json('GetAttackerLevel(updated,50,false)'),52);
     assert.equal(json('IsRaidBossReleased({...updated,raid_tier:3})'),true);
 });
+
+test('unreviewed Mega level unlocks cannot promote current raids, even under preview', () => {
+    const {evaluate,json} = fixture({preview:false});
+    addReleasedMegas(evaluate, [[362,'Mega'],[6,'MegaY']]);
+    for (const preview of [false,true,false]) {
+        evaluate(`settings_speculative=${preview};PatchSpeculative(${preview})`);
+        for (const future of [false,true]) {
+            const boss = json(`GetRaidBosses(null,null,${future}).find(p=>p.id===362&&p.form==='Mega')`);
+            assert.equal(boss.raid_tier,4);
+            assert.equal(boss.super_max_released,true);
+            assert.equal(json(`GetAttackerLevel(${JSON.stringify(boss)},50,${future})`),52);
+        }
+        const info = json('GetPokemonAuditInfo(362,"Mega",BuildPokemonAuditContext())');
+        assert.equal(info.source.raid_tier,8);
+        assert.equal(info.tier,4);
+        assert.equal(info.evidence,'unconfirmed-super-mega');
+        assert(json("GetBossListGroups().find(g=>g.key==='mega').released.some(p=>p.id===362)"));
+    }
+});
+
+test('Super Mega confirmation is specific to a released form and raid profile', () => {
+    const {evaluate,json} = fixture({preview:false});
+    const apply = p => json(`ApplyPokemonAuditOverrides([${JSON.stringify({form:'Mega',released:true,raid_tier:8,...p})}],manifest)[0]`);
+    for (const id of [36,398,609]) assert.equal(apply({id}).raid_tier,8);
+    for (const form of ['Mega','MegaY']) assert.equal(apply({id:150,form,raid_tier:9}).raid_tier,9);
+    assert.equal(apply({id:398,form:'MegaY'}).raid_tier,4);
+    assert.equal(apply({id:380,raid_tier:9}).raid_tier,6);
+    assert.equal(apply({id:362,super_max_released:false}).super_max_released,false);
+    assert.equal(apply({id:478,released:false}).raid_tier,8);
+    assert.equal(apply({id:652}).raid_released,false);
+    assert.equal(apply({id:6,form:'Normal'}).raid_tier,8);
+    evaluate(`manifest.superMegaRaids.push({id:6,form:'Mega',tier:8,status:'announced',sources:['https://example.org/event']})`);
+    assert.equal(apply({id:6}).raid_tier,4);
+    evaluate("manifest.superMegaRaids.at(-1).status='verified'");
+    assert.equal(apply({id:6}).raid_tier,8);
+    assert.equal(apply({id:6,form:'MegaY'}).raid_tier,4);
+    evaluate('manifest.superMegaRaids.at(-1).sources=[]');
+    assert.equal(apply({id:6}).raid_tier,4);
+});
+
+test('preview tier changes never leak a level unlock into current calculations', () => {
+    const {evaluate,json} = fixture({preview:false});
+    evaluate(`jb_pkm=[{id:6,form:'Mega',released:true,raid_tier:4}];
+        jb_spec=[{id:6,form:'Mega',raid_tier:8}]; settings_speculative=true;PatchSpeculative(true)`);
+    assert.equal(json('GetCalculationPokemon(true)[0].raid_tier'),4);
+    assert.equal(json('IsSuperMaxAvailable(GetCalculationPokemon(false)[0])'),false);
+    evaluate('PatchSpeculative(false);settings_speculative=false');
+    assert.deepEqual(json('jb_pkm[0]'),{id:6,form:'Mega',released:true,raid_tier:4});
+});
+
+test('a scheduled Super Mega debut requires the released Game Master roster after launch', () => {
+    const {evaluate,json} = fixture({preview:false});
+    evaluate(`const scheduled = {id:478,form:'Mega',released:true,raid_tier:8,
+            super_max_released:true,temp_cm:['Weather Ball+']};
+        const after = {kind:'master',resources:{committedAt:'2027-01-09T00:00:01Z'}};
+        const tier = (origin, p) => ApplyPokemonAuditOverrides([structuredClone(scheduled)],
+            ConfirmScheduledRaids(manifest,origin,[p]))[0].raid_tier;`);
+    assert.equal(json('tier(after,scheduled)'),8);
+    assert.equal(json('tier({...after,kind:"fallback"},scheduled)'),4);
+    assert.equal(json('tier({...after,resources:{committedAt:"2027-01-08T23:59:59Z"}},scheduled)'),4);
+    for (const missing of ['released','super_max_released','temp_cm'])
+        assert.equal(json(`tier(after,{...scheduled,${missing}:undefined})`),4);
+    assert.equal(json("manifest.superMegaRaids.find(r=>r.id===478).status"),'scheduled');
+});

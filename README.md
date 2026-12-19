@@ -154,7 +154,18 @@ Raichu X/Y, Victreebel, Slowbro, Starmie, Dragonite, Skarmory, Malamar, Falinks,
 Houndoom, Sableye, and Manectric use the regular Mega profile (9,000 HP) shown during
 Mega Finale. Their separate `super_max_released` flag preserves current level-4
 attacker boosts, plus moves and full XL eligibility even if the upstream raid
-tag later changes to tier 4. Tags 8/9 remain a fallback for other forms.
+tag later changes to tier 4.
+
+For released Mega bosses, feed tiers 8 and 9 can indicate a Super Max unlock.
+The loader preserves that benefit unless explicitly disabled and defaults to
+regular Mega or Legendary Mega raids. Only a matching verified entry in
+`superMegaRaids` in `data/audit-overrides.json` retains a Super Mega tier.
+Confirm the raid appearance for the exact form, cite its event, and remove
+any older regular-raid correction for that form when updating its profile.
+A reviewed scheduled event such as Froslass also needs a post-launch roster
+and the existing Game Master release checks before its tier is confirmed.
+The freshness report flags new unconfirmed promotions for review. Unreleased
+raid previews and research-only debuts stay separate.
 
 Chesnaught, Delphox and Greninja remain released Mega attackers. Their Mega
 Evolutions debuted through research/GO Pass rather than raids, so

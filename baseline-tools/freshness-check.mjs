@@ -36,8 +36,23 @@ function fixture() {
     return {data, local, mega, base, audit, assign, run: () => model(data, local)};
 }
 
+test('a new tier tag triggers review without changing regular Mega raid HP', async () => {
+    const {mega,run} = fixture();
+    const before = await run();
+    mega.raid_tier = 8;
+    const after = await run();
+    const change = compare(before,after).forms[0];
+    assert.equal(change.source.raid_tier.after,8);
+    assert.equal(change.current.level.after,52);
+    assert.equal(change.current.superMaxPool.after,true);
+    assert.equal(after.forms.get(key).current.hp,9000);
+    assert.equal(after.forms.get(key).preview.hp,9000);
+    assert.match(change.review.join(' '),/Super Mega raid appearance/);
+});
+
 test('released, raid debut, level and XL eligibility change independently', async () => {
-    const {mega, run} = fixture();
+    const {mega, run, audit} = fixture();
+    audit.superMegaRaids = [{id:80, form:'Mega', tier:8, status:'verified', sources:['https://example.org/event']}];
     mega.raid_released = false;
     const before = await run();
     assert.equal(before.forms.get(key).current.boss, false);
