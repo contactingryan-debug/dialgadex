@@ -205,9 +205,29 @@ level. Unreleased also applies the existing forecast +moves and +2 level
 rule, once; placeholder forms and boss-only Eternamax remain excluded. Expanded
 breakdowns show the effective attacker level and clickable move assumptions.
 
-Calculations run in an isolated Web Worker and cache up to four recent battle
-settings and attacker-pool selections in memory. Navigating away cancels unfinished work. Existing type
-rankings and individual counters retain their calculation formulas.
+### Saved raid leaderboards
+
+The default Attacker and Mega views load compressed matchup data from the
+public `leaderboard-data` branch. The browser checks the calculation inputs,
+worker and scoring versions, and file contents before scoring. The Last updated
+time shows when that file was generated. The live Web Worker handles changed
+inputs, Unreleased, missing or invalid files, and browsers without gzip support.
+The tab remembers four recent matrices. Filters, sorting and details still use
+the same scoring code.
+
+**Refresh raid leaderboards** checks at 6 AM and 6 PM Pacific, including
+daylight saving changes. GitHub may delay scheduled runs. Input changes trigger
+a rebuild. Changes to calculation scripts or data on main and manual runs
+force regeneration. Use Actions → Refresh raid leaderboards → Run workflow
+on main for a manual refresh. Both files must replay successfully before a
+single commit publishes them. A failed check leaves the previous pair intact.
+The workflow uses the standard hosted Linux runner and does not publish Pages.
+
+To verify locally, install the baseline tools and Chromium as below. Serve
+the repository root on loopback and run
+`node baseline-tools/refresh-leaderboards.mjs http://127.0.0.1:8765/ baseline-tools/results/boards --force`.
+Repeat without `--force` to test reuse. Set `CHROME_CHANNEL=chrome` for installed
+Chrome. Run `python3 tools/update-assets.py` after changing calculator sources.
 
 ## Catch XL compatibility
 

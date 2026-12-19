@@ -425,6 +425,7 @@
         }
     },
     "raid-leaderboard": {
+        "updated": "Last updated {date}",
         "nav": "Raid Leaderboard",
         "title": "Raid Attacker Leaderboard",
         "back": "← Type Rankings",

@@ -1,0 +1,91 @@
+name: Refresh raid leaderboards
+
+on:
+  schedule:
+    - cron: '0 6,18 * * *'
+      timezone: America/Los_Angeles
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - 'data/**'
+      - 'lib/jenks.js'
+      - 'baseline-tools/refresh-leaderboards.mjs'
+      - '.github/workflows/leaderboards.yml'
+
+concurrency: raid-leaderboard-refresh
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    if: github.repository == 'contactingryan-debug/dialgadex' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+        working-directory: baseline-tools
+      - name: Load the last published pair if present
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/boards"
+          previous=$(git ls-remote origin refs/heads/leaderboard-data | cut -f1)
+          if [[ -n "$previous" ]]; then
+            git fetch --no-tags --depth=1 origin refs/heads/leaderboard-data
+            test "$(git rev-parse FETCH_HEAD)" = "$previous"
+            for mode in attacker mega; do
+              git show "$previous:$mode.json.gz" > "$RUNNER_TEMP/boards/$mode.json.gz"
+            done
+          fi
+          echo "PREVIOUS=$previous" >> "$GITHUB_ENV"
+      - name: Verify the calculator and replay both snapshots in Chrome
+        env:
+          CHROME_CHANNEL: chrome
+        run: |
+          set -euo pipefail
+          node --test baseline-tools/{raid-points,raid-tiers,raid-megas,release-filter,catch-xl}-check.mjs
+          python3 -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 5 --retry-connrefused --fail --silent http://127.0.0.1:8765/ -o /dev/null
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then args+=(--force); fi
+          node baseline-tools/refresh-leaderboards.mjs http://127.0.0.1:8765/ "$RUNNER_TEMP/boards" "${args[@]}"
+      - name: Publish only the two verified files in one fast-forward
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export GIT_INDEX_FILE="$RUNNER_TEMP/boards.index"
+          git read-tree --empty
+          for file in attacker.json.gz mega.json.gz; do
+            blob=$(git hash-object -w "$RUNNER_TEMP/boards/$file")
+            git update-index --add --cacheinfo "100644,$blob,$file"
+          done
+          tree=$(git write-tree)
+          parents=()
+          if [[ -n "$PREVIOUS" ]]; then
+            if [[ "$tree" == "$(git rev-parse "$PREVIOUS^{tree}")" ]]; then
+              echo "Both snapshots are current"
+              exit 0
+            fi
+            parents+=(-p "$PREVIOUS")
+          fi
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          commit=$(git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit-tree "$tree" "${parents[@]}" -m "Refresh raid leaderboards for $GITHUB_SHA")
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push origin "$commit:refs/heads/leaderboard-data"
+          test "$(git ls-remote origin refs/heads/leaderboard-data | cut -f1)" = "$commit"

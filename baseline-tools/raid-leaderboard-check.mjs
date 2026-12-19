@@ -293,7 +293,7 @@ try {
     assert.equal(await page.evaluate(() => GetIncludeUnreleased()),false);
     await page.waitForFunction(() => document.querySelector('#strongest')?.checkVisibility());
     console.log('Release filter across both pools, navigation and reload:',JSON.stringify({currentPool,futurePool,availability}));
-    await page.evaluate(() => { raidLeaderboardCache = null; });
+    await page.evaluate(() => { raidLeaderboardCache = null; window.ReadRaidSnapshot = async () => null; });
     await page.evaluate(() => { LoadRaidLeaderboardAndUpdateURL(); });
     await page.waitForFunction(() => raidLeaderboardWorker !== null);
     await page.evaluate(() => LoadFAQAndUpdateURL());

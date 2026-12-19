@@ -425,6 +425,7 @@
         }
     },
     "raid-leaderboard": {
+        "updated": "Dernière mise à jour le {date}",
         "nav": "Classement des raids",
         "title": "Classement des attaquants de raid",
         "back": "← Classements par type",

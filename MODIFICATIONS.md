@@ -438,3 +438,10 @@ The calculation formulas and upstream data sources are unchanged.
   screens and select the result for manual copying if clipboard access fails.
 - Check current levels against each transformation’s release flags and
   describe the existing Attacker and Mega XL awards in the FAQ.
+
+## December 19, 2026 — saved raid leaderboards
+
+- Check default Attacker and Mega results twice daily using Pacific time.
+- Verify both compressed matchup files against the live calculator before
+  publication. Reuse matching files with a localized timestamp and fall back
+  to the original worker for missing or mismatched results.

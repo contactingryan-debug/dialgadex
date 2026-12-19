@@ -63,6 +63,47 @@ function GetRaidLeaderboardSnapshot() {
     }};
 }
 
+const RAID_WORKER_URL = 'scripts/raid-leaderboard-worker.js?v=2a1b295fc661';
+const RAID_SNAPSHOT_ROOT = 'https://raw.githubusercontent.com/contactingryan-debug/dialgadex/leaderboard-data/';
+
+async function RaidFingerprint(value) {
+    const bytes = new TextEncoder().encode(JSON.stringify(value, (key, item) =>
+        key === 'search_name' ? undefined : item)); // Localized autocomplete labels never affect battles.
+    const hash = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function RaidInputVersion(snapshot) {
+    const scoring = document.querySelector('script[src^="scripts/raid-points.js"]').getAttribute('src');
+    return RaidFingerprint([RAID_WORKER_URL, scoring, snapshot]);
+}
+
+async function ReadRaidSnapshot(snapshot) {
+    if (snapshot.settings.includeUnreleased || !window.DecompressionStream || !window.crypto?.subtle) return null;
+    const mode = snapshot.settings.includeMegas ? 'mega' : 'attacker';
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 2500);
+    try {
+        const response = await fetch(RAID_SNAPSHOT_ROOT + mode + '.json.gz', {
+            signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer',
+        });
+        if (!response.ok) return null;
+        const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+        const saved = await new Response(stream).json();
+        if (saved.version !== await RaidInputVersion(snapshot)
+            || !Number.isFinite(Date.parse(saved.updated))
+            || !saved.matrix?.bosses?.length || !saved.matrix.attackers?.length
+            || JSON.stringify(saved.matrix.settings) !== JSON.stringify(snapshot.settings)
+            || saved.digest !== await RaidFingerprint(saved.matrix)) return null;
+        return {matrix: saved.matrix, updated: saved.updated};
+    } catch {
+        // Missing, outdated or unreadable files must never prevent a live calculation.
+        return null;
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
 function BindRaidLeaderboard() {
     const iconSheet = new Image();
     iconSheet.src = ICONS_URL;
@@ -196,12 +237,14 @@ async function LoadRaidLeaderboard() {
     try {
         const snapshot = GetRaidLeaderboardSnapshot();
         const key = JSON.stringify(snapshot);
-        let matrix;
         if (!(raidLeaderboardCache instanceof Map)) raidLeaderboardCache = new Map();
-        if (raidLeaderboardCache.has(key)) matrix = raidLeaderboardCache.get(key);
-        else {
+        const hit = raidLeaderboardCache.has(key);
+        const saved = raidLeaderboardCache.get(key) || await ReadRaidSnapshot(snapshot);
+        if (request !== raidLeaderboardRequest) return;
+        let matrix = saved?.matrix;
+        if (!matrix) {
             matrix = await new Promise((resolve, reject) => {
-                const worker = new Worker('scripts/raid-leaderboard-worker.js?v=2a1b295fc661');
+                const worker = new Worker(RAID_WORKER_URL);
                 raidLeaderboardWorker = worker;
                 raidLeaderboardReject = reject;
                 worker.onmessage = event => {
@@ -220,10 +263,14 @@ async function LoadRaidLeaderboard() {
             raidLeaderboardWorker?.terminate();
             raidLeaderboardWorker = null;
             raidLeaderboardReject = null;
+        }
+        if (!hit) {
             if (raidLeaderboardCache.size >= 4) raidLeaderboardCache.delete(raidLeaderboardCache.keys().next().value);
-            raidLeaderboardCache.set(key, matrix);
+            raidLeaderboardCache.set(key, saved || {matrix});
         }
         if (request !== raidLeaderboardRequest) return;
+        $('#raid-updated').prop('hidden', !saved?.updated).text(saved?.updated
+            ? RaidLeaderboardText('updated', {date: new Date(saved.updated).toLocaleString(currentLocale)}) : '');
         raidLeaderboardMatrix = matrix;
         const settings = matrix.settings;
         $('#raid-plus-note').prop('hidden', !(settings.includeMegas && settings.includeUnreleased));
