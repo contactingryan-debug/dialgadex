@@ -87,9 +87,15 @@ function StripPlusMoveProjections(roster) {
 
 function ApplyPlusMoveProjections(roster, register = false) {
     StripPlusMoveProjections(roster);
-    if (typeof jb_future_moves !== 'undefined' && jb_future_moves.length) {
+    const future = typeof jb_future_moves !== 'undefined' ? [...jb_future_moves] : [];
+    // Existing attacks may be new only for one owner. Leave other owners intact.
+    if (typeof jb_data_origin !== 'undefined') for (const r of jb_data_origin?.releaseReviews || []) {
+        if (r.kind === 'move' && !r.reviewed && (r.status === 'Scheduled' || r.awaitingProof) && r.field)
+            future.push({name:r.move, previewFor:r.key, previewField:r.field});
+    }
+    if (future.length) {
         const byForm = new Map(roster.map(p => [PokemonDataKey(p), p]));
-        for (const move of jb_future_moves) {
+        for (const move of future) {
             const pokemon = byForm.get(move.previewFor);
             const field = move.previewField;
             if (!pokemon || !['cm', 'elite_cm', 'fm', 'elite_fm'].includes(field)

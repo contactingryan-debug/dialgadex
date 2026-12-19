@@ -32,6 +32,32 @@ try {
     assert.match(copied,/Raid tag: 5; upstream tag: none; evidence: verified/);
     assert.match(copied,/weight in selected pool: 1/);
     assert.match(copied,/\?p=150&f=A/);
+    // Render a controlled review without changing the active dataset or clipboard.
+    const review = await page.evaluate(() => {
+        const saved = jb_data_origin;
+        try {
+            const info = GetPokemonAuditInfo(150, 'A', dataAuditContext);
+            jb_data_origin = {kind:'master', conflicts:[], resources:{committedAt:'2026-01-01'},
+                master:{revision:'a'.repeat(40), committedAt:'2026-01-01'}, releaseReviews:[
+                    {key:'150/A', kind:'move', status:'Scheduled', move:'<b>Test</b>',
+                        since:'2027-01-09T14:00:00+14:00', slug:'test-announcement'},
+                    {key:'150/A', kind:'raid', status:'Needs review', since:null, slug:'../bad-link'},
+                    {key:'150/Normal', kind:'form', status:'Live', slug:'wrong-form'}
+                ]};
+            const details = BuildPokemonAuditDetails(info, dataAuditContext);
+            const copied = PokemonAuditCopyText(info, dataAuditContext);
+            jb_data_origin.kind = 'fallback';
+            return {fields:details.find('dd').toArray().map(e => e.textContent), copied,
+                links:details.find('.audit-sources a').toArray().map(a => a.href),
+                fallback:AuditReleaseChecks(info)};
+        } finally { jb_data_origin = saved; }
+    });
+    assert(review.fields.includes('<b>Test</b> · Scheduled · 2027-01-09 00:00 UTC'));
+    assert(review.fields.includes('Needs review'));
+    assert(review.links.includes('https://www.pokemongo.com/en/news/test-announcement'));
+    assert(!review.links.some(link => /bad-link|wrong-form/.test(link)));
+    assert.match(review.copied,/Move release · <b>Test<\/b> · Scheduled/);
+    assert.deepEqual(review.fallback, []);
     async function fits() {
         const size=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
         assert(size.scroll<=size.width+1,`Audit overflow: ${JSON.stringify(size)}`);

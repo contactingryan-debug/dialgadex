@@ -507,3 +507,15 @@ The calculation formulas and upstream data sources are unchanged.
 
 - Track named Mega Raid Day participants from the current official season page.
 - Link pending forms to the source in Data Audit and keep seasonal evidence separate from verified releases.
+
+## December 19, 2026 — Discovery and confirmation of new releases
+
+- Scan English Pokémon GO news for form and raid debuts, featured attacks
+  and Super Max moves. Match each release to the Game Master and exclude
+  temporary bonuses.
+- Require separate confirmation after the scheduled start through a later
+  official statement or a matching DialgaDex roster change. Accept a
+  PvPoke release flag change for supported forms only.
+- Show release status, timing and evidence in Data Audit and copied details.
+- Keep the 6 AM and 6 PM Pacific refreshes. Check every 30 minutes for extra
+  refreshes from two hours before through 36 hours after a debut.

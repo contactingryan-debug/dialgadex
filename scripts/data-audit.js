@@ -24,6 +24,26 @@ function AuditSourceLinks(info) {
     return links;
 }
 
+// Keep release evidence separate from this form’s current eligibility and raid tier.
+function AuditReleaseChecks(info) {
+    const origin = typeof jb_data_origin !== 'undefined' && jb_data_origin;
+    if (origin?.kind !== 'master' || !Array.isArray(origin.releaseReviews)) return [];
+    const checks = [];
+    for (const row of origin.releaseReviews) {
+        if (row?.key !== info.key || !['form','raid','move','mega'].includes(row.kind)
+                || !['Live','Needs review','Scheduled','Announced','Discovered'].includes(row.status)) continue;
+        const status = AuditText('review-' + row.status.toLowerCase().replace(' ', '-'));
+        const time = typeof row.since === 'string' ? Date.parse(row.since) : NaN;
+        const date = Number.isFinite(time) ? new Date(time).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '';
+        const url = typeof row.slug === 'string' && /^[a-z0-9_-]{1,128}$/.test(row.slug)
+            ? 'https://www.pokemongo.com/en/news/' + row.slug : null;
+        const value = [row.move, status, date, row.evidence].filter(v => typeof v === 'string' && v).join(' · ');
+        const proof = row.status === 'Live' && ValidReleaseReview(row) ? row.source : null;
+        checks.push({label:'review-' + row.kind, value, url, proof});
+    }
+    return checks;
+}
+
 function AuditYesNo(value) {
     return AuditText(value === true ? 'yes' : value === false ? 'no' : 'unknown');
 }
@@ -162,7 +182,9 @@ function BuildPokemonAuditDetails(info, context) {
     const container = $('<div class="audit-details"></div>');
     const fields = $('<dl class="audit-fields"></dl>');
     const add = (key, value) => fields.append($('<dt></dt>').text(AuditText(key)), $('<dd></dd>').text(value));
+    const checks = AuditReleaseChecks(info);
     add('released', AuditYesNo(info.currentReleased));
+    for (const check of checks) add(check.label, check.value);
     add('source-released', AuditYesNo(info.source?.released));
     add('raid-released', AuditYesNo(info.currentRaidReleased));
     if (info.mega) add('super-max-available', AuditYesNo(!!info.current?.released && IsSuperMaxAvailable(info.current)));
@@ -227,6 +249,10 @@ function BuildPokemonAuditDetails(info, context) {
     sources.append($('<span></span>').text(AuditText('sources') + ': '));
     const urls = new Set(notes.flatMap(note => note.sources || []));
     for (const url of info.plusMove?.rule.sources || []) urls.add(url);
+    for (const {url,proof} of checks) {
+        if (url) urls.add(url);
+        if (proof) urls.add(proof);
+    }
     for (const url of AuditSourceLinks(info)) urls.add(url);
     for (const url of urls) {
         const label = url.includes('/game_masters/') ? 'game-master-link' : url.includes('smogon/') ? 'main-series-link'
@@ -255,6 +281,7 @@ function PokemonAuditCopyText(info, context) {
         'PalkiaDex data review', `Pokémon: #${info.id} ${info.display.name} (${info.form})`, `URL: ${url}`,
         `Loaded at: ${new Date().toISOString()}; local review: ${context.manifest.reviewed || 'unknown'}`,
         `Released: ${AuditYesNo(info.currentReleased)}; upstream: ${AuditYesNo(info.source?.released)}`,
+        ...AuditReleaseChecks(info).flatMap(check => [AuditText(check.label) + ' · ' + check.value, check.url, check.proof].filter(Boolean)),
         `Released in raids: ${AuditYesNo(info.currentRaidReleased)}; explicit upstream raid release flag: ${AuditYesNo(info.source?.raid_released)}`,
         ...(info.mega ? [`Super Max available: ${AuditYesNo(!!info.current?.released && IsSuperMaxAvailable(info.current))}`] : []),
         `Shadow available: ${AuditYesNo(info.current?.shadow ?? info.preview?.shadow)}`,

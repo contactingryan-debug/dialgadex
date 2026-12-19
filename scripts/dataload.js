@@ -20,6 +20,8 @@ const AUDIT_MANIFEST_URL = 'data/audit-overrides.json?v=167a805640b0';
 
 // The refresh job publishes one complete, checked battle dataset beside both boards.
 const GAME_DATA_URL = 'https://raw.githubusercontent.com/contactingryan-debug/dialgadex/leaderboard-data/game-data.json.gz';
+// A first visit during an outage must not ingest a prerelease roster.
+const FALLBACK_REVISION = 'b9614b928c2e4f0942fc1932c840595ace151109';
 const BATTLE_FILES = ['pogo_pkm.min.json', 'pogo_pkm_manual_announced.json', 'pogo_fm.json', 'pogo_cm.json'];
 let jb_data_origin = null;
 
@@ -119,6 +121,31 @@ function ValidSeasonRaid(event) {
         && event.sources[0] === 'https://www.pokemongo.com/en/seasons/' + event.slug;
 }
 
+function ValidReleaseReview(row) {
+    if (!['form','raid','move','mega'].includes(row?.kind) ||
+            !['Live','Needs review','Scheduled','Announced','Discovered'].includes(row.status)) return false;
+    if (row.status === 'Discovered') return row.kind === 'move' && Number.isSafeInteger(row.moveId);
+    if (typeof row.slug !== 'string' || !/^[a-z0-9_-]{1,128}$/.test(row.slug) ||
+            (row.field && !['fm','cm','elite_fm','elite_cm'].includes(row.field))) return false;
+    if (row.status === 'Needs review' && !row.awaitingProof) return true;
+    if (typeof row.key !== 'string' || !/^\d+\/[A-Za-z0-9_]+$/.test(row.key) ||
+            typeof row.name !== 'string' || !row.name || !Number.isFinite(Date.parse(row.since))) return false;
+    if (row.kind === 'raid' && ![1,3,4,5,6,8,9].includes(row.raidTier)) return false;
+    if (row.kind === 'move' || row.kind === 'mega') {
+        if (!Number.isSafeInteger(row.power) || row.power <= 0 ||
+                typeof row.move !== 'string' || !/^[\p{L}\d ':\-]+\+?$/u.test(row.move)) return false;
+    }
+    if (row.status !== 'Live') return true;
+    if (!(Date.parse(row.observedAt) >= Date.parse(row.since))) return false;
+    if (row.evidence === 'Pokémon GO')
+        return /^https:\/\/www\.pokemongo\.com\/en\/news\/[a-z0-9_-]{1,128}$/.test(row.source)
+            && !row.source.endsWith('/' + row.slug) && Date.parse(row.observedAt) > Date.parse(row.since);
+    if (row.evidence === 'PvPoke')
+        return row.kind === 'form' && /^https:\/\/github\.com\/pvpoke\/pvpoke\/commit\/[a-f0-9]{40}$/.test(row.source);
+    return row.evidence === 'DialgaDex' &&
+        /^https:\/\/github\.com\/mgrann03\/pokemon-resources\/blob\/[a-f0-9]{40}\/pogo_pkm\.min\.json$/.test(row.source);
+}
+
 function ValidGameSnapshot(payload) {
     const {master, resources, data, coverage, conflicts} = payload;
     const pinned = (ref, repo) => ref?.repository === repo && /^[0-9a-f]{40}$/.test(ref.revision)
@@ -132,6 +159,8 @@ function ValidGameSnapshot(payload) {
         return false;
     if (payload.seasonRaids !== undefined && (!Array.isArray(payload.seasonRaids)
             || !payload.seasonRaids.every(ValidSeasonRaid))) return false;
+    if (payload.releaseReviews !== undefined && (!Array.isArray(payload.releaseReviews)
+            || !payload.releaseReviews.every(ValidReleaseReview))) return false;
     if (payload.superMegaRaids !== undefined && (!Array.isArray(payload.superMegaRaids)
             || !payload.superMegaRaids.every(ValidRaidAnnouncement))) return false;
     const [roster, preview, fast, charged] = BATTLE_FILES.map(file => data[file]);
@@ -158,8 +187,8 @@ async function ReadGameSnapshot() {
         const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(payload)));
         const computed = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,'0')).join('');
         if (digest !== computed) return null;
-        const {master, resources, coverage, conflicts, seasonRaids, superMegaRaids, data} = payload;
-        return {origin:{kind:'master', master, resources, coverage, conflicts, seasonRaids, superMegaRaids, digest}, data};
+        const {master, resources, coverage, conflicts, seasonRaids, superMegaRaids, releaseReviews, data} = payload;
+        return {origin:{kind:'master', master, resources, coverage, conflicts, seasonRaids, superMegaRaids, releaseReviews, digest}, data};
     } catch {
         return null;
     } finally {
@@ -181,7 +210,7 @@ async function LoadBattleData() {
     }
     // Discard the entire failed candidate before requesting the fallback set.
     const files = await Promise.all(BATTLE_FILES.map(file => FetchJSONPokeData(file)));
-    return {origin:{kind:'fallback'}, data:Object.fromEntries(BATTLE_FILES.map((k,i) => [k,files[i]]))};
+    return {origin:{kind:'fallback',resources:{revision:FALLBACK_REVISION}}, data:Object.fromEntries(BATTLE_FILES.map((k,i) => [k,files[i]]))};
 }
 
 // Only a reviewed raid event can use the official or fallback Game Master
@@ -246,6 +275,19 @@ async function LoadJSONData() {
         ]);
         jb_names = names.species;
         jb_plus_predictions = predictions;
+        // An exact official and GM match replaces an estimate for this form only.
+        for (const review of battle.origin.releaseReviews || []) {
+            if (review.kind !== 'mega' || review.reviewed || !review.baseMove ||
+                    !['Live','Scheduled'].includes(review.status) && !review.awaitingProof) continue;
+            const [id,form] = review.key.split('/');
+            const prior = predictions.assignments.find(r => r.id === +id && r.form === form);
+            const rule = {id:+id, form, pokemon:review.name, move:review.move, publishedPower:review.power,
+                type:review.type, baseMove:review.baseMove, hypothesis:false,
+                registryRow:prior?.registryRow ?? 10000 + predictions.assignments.length,
+                sources:['https://www.pokemongo.com/en/news/' + review.slug]};
+            if (prior) Object.assign(prior,rule);
+            else predictions.assignments.push(rule);
+        }
         jb_catch_profiles = catchProfiles;
         jb_data_origin = battle.origin;
         const [roster, announced, fast, charged] = BATTLE_FILES.map(file => battle.data[file]);
@@ -341,7 +383,8 @@ async function FetchTemplate(URL) {
  * Automatically builds URL and fallback for pokemon-resources data loads
  */
 async function FetchJSONPokeData(path, onSuccess) {
-    return FetchJSON(JB_URL + path, CDN_URL + path, onSuccess, onSuccess);
+    return FetchJSON('https://raw.githubusercontent.com/mgrann03/pokemon-resources/' + FALLBACK_REVISION + '/' + path,
+        'https://cdn.jsdelivr.net/gh/mgrann03/pokemon-resources@' + FALLBACK_REVISION + '/' + path, onSuccess, onSuccess);
 }
 
 /**

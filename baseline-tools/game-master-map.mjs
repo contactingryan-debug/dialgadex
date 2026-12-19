@@ -2,6 +2,7 @@
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {feeds, validate} from './freshness-model.mjs';
+import {prepareDebuts, applyAttacks} from './game-release-apply.mjs';
 import {legacyDugtrio} from './game-master-forms.mjs';
 
 const [roster, preview, fast, charged] = feeds;
@@ -24,7 +25,7 @@ function put(map, key, entry) {
     map.set(key, entry);
 }
 
-export {index as indexGameMaster};
+export {index as indexGameMaster, plan, matchesForm};
 
 function index(records) {
     if (!Array.isArray(records)) throw new Error('Missing Game Master records');
@@ -114,15 +115,20 @@ const started = (rule, confirmedAt) => !!rule.since && Date.parse(rule.since) <=
 function releaseSource(rule, confirmedAt, official) {
     const status = official?.releases[rule.event]?.status;
     if (status === 'held') return null;
-    if (status === 'matched' || status === 'confirmed')
+    if (official) {
+        const claims = (official.reviews || []).filter(r => r.reviewed && r.slug === rule.event &&
+            (rule.previewFor ? r.key === rule.previewFor && r.move === rule.name :
+                r.key === rule.key && r.kind !== 'move'));
+        if (!claims.some(r => r.status === 'Live')) return null;
         return started(rule, official.now) ? 'official' : null;
+    }
     return started(rule, confirmedAt) ? 'fallback' : null;
 }
 
 // A reviewed event can supply the acquisition method while DialgaDex is stale.
 // Grant a specific form only when every Game Master alias agrees.
 function matchesForm(p, entries) {
-    return entries?.length && entries.every(e => normalize(e.name) === normalize(p.name.replace(/^Mega /, ''))
+    return entries?.length && entries.every(e => normalize(e.name) === normalize(p.name.replace(/^Mega /, '').replace(/ [XYZ]$/, ''))
         && e.primary && e.stats && statKeys.every(k => e.stats[k] > 0 && e.stats[k] === entries[0].stats[k])
         && e.primary === entries[0].primary && e.secondary === entries[0].secondary
         && (p.id !== 773 || gameType(e.primary) === p.form));
@@ -132,6 +138,8 @@ function gateForms(out, gm, reviewed, confirmedAt, official) {
     for (const rule of plan.forms) {
         const source = releaseSource(rule, confirmedAt, official);
         const direct = source === 'official';
+        const proven = kind => !official?.reviews || official.reviews.some(r => r.key === rule.key &&
+            r.slug === rule.event && r.kind === kind && r.status === 'Live');
         let p = out[roster].find(p => rosterKey(p) === rule.key);
         const patch = out[preview].find(a => rosterKey(a) === rule.key);
         if (patch) {
@@ -156,7 +164,9 @@ function gateForms(out, gm, reviewed, confirmedAt, official) {
             const parent = out[charged].find(m => m.name === assignment?.baseMove && m.type === assignment?.type);
             const effect = gm.moves.get(parent?.id)?.vfxName;
             const special = gm.specials.get(key);
-            available = available && effect && special?.vfxName === effect &&
+            const formOnly = available && direct && rule.key === '478/Mega' && proven('form');
+            available = available && (!direct || rule.key !== '478/Mega' || formOnly) &&
+                proven('mega') && effect && special?.vfxName === effect &&
                 gameType(special.pokemonType) === assignment.type &&
                 entries.every(e => e.special === special.movementId);
             if (available && direct) {
@@ -180,6 +190,7 @@ function gateForms(out, gm, reviewed, confirmedAt, official) {
                     p.raid_tier = 4;
                     continue;
                 }
+                available = formOnly;
             } else p.super_max_released = true;
         }
         if (!available) p.released = false;
@@ -192,7 +203,7 @@ function gateForms(out, gm, reviewed, confirmedAt, official) {
                     out[roster].splice(index < 0 ? out[roster].length : index, 0, p);
                 }
                 // A Super Max unlock alone does not grant a Super Mega raid.
-                if (p.id === 478 || p.id === 772) {
+                if ((p.id === 478 || p.id === 772) && proven('raid') && (p.id !== 478 || proven('mega'))) {
                     p.raid_tier = p.id === 478 ? 8 : 5;
                     p.raid_released = true;
                 } else if (p.id === 362) p.raid_tier = 4;
@@ -255,6 +266,7 @@ function stageMoves(out, gm, previous, confirmedAt, matched, conflicts, official
             if (!fields.some(f => p[f]?.includes(m.name))) continue;
             const entries = gm.pokemon.get(formKey(p));
             const assigned = rule ? source && rosterKey(p) === rule.previewFor && (source !== 'official' || matchesForm(p, entries)) :
+                (!official || prior.get(id)?._verified) &&
                 entries?.every(e => e.raw[field === 'fm' ? 'quickMoves' : 'cinematicMoves']?.includes(g.movementId));
             if (!m._unreleased && matched.has(id) && p.released && out[roster].includes(p) &&
                 entries?.every(e => normalize(e.name) === normalize(p.name.replace(/^(Mega|Primal) /, '').replace(/ [XYZ]$/, ''))) &&
@@ -281,7 +293,9 @@ export function mapGameMaster(records, data, rules, previous, confirmedAt = 0, o
     const conflicts = [];
     const old = new Map((previous?.[roster] || []).map(p => [formKey(p), p]));
     const oldMoves = new Map((previous?.[charged] || []).map(m => [m.name, m]));
-    const reviewed = rules['plus-move-projections.json'].assignments;
+    const reviewed = [...rules['plus-move-projections.json'].assignments];
+    const reviews = official?.reviews || [];
+    prepareDebuts(out, previous, reviews);
     gateForms(out, gm, reviewed, confirmedAt, official);
     const learnsets = new Map((rules['audit-overrides.json'].permanentLearnsets || []).map(p => [formKey(p), p]));
     const byName = new Map(), specialMoves = new Map(), ceilings = new Map();
@@ -310,12 +324,18 @@ export function mapGameMaster(records, data, rules, previous, confirmedAt = 0, o
     for (const file of [fast, charged]) out[file] = out[file].filter(m => !m._unreleased);
     const inputMatches = matched.size;
     stageMoves(out, gm, previous, confirmedAt, matched, conflicts, official);
+    applyAttacks(out, previous, reviews, gm, copyMove, reviewed);
+    for (const file of [fast,charged]) for (const m of out[file]) if (m._verified && !m._unreleased) matched.add(m.id);
     coverage.moves = matched.size;
     for (const file of [fast, charged]) for (const m of out[file])
         if (m._unreleased) byName.delete((file === fast ? 'fm/' : 'cm/') + m.name);
 
     let released = 0, found = 0, expectedPlus = 0;
     const assigned = new Set();
+    for (const m of out[charged]) if (m.mega_temp && !specialMoves.has(m.name)) {
+        specialMoves.set(m.name,m);
+        ceilings.set(m.name,m.power);
+    }
     for (const p of out[roster]) {
         if (!p.released) continue;
         released++;
@@ -387,6 +407,7 @@ export function mapGameMaster(records, data, rules, previous, confirmedAt = 0, o
         const forms = plan.forms.filter(r => r.event === slug);
         const moves = plan.moves.filter(r => r.event === slug);
         if (evidence.status === 'matched' && (forms.length || moves.length)
+            && official.reviews?.filter(r => r.slug === slug).every(r => r.status === 'Live')
             && forms.every(r => out[roster].some(p => rosterKey(p) === r.key && p._officialRelease === slug))
             && moves.every(r => out[charged].some(m => m.id === r.id && m._verified)))
             evidence.status = 'confirmed';

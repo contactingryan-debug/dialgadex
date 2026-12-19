@@ -174,6 +174,9 @@ test('discovered fast and charged moves wait for matching permanent assignments 
     assert.equal(pending[charged].at(-1)._unreleased, true);
     assert.deepEqual(pending[roster][0].cm, ['Wave']);
     normal.cinematicMoves.push('UNRELEASED');
+    const unconfirmed = run(pending,0,{now:Date.now(),releases:{},reviews:[]}).data;
+    assert.equal(unconfirmed[charged].at(-1)._unreleased,true);
+    assert.deepEqual(unconfirmed[roster][0].cm,['Wave']);
     const after = run(pending).data;
     assert.equal(after[charged].at(-1)._verified, true);
     assert.deepEqual(after[roster][0].cm, ['Wave','Unreleased']);
@@ -239,14 +242,17 @@ test('official assignment supersedes a stale roster only after launch, and exclu
     const {run, add, data} = fixture();
     const event = 'communityday-january-2027-charcadet';
     const start = Date.parse('2027-01-16T00:00:00Z');
-    const check = (now,status,rosterDate=0) => run(null,rosterDate,{now,releases:{[event]:{status}}}).data;
+    const live = {slug:event, reviewed:true, key:'936/Normal', kind:'move', move:'Armor Cannon', status:'Live'};
+    const check = (now,status,rosterDate=0,reviews=[live]) => run(null,rosterDate,{now,reviews,releases:{[event]:{status}}}).data;
     add('V0617_MOVE_ARMOR_CANNON',{moveSettings:{movementId:617, durationMs:1500, power:192,
         energyDelta:-100, pokemonType:'POKEMON_TYPE_FIRE'}});
     assert.equal(check(start,'matched')[charged].find(m=>m.id===617)._unreleased,true);
     data[roster].push({...data[roster][0], id:936, name:'Armarouge', elite_cm:[]});
     assert.throws(() => check(start,'matched'), /Incomplete Game Master coverage/);
     add('V0936_POKEMON_ARMAROUGE',{pokemonSettings:{pokemonId:'ARMAROUGE',stats:stats(234),type:'POKEMON_TYPE_FIRE'}});
-    for (const [now,status] of [[start-1,'matched'], [start,'unavailable'], [start,'held']])
+    assert.deepEqual(check(start,'matched',start,[])[roster].at(-1).elite_cm,[]);
+    assert.deepEqual(check(start,'unavailable',start,[])[roster].at(-1).elite_cm,[]);
+    for (const [now,status] of [[start-1,'matched'], [start,'held']])
         assert.deepEqual(check(now,status)[roster].at(-1).elite_cm,[]);
     const after = check(start,'matched');
     assert.deepEqual(after[roster].at(-1).elite_cm,['Armor Cannon']);
@@ -275,6 +281,13 @@ test('official Mega debut works from a preview with exact Game Master special an
     add('VM_MOVE_'+specialMove,{moveSettings});
     assert.equal(run(null,0,official).data[roster].some(p=>p.id===478),false);
     moveSettings.vfxName = 'wave';
+    assert.equal(run(null,now,official).data[roster].some(p=>p.id===478),false);
+    official.reviews = ['form','raid','mega'].map(kind =>
+        ({kind, key:'478/Mega',slug:event,status:'Live',reviewed:true}));
+    const formOnly = run(null,0,{...official,reviews:official.reviews.slice(0,1)}).data[roster].at(-1);
+    assert.equal(formOnly.id,478);
+    assert.equal(formOnly.raid_released,false);
+    assert.equal(formOnly.super_max_released,false);
     const out = run(null,0,official).data;
     assert.equal(out[roster].at(-1)._officialRelease,event);
     assert.equal(out[roster].at(-1).raid_tier,8);

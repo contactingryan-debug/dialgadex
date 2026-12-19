@@ -10,6 +10,8 @@ import {digest, download, fileRevision, gmRepo, latest, loadInputs, repository} 
 import {feeds, model, rules, validate} from './freshness-model.mjs';
 import {setTimeout as pause} from 'node:timers/promises';
 import {newsURL} from './freshness-news.mjs';
+import {reviewAnnouncements} from './game-release-review.mjs';
+import {finalizeReviews} from './game-release-apply.mjs';
 import {releaseEvidence} from './game-releases.mjs';
 import {seasonCandidates} from './game-season-raids.mjs';
 import {discoverRaids} from './game-raid-news.mjs';
@@ -92,23 +94,46 @@ export async function buildGameData(previous, {token, get = download, revision =
     if (base.manifest.repository !== repository) throw new Error('Unexpected roster origin');
     // Both checks must see the same edition of each article, including outages.
     const pages = new Map();
-    const readNews = url => {
-        if (!pages.has(url)) pages.set(url, readOfficialPage(get,url));
+    const readNews = (url, headers) => {
+        if (!pages.has(url)) pages.set(url, url.startsWith('https://www.pokemongo.com/')
+            ? readOfficialPage(get,url) : get(url,headers));
         return pages.get(url);
     };
     const releases = await releaseEvidence(readNews, now, previous?.releases);
     const records = JSON.parse(bytes);
-    const mapped = mapGameMaster(records, base.data, rules, previous?.data,
-        Math.min(now, Date.parse(base.manifest.committedAt)), {now, releases});
-    const seasonal = await seasonCandidates(readNews, previous, base.data, mapped.conflicts,
+    const conflicts = [];
+    const seasonal = await seasonCandidates(readNews, previous, base.data, conflicts,
         rules['audit-overrides.json'].superMegaRaids, seasonLookup);
     const {superMegaRaids, complete} = await discoverRaids(readNews, now, previous,
-        base.data[feeds[0]], base.data[feeds[1]], mapped.conflicts, rules['audit-overrides.json'].superMegaRaids);
+        base.data[feeds[0]], base.data[feeds[1]], conflicts, rules['audit-overrides.json'].superMegaRaids);
+    // Never use a replayed, locally amended roster to corroborate itself.
+    const resources = base.data === previous?.data ? null : base.manifest;
+    const reviews = await reviewAnnouncements({get:readNews, now, previous, records, data:base.data,
+        releases, superMegaRaids, resources, token});
+    let mapped = mapGameMaster(records, base.data, rules, previous?.data,
+        Math.min(now, Date.parse(base.manifest.committedAt)), {now, releases, reviews});
+    mapped.conflicts.push(...conflicts);
     confirmSuperMegaRaids(mapped, records,
-        {superMegaRaids, complete, now, masterAt:Date.parse(master.committedAt)}, Date.parse(base.manifest.committedAt));
+        {superMegaRaids, complete, reviews, roster:resources ? base.data[feeds[0]] : [], now, masterAt:Date.parse(master.committedAt)}, Date.parse(base.manifest.committedAt));
+    // The extra Super Mega checks may reject an otherwise corroborated
+    // raid. Rebuild from the untouched feed so it cannot leak into a later
+    // refresh as historical raid evidence.
+    const rejected = reviews.filter(r => r.superRaid && r.status === 'Live' &&
+        !superMegaRaids.some(e => e.slug === r.slug && e.key === r.key && e.status === 'confirmed'));
+    if (rejected.length) {
+        for (const r of rejected) {
+            r.status = 'Needs review';
+            r.reason = 'Awaiting Super Mega raid checks';
+        }
+        const warnings = mapped.conflicts.filter(c => ['superMegaRaid','seasonRaid'].includes(c.field));
+        mapped = mapGameMaster(records, base.data, rules, previous?.data,
+            Math.min(now, Date.parse(base.manifest.committedAt)), {now, releases, reviews});
+        mapped.conflicts.push(...warnings);
+    }
+    const releaseReviews = finalizeReviews(reviews, mapped.data, superMegaRaids);
     const seasonRaids = seasonal.filter(e => !superMegaRaids.some(r => r.key === e.key && r.status === 'confirmed'));
     const candidate = {schema:1, master:source(master), resources:source(base.manifest), releases,
-        seasonRaids, superMegaRaids, ...mapped};
+        seasonRaids, superMegaRaids, releaseReviews, ...mapped};
     verifyUpdate(candidate, previous, now);
     const packet = pack(candidate);
     const app = await model(candidate.data, rules, candidate);
@@ -135,6 +160,10 @@ async function main(directory) {
     const next = unpack(bytes);
     console.log('Game Master', next.master.revision, 'roster', next.resources.revision,
         'coverage', next.coverage, 'held for review', next.conflicts.length);
+    console.log('Release checks', next.releaseReviews.reduce((counts, r) => {
+        counts[r.status] = (counts[r.status] || 0) + 1;
+        return counts;
+    }, {}));
     for (const c of next.conflicts) if (c.field === 'superMegaRaid' || c.field === 'seasonRaid')
         console.warn('::warning::' + (c.key + ' ' + c.reason).replace(/[\r\n%]/g,' '));
     if (previous?.digest === next.digest) return;

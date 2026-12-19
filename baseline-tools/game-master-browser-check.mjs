@@ -10,8 +10,9 @@ if (!FORK_URL || !GAME_DATA_FILE) throw new Error('FORK_URL and GAME_DATA_FILE a
 const start = new URL('?audit&q=36', FORK_URL);
 const primary = 'https://raw.githubusercontent.com/contactingryan-debug/dialgadex/leaderboard-data/game-data.json.gz';
 const feeds = ['pogo_pkm.min.json', 'pogo_pkm_manual_announced.json', 'pogo_fm.json', 'pogo_cm.json'];
-const backup = 'https://raw.githubusercontent.com/mgrann03/pokemon-resources/main/';
-const cdn = 'https://pokemon-resources.mgrann03.workers.dev/';
+const revision = 'b9614b928c2e4f0942fc1932c840595ace151109';
+const backup = 'https://raw.githubusercontent.com/mgrann03/pokemon-resources/' + revision + '/';
+const cdn = 'https://cdn.jsdelivr.net/gh/mgrann03/pokemon-resources@' + revision + '/';
 const headers = {'Access-Control-Allow-Origin':'*'};
 const candidate = readFileSync(GAME_DATA_FILE);
 const {digest, ...payload} = JSON.parse(gunzipSync(candidate));
@@ -43,6 +44,11 @@ const raid = {id:80,form:'Mega',name:'Mega Slowbro',key:'80/Mega',tier:8,status:
     sources:['https://www.pokemongo.com/en/news/test-raid']};
 const promoted = {...changed, data:fixture(119),superMegaRaids:[raid]};
 promoted.data[feeds[0]].find(p=>p.id===80&&p.form==='Mega').raid_tier = 8;
+// This assignment uses an existing move on a new owner. Only Unreleased may show it.
+const waiting = {...changed,releaseReviews:[...(changed.releaseReviews || []), {
+    slug:'test-attack', key:'25/Normal', name:'Pikachu', kind:'move', status:'Needs review',
+    move:'Moonblast', power:119, field:'elite_cm', since:raid.since, awaitingProof:true
+}]};
 const fallback = fixture(121);
 // Replay an older backup that has never seen any of the staged definitions.
 for (const file of feeds.slice(2)) fallback[file] = fallback[file].filter(move => !move._unreleased);
@@ -51,7 +57,10 @@ const cases = [
     ['verified candidate', candidate, 'master', ordinary(payload.data).power],
     ['confirmed raid', pack(promoted), 'master', 119],
     ['invalid raid source', pack({...promoted,superMegaRaids:[{...raid,sources:['https://example.com/']}]}), 'fallback', 121],
+    ['unsubstantiated release', pack({...changed,releaseReviews:[{key:'80/Mega',name:'Mega Slowbro',kind:'form',
+        status:'Live',since:raid.since,slug:raid.slug}]}), 'fallback', 121],
     ['changed primary', pack(changed), 'master', 119],
+    ['pending move on one form', pack(waiting), 'master', 119],
     ['missing primary', null, 'fallback', 121],
     ['GitHub offline', null, 'fallback', 121],
     ['truncated gzip', candidate.subarray(0, 128), 'fallback', 121],
@@ -108,6 +117,17 @@ try {
                 });
             });
             assert.deepEqual(pending,(payload.seasonRaids || []).map(e => [e.key,'announced',false]));
+        }
+        if (name === 'pending move on one form') {
+            assert.deepEqual(await page.evaluate(() => {
+                const knows = future => GetCalculationPokemon(future).find(p =>
+                    p.id === 25 && p.form === 'Normal').elite_cm?.includes('Moonblast') === true;
+                const result = [knows(false)];
+                SetIncludeUnreleased(true);
+                result.push(knows(true),knows(false));
+                SetIncludeUnreleased(false);
+                return [...result,knows(false)];
+            }),[false,true,false,false]);
         }
         if (name === 'confirmed raid') {
             const tiers = await page.evaluate(() => {

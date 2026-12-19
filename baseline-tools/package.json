@@ -7,7 +7,7 @@
     "compare": "node baseline-compare.mjs",
     "freshness": "node freshness.mjs",
     "check:freshness": "node --test freshness-check.mjs",
-    "check:game-data": "node --test game-master-map-check.mjs game-data-check.mjs",
+    "check:game-data": "node --test game-master-map-check.mjs game-data-check.mjs game-announcements-check.mjs game-live-source-check.mjs game-release-proof-check.mjs game-release-review-check.mjs game-release-window-check.mjs",
     "check:each-counters": "node each-counters-check.mjs",
     "check:search-string": "node search-string-browser-check.mjs",
     "check:raid-points": "node --test raid-points-check.mjs",

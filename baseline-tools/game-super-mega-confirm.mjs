@@ -37,6 +37,18 @@ export function confirmSuperMegaRaids(mapped, records, official, confirmedAt) {
         const hold = reason => mapped.conflicts.push({key, field:'superMegaRaid', reason});
         const since = Date.parse(event.since);
         if (since > official.now) continue;
+        if (official.reviews && !official.reviews.some(r => r.kind === 'raid' && r.slug === slug &&
+                r.key === key && r.raidTier === tier && r.status === 'Live')) {
+            hold('Waiting for independent post-start raid confirmation');
+            continue;
+        }
+        // An applied announcement or a previous snapshot is not raw roster evidence.
+        if (official.roster && !official.roster.some(p => p.id === id && p.form === form &&
+                p.name === event.name && p.released && p.raid_tier === tier &&
+                p.raid_released !== false && p.super_max_released !== false)) {
+            hold('Waiting for a matching released raid in the source roster');
+            continue;
+        }
         if (!Number.isFinite(since) || ![official.now, official.masterAt, confirmedAt].every(t =>
                 Number.isFinite(t) && t >= since && t <= official.now)) {
             hold('Waiting for post-event Game Master and roster revisions');

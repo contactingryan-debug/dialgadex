@@ -39,6 +39,10 @@ async function measure(browser, url) {
   // separate replay and fallback test before the leaderboard job publishes it.
   if (url === fork) await page.route('**/leaderboard-data/game-data.json.gz',
     route => route.fulfill({status:404, headers:{'Access-Control-Allow-Origin':'*'}}));
+  // For engine parity only, give the fork the same current roster as upstream.
+  // The production outage path uses a pinned copy and has a separate browser test.
+  if (url === fork) await page.route(/^https:\/\/raw\.githubusercontent\.com\/mgrann03\/pokemon-resources\/[0-9a-f]{40}\/pogo_[^/]+\.json$/,
+    route => route.continue({url:route.request().url().replace(/\/[0-9a-f]{40}\//, '/main/')}));
   const diagnostics = [];
   page.on('pageerror', err => diagnostics.push(`JS: ${err.message}`));
   page.on('response', response => {

@@ -67,6 +67,16 @@ function sourceSummary({ages, errors, master, news, threshold, published}, link)
                 table(['Form', 'Status', 'Official season'], published.seasonRaids.map(r =>
                     [r.name + ' (' + r.key + ')', 'Announced, awaiting release evidence', r.sources[0]])));
         }
+        if (published.releaseReviews?.length) {
+            rows.push('### Announcement details', '',
+                'The start is the earliest check time. Only Live records have post-start corroboration.', '',
+                table(['Form or move', 'Scope', 'Start (UTC)', 'Status', 'Evidence or reason', 'Announcement'],
+                    published.releaseReviews.map(r => [
+                        [r.name, r.key, r.move].filter(Boolean).join(' · '),
+                        r.kind + (r.raidTier ? ' T' + r.raidTier : ''), r.since || '—', r.status,
+                        r.reason || r.hold || [r.evidence, r.observedAt, r.source].filter(Boolean).join(' ') || '—',
+                        r.slug ? 'https://www.pokemongo.com/en/news/' + r.slug : '—'])));
+        }
         if (published.superMegaRaids?.length) {
             const status = {confirmed:'Confirmed', matched:'Awaiting game data', held:'Needs review'};
             rows.push('### Super Mega raid announcements', '',

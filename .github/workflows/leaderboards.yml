@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: '0 6,18 * * *'
       timezone: America/Los_Angeles
+    # Offset from the full twice-daily runs and hourly traffic peaks.
+    - cron: '7,37 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -22,8 +24,32 @@ permissions:
   contents: read
 
 jobs:
+  window:
+    if: github.repository == 'contactingryan-debug/dialgadex' && github.ref == 'refs/heads/main' && github.event.schedule == '7,37 * * * *'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      due: ${{ steps.check.outputs.due }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            baseline-tools
+            data
+            scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: check
+        run: node baseline-tools/game-release-window.mjs >> "$GITHUB_OUTPUT"
+
   refresh:
-    if: github.repository == 'contactingryan-debug/dialgadex' && github.ref == 'refs/heads/main'
+    needs: window
+    # Regular runs skip the read-only guard and always perform full verification.
+    if: >-
+      always() && !cancelled() && github.repository == 'contactingryan-debug/dialgadex' && github.ref == 'refs/heads/main' &&
+      (github.event.schedule != '7,37 * * * *' || (needs.window.result == 'success' && needs.window.outputs.due == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
@@ -62,7 +88,7 @@ jobs:
           CHROME_CHANNEL: chrome
         run: |
           set -euo pipefail
-          node --test baseline-tools/{raid-points,raid-tiers,raid-megas,release-filter,catch-xl,plus-projections,game-data,game-master-map}-check.mjs
+          node --test baseline-tools/{raid-points,raid-tiers,raid-megas,release-filter,catch-xl,plus-projections,game-data,game-master-map,game-release-window,game-announcements,game-release-proof,game-live-source,game-release-review}-check.mjs
           python3 -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/server.log" 2>&1 &
           server=$!
           trap 'kill "$server"' EXIT

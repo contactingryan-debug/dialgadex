@@ -158,13 +158,14 @@ tag later changes to tier 4.
 
 For released Mega bosses, feed tiers 8 and 9 can indicate a Super Max unlock.
 The loader preserves that benefit unless explicitly disabled and defaults to
-regular Mega or Legendary Mega raids. The twice-daily refresh checks the
+regular Mega or Legendary Mega raids. Each refresh checks the
 English Pokémon GO news index for single-boss Super Mega Raid Day debuts.
 The event date, title, debut text and exact roster form must agree. The
 refresh keeps pending articles even after they leave the index. For local
-events it waits for the start in UTC−12, then requires both a post-start
-Game Master matching the form and special move and a post-start released
-roster with the matching tier. A preview or level unlock alone cannot qualify.
+events it waits for the start in UTC−12. It requires independent confirmation
+of the raid after the start, a post-start Game Master matching the form
+and special move, and a post-start roster with the matching tier. A preview
+or level unlock alone cannot qualify.
 
 The refresh also follows the official English Seasons link and records named
 Mega Raid Day participants in Data Audit and the freshness report. A seasonal
@@ -263,8 +264,8 @@ revision and any retained stats.
 
 The [DialgaDex resources](https://github.com/mgrann03/pokemon-resources)
 still supply the roster, names, release flags, raid profiles, legacy moves
-and announced records. Existing local reviews still apply. An extra regular
-move needs a matching entry in the Game Master and a reviewed
+and announced records. Existing local reviews still apply. To add a
+regular move manually, supply a matching Game Master entry and a reviewed
 `permanentLearnsets` entry in `data/audit-overrides.json` with `id`, `form`
 and `fm` or `cm`. A new template alone cannot release a Pokémon or grant a move.
 The importer ignores event bonuses and PvP templates. Reviewed +move powers
@@ -278,33 +279,41 @@ Silvally form with its own Multi-Attack type, Armor Cannon with Armarouge,
 and Bitter Blade with Ceruledge. The freshness report lists staged definitions
 separately from records still missing.
 
-For reviewed debuts the importer rechecks official Pokémon GO announcements
-on each refresh. It uses the first announced start worldwide, including
-ticketed events. It checks the exact form and PvE definition against the
-Game Master. A reviewed event can grant a signature attack even if it
-is absent from the ordinary TM pool. Mega moves additionally require
-the exact special assignment and matching visual effect. The importer
-never takes bonus multipliers or PvP stats from announcements.
+### How new releases enter current rankings
 
-Each scheduled rule in `BattleReleasePlan()` links to a reviewed English
-news article in `baseline-tools/game-releases.mjs`. A changed article
-text fingerprint or a related delay notice in the latest 30 news posts
-holds that event for review, even with a fresh DialgaDex record. Review
-the date, form, acquisition method and permanent power before updating
-the schedule and article fingerprint. New announcements outside these
-rules appear in the freshness checks for review. A scheduled start does
-not independently verify that the game servers activated an event.
+**Discovery.** The importer reads recent English Pokémon GO news for
+recognizable Pokémon and raid debuts, featured attacks and Super Max
+moves. It matches the announcement to a specific form and checks the Game
+Master. For attacks it also checks the move identity and permanent raid
+power. Mega +moves require the matching special assignment and visual
+effect. Unfamiliar wording and image-only announcements can be missed.
 
-If official news is unavailable, the importer can use a post-launch
-DialgaDex release and assignment with the Game Master checks. Completed
-debuts retain their confirmation through a news outage. If the browser
-can only load raw DialgaDex data, scheduled additions stay in Unreleased
-until it can read the verified bundle again.
+**Confirmation.** The event start is the earliest time to check availability.
+The importer looks for a separate, later Pokémon GO post explicitly confirming
+availability or a change between the DialgaDex main roster before the event
+and a revision after the start. The change must match the form, raid tier or
+move assignment under review. For supported forms, a change from unreleased
+to released in [PvPoke's roster](https://github.com/pvpoke/pvpoke) can also
+confirm the form. PvPoke supplies no battle values, raid access or move
+assignments. A confirmed raid can establish that a form debuted. Each attack
+still needs its own evidence. Temporary boosts stay out of the calculations.
+
+**Reviewed exceptions.** For cases such as typed attacks and ticketed debuts,
+`BattleReleasePlan()` specifies the form and start time. The importer checks
+the English article against its saved fingerprint in
+`baseline-tools/game-releases.mjs`. A changed article or related delay notice
+holds the event for review. Check the date, form, acquisition method and
+permanent power before updating a rule. Previously confirmed debuts can
+retain their evidence during a news outage.
 
 The site requests one compressed file, `game-data.json.gz`, from the
 `leaderboard-data` branch. It checks the source revisions, schema, coverage
 and SHA-256 digest. An unavailable, invalid or timed-out file, or missing
 browser support, switches the whole load to the four DialgaDex inputs.
+The browser uses the reviewed revision in `FALLBACK_REVISION` on both GitHub
+and jsDelivr. It can lag current data during an outage. Advance the pin and
+the fallback browser test together after checking the new roster for early
+releases. The importer continues to check the latest DialgaDex revision.
 During a DialgaDex outage, the next import can still use a newer Game Master
 with the previous verified roster. A failed Game Master import leaves the
 last verified files in place.
@@ -320,9 +329,14 @@ The tab remembers four recent matrices. Filters, sorting and details still use
 the same scoring code.
 
 **Refresh raid leaderboards** checks at 6 AM and 6 PM Pacific, including
-daylight saving changes. GitHub may delay scheduled runs. Input changes trigger
-a rebuild. Changes to calculation scripts or data on main and manual runs
-force regeneration. Use Actions → Refresh raid leaderboards → Run workflow
+daylight saving changes. A separate read-only job runs at minutes 7 and 37
+of each hour. It requests an extra refresh from two hours before through
+36 hours after a planned debut, a dated pending review or a matched Super
+Mega Raid Day. GitHub may delay scheduled runs. The separate freshness
+report keeps its twice-daily schedule.
+
+Input changes trigger a rebuild. Changes to calculation scripts or data on
+main and manual runs force regeneration. Use Actions → Refresh raid leaderboards → Run workflow
 on main for a manual refresh. Both boards must replay against the candidate
 battle data before a single commit publishes all three files. A failed check
 leaves the previous files intact.
@@ -401,8 +415,16 @@ raid calculations because their transformation is currently restricted to
 non-raid battles. Future placeholder learnsets are excluded in both release
 modes, while genuine released Splash/Struggle learnsets remain usable.
 
-Most availability and raid-tag updates arrive during the twice-daily roster
-refresh. If a confirmed release still exists only in the announced feed,
+For forms with automatic reviews, expand **Data details** to see the
+release status, move, event start in UTC and evidence source when available.
+**Announced** means the event is known and game data is still pending.
+**Discovered** marks an unassigned Game Master move in the freshness report.
+**Live** means the importer accepted that specific release. **Scheduled**
+means the Game Master matches and the importer awaits release evidence.
+**Needs review** can indicate missing evidence, conflicting details or a
+delay. The official article appears under Sources when available.
+
+If a confirmed release still exists only in the announced feed,
 an explicitly verified release review can admit that complete upstream record
 to current calculations, independently of Data Preview. This currently covers
 the Super Mega debuts of Chandelure on October 31 and Clefable on November 28,

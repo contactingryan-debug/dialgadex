@@ -93,7 +93,8 @@ export function checkPublished(evidence, packet, resources, checked) {
         return;
     }
     const {master, digest, coverage, conflicts} = packet;
-    evidence.published = {master, resources:packet.resources, digest, coverage, conflicts, releases:packet.releases, seasonRaids:packet.seasonRaids,
+    evidence.published = {master, resources:packet.resources, digest, coverage, conflicts, releases:packet.releases,
+        seasonRaids:packet.seasonRaids, releaseReviews:packet.releaseReviews,
         differentMaster: !!evidence.master && master.revision !== evidence.master.revision,
         differentRoster: feeds.some(file => {
             const change = evidence.files[file];
@@ -113,6 +114,8 @@ export function warnings(evidence) {
     const releases = Object.values(evidence.published?.releases || {});
     if (releases.some(r => r.status === 'held')) alerts.push('A changed or delayed event needs review before release.');
     if (releases.some(r => r.status === 'unavailable')) alerts.push('Official release evidence incomplete. Checked fallback availability.');
+    if (evidence.published?.releaseReviews?.some(r => r.status === 'Needs review'))
+        alerts.push('Release checks are waiting for evidence or review. See the announcement details.');
     const n = evidence.master?.findings.length;
     if (n) alerts.push(n === 1 ? 'One Game Master discrepancy needs review.' : n + ' Game Master discrepancies need review.');
     if (evidence.news?.checks.some(item => !['Matched', 'Await release evidence'].includes(item.status)))

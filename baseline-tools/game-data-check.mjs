@@ -184,3 +184,15 @@ test('official page checks retry one transient outage or incomplete article and 
     await assert.rejects(readOfficialPage(async () => {calls++;throw new Error('offline')},url,wait),/offline/);
     assert.equal(calls,2);
 });
+
+test('release reviews reject the original post as proof, unsafe links and scope mismatches', () => {
+    const live = {kind:'form', slug:'debut', since:date, key:'1/Normal', name:'Form 1',
+        status:'Live', evidence:'Pokémon GO', observedAt:checked, source:newsURL+'/live'};
+    const packet = row => pack({...sample(),releaseReviews:[row]});
+    assert.deepEqual(unpack(packet(live)).releaseReviews,[live]);
+    for (const change of [{observedAt:date},{source:newsURL+'/debut'},{source:'https://example.com'},
+        {evidence:'DialgaDex'},{kind:'raid',raidTier:99},{status:'Expected'},{slug:'../bad'},
+        {kind:'move',move:'Attack',power:80,evidence:'PvPoke',
+            source:'https://github.com/pvpoke/pvpoke/commit/'+'a'.repeat(40)}])
+        assert.throws(()=>packet({...live,...change}),/Invalid battle snapshot/);
+});

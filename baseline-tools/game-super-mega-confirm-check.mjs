@@ -79,3 +79,14 @@ test('ambiguous, stale and preview-only Super Mega matches fail closed and flag 
         assert.equal(f.mapped.conflicts[0]?.field, 'superMegaRaid', String(change));
     }
 });
+
+test('a corroborated Super Mega debut still needs the raw released roster at the correct tier', () => {
+    for (const source of ['present','missing','regular','unconfirmed']) {
+        const {event,official,p,run} = fixture();
+        official.reviews = [{slug:event.slug,key:event.key,kind:'raid',raidTier:event.tier,
+            status:source === 'unconfirmed' ? 'Scheduled' : 'Live'}];
+        official.roster = source === 'missing' ? [] : [{...p,raid_tier:source === 'regular' ? 4 : 8}];
+        run();
+        assert.equal(event.status,source === 'present' ? 'confirmed' : 'matched');
+    }
+});
