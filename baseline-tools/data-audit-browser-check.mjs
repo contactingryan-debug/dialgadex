@@ -79,8 +79,9 @@ try {
     await page.locator('#audit-unreleased').check();
     const pool=await page.evaluate(()=>{
         const bosses=GetRaidBosses(),future=GetRaidBosses(null,null,true);
+        if ([...bosses, ...future].some(p => p.id === 773)) throw new Error('Silvally in raid pool');
         const weights=GetRaidBossWeights(future);
-        for(const id of [386,493,649,773]) {
+        for(const id of [386,493,649]) {
             const sum=future.reduce((sum,p,i)=>sum+(p.id===id?weights.weights[i]:0),0);
             if(Math.abs(sum-1)>1e-10) throw new Error('Invalid group weight for '+id);
         }

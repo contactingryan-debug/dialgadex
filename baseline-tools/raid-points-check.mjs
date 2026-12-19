@@ -151,20 +151,20 @@ test('species weight is split across forms; an equal-form view preserves full we
     assert.equal(forms.rows[1].score, 50);
 });
 
-test('raid groups combine Genesect, Deoxys, Arceus, and Silvally but preserve major forms', () => {
+test('raid groups combine Genesect, Deoxys, and Arceus but preserve major forms', () => {
     const bosses = [
-        ...[386,493,649,773].flatMap(id => ['A','B','C'].map(form => ({id,form}))),
+        ...[386,493,649].flatMap(id => ['A','B','C'].map(form => ({id,form}))),
         {id:150,form:'Normal'}, {id:150,form:'A'}, {id:150,form:'Mega'}, {id:150,form:'MegaY'},
         {id:483,form:'Altered'}, {id:483,form:'Origin'},
         {id:800,form:'Normal'}, {id:800,form:'Dusk_mane'}, {id:800,form:'Dawn_wings'},
     ];
     const result = ScoreRaidMatrix({bosses, attackers:[attacker('all',10,bosses.map((_,i)=>matchup(i,1)))]});
     assert.equal(result.weighting, 'groups');
-    assert.equal(result.groupCount,13);
-    assert(Math.abs(result.totalWeight-13)<1e-10);
-    assert(result.weights.slice(0,12).every(weight=>Math.abs(weight-1/3)<1e-10));
-    assert(result.weights.slice(12).every(weight=>weight===1));
-    assert(Math.abs(result.rows[0].points-65)<1e-10);
+    assert.equal(result.groupCount,12);
+    assert(Math.abs(result.totalWeight-12)<1e-10);
+    assert(result.weights.slice(0,9).every(weight=>Math.abs(weight-1/3)<1e-10));
+    assert(result.weights.slice(9).every(weight=>weight===1));
+    assert(Math.abs(result.rows[0].points-60)<1e-10);
 });
 
 test('normal, Shadow, and Super formats share a form allocation without biasing other forms', () => {

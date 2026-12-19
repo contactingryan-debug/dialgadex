@@ -17,7 +17,7 @@ const pages = [
     {id: 'data-audit', template_path: 'templates/data-audit.html?v=0f94bd0f83b1', binder: BindDataAudit},
     {id: 'move-data', template_path: 'templates/moves.html', binder: BindMoveData},
     {id: 'type-matrix', template_path: 'templates/typechart.html', binder: BuildTypeChart},
-    {id: 'faq', template_path: 'templates/faq.html?v=f3bd9bc6d55f'},
+    {id: 'faq', template_path: 'templates/faq.html?v=c187c38d5185'},
     {id: 'about', template_path: 'templates/about.html?v=47d3e4f1a898'}
 ];
 

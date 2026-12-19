@@ -20,6 +20,22 @@
     ],
     "corrections": [
         {
+            "key": "silvally-evolution",
+            "id": 773,
+            "forms": [
+                "Normal", "Fire", "Water", "Grass", "Electric", "Ice",
+                "Fighting", "Poison", "Ground", "Flying", "Psychic", "Bug",
+                "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy"
+            ],
+            "values": {
+                "raid_tier": null
+            },
+            "reason": "Type: Null is the announced five-star raid boss. It evolves into Silvally, whose types are available through form changes.",
+            "sources": [
+                "https://www.pokemongo.com/news/type-null-and-silvally"
+            ]
+        },
+        {
             "key": "beedrill-super-max",
             "id": 15,
             "form": "Mega",

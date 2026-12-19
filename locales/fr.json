@@ -472,7 +472,7 @@
         "scope-unreleased": "Inclut les attaquants et boss non disponibles · Données du Game Master",
         "scope-preview": "Inclut les attaquants et boss non disponibles · Aperçu des données annoncées activé",
         "weight-groups": "Groupes de raid égaux",
-        "weight-groups-note": "Chaque groupe a un poids total de un. Genesect, Deoxys, Arceus et Silvally le partagent entre leurs formes ; les autres formes majeures sont des groupes séparés. Les formats normal, obscur et Super partagent le poids de leur forme. Les profils obscurs séparés sont reportés.",
+        "weight-groups-note": "Chaque groupe a un poids total de un. Genesect, Deoxys et Arceus le partagent entre leurs formes ; les autres formes majeures sont des groupes séparés. Les formats normal, obscur et Super partagent le poids de leur forme. Les profils obscurs séparés sont reportés.",
         "boss-weight": "Poids {weight} · Groupe {group}",
         "pool-non-mega": "Attaquants sans Méga uniquement, y compris les Obscurs, les fusions et les formes Couronnées. Seules les victoires à ≥100% et les performances proches du meilleur à ≥95% comptent. Sélectionnez Méga dans le titre pour Méga / Primo / Ultra.",
         "mega-settings": "Niveau Méga {level} · Taille de l’équipe des transformations : {team}. Le score utilise les dégâts propres à chaque forme.",

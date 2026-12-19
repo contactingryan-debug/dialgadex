@@ -472,7 +472,7 @@
         "scope-unreleased": "Incluye atacantes y jefes aún no disponibles · Datos del Game Master",
         "scope-preview": "Incluye atacantes y jefes aún no disponibles · Vista previa anunciada activada",
         "weight-groups": "Grupos de incursión iguales",
-        "weight-groups-note": "Cada grupo tiene peso total uno. Genesect, Deoxys, Arceus y Silvally lo comparten entre sus formas; las demás formas principales son grupos separados. Los formatos normal, oscuro y supermega comparten el peso de su forma. Los perfiles oscuros separados quedan pendientes.",
+        "weight-groups-note": "Cada grupo tiene peso total uno. Genesect, Deoxys y Arceus lo comparten entre sus formas; las demás formas principales son grupos separados. Los formatos normal, oscuro y supermega comparten el peso de su forma. Los perfiles oscuros separados quedan pendientes.",
         "boss-weight": "Peso {weight} · Grupo {group}",
         "pool-non-mega": "Solo atacantes sin Mega, incluidos Oscuros, fusiones y formas Coronadas. Solo puntúan las victorias al ≥100% y los enfrentamientos cercanos al mejor al ≥95%. Selecciona Megas en el título para Mega / Primigenio / Ultra.",
         "mega-settings": "Nivel Mega {level} · Tamaño del equipo de transformaciones: {team}. La puntuación usa el daño propio de cada forma.",

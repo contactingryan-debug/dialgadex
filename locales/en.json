@@ -472,7 +472,7 @@
         "scope-unreleased": "Includes unreleased attackers and bosses · Game Master data",
         "scope-preview": "Includes unreleased attackers and bosses · Announced Data Preview on",
         "weight-groups": "Equal raid groups",
-        "weight-groups-note": "Each raid group has total weight one. Genesect, Deoxys, Arceus, and Silvally share it across their included forms; other major forms are separate groups. Regular, Shadow, and Super formats share a form’s allocation. Separate Shadow profiles are deferred.",
+        "weight-groups-note": "Each raid group has total weight one. Genesect, Deoxys, and Arceus share it across their included forms; other major forms are separate groups. Regular, Shadow, and Super formats share a form’s allocation. Separate Shadow profiles are deferred.",
         "boss-weight": "Weight {weight} · Group {group}",
         "pool-non-mega": "Non-Mega attackers only, including Shadows, fusions, and Crowned forms. Scores count only ≥100% wins and ≥95% near-best matchups. Select Mega in the title for Mega / Primal / Ultra rankings.",
         "mega-settings": "Mega level {level} · Transformation team size: {team}. Scores use each form’s own damage.",

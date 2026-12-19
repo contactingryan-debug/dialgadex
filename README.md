@@ -131,6 +131,8 @@ is bookmarkable, for example at `?bosses&tier=five-star`.
 The five-star tier has Legendary, Sub-Legendary, and Mythical subsections.
 Ultra Beasts appear under Sub-Legendary. When present, Paradox and other
 five-star bosses appear in labeled rows below those subsections.
+[Type: Null](https://www.pokemongo.com/news/type-null-and-silvally) is the announced five-star boss. All 18 Silvally forms are excluded from current and projected boss pools.
+
 Bosses are grouped into full-width Released and Unreleased rows.
 Every tier shows large static sprites, four per row on phones and six on
 wider screens. Only groups with eligible bosses appear. Hover or focus a
@@ -184,7 +186,7 @@ by stable build key, so they cannot duplicate a boss's allocation. Candidates
 below the former 70% calculation cutoff remain eligible for proportional credit.
 
 Both views apply the same boss weights. Each raid group has total
-weight one. Genesect, Deoxys, Arceus, and Silvally share it across included forms;
+weight one. Genesect, Deoxys, and Arceus share it across included forms;
 other major forms have separate groups. A form's allocation is shared across
 raid formats, so regular/Shadow or ordinary/Super versions cannot add weight.
 Separate Shadow raid profiles and their availability audit are deferred.

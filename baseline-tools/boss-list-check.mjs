@@ -20,6 +20,8 @@ function fixture(preview = true) {
             make(905,'Incarnate',7,true), make(905,'Normal',7,true),
             make(647,'Resolute',5,false), make(3,'Mega',4,true), make(65,'Mega',4,false),
             {...make(800,'Ultra',6,false),cm:['Struggle']}, make(890,'Eternamax',5,true),
+            make(772,'Normal',5,false),
+            ...GetPokemonForms(773).map(form => make(773,form,5,true)),
             make(1,'Normal',1,true)];
         jb_pkm = ApplyPokemonAuditOverrides(structuredClone(jb_source_pkm), manifest);
         jb_audit_manifest = manifest;
@@ -112,5 +114,18 @@ test('Boss List honors preview settings and excludes placeholders, unsupported a
         for (const key of ['800/Ultra','890/Eternamax','905/Normal','1/Normal']) assert(!keys.includes(key), key);
         assert.equal(keys.includes('718/Mega'), preview);
         assert(json('GetBossListGroups().every(g=>g.released.concat(g.unreleased).every(p=>GetRaidStats(p).hp===g.hp))'));
+    }
+});
+
+test('Silvally remains usable as an attacker while only Type: Null enters the projected boss pool', () => {
+    for (const preview of [false, true]) {
+        const {json} = fixture(preview);
+        assert.equal(json('jb_source_pkm.filter(p => p.id === 773 && p.raid_tier === 5).length'), 18);
+        for (const future of [false, true]) {
+            assert.equal(json(`GetCalculationPokemon(${future}).filter(p => p.id === 773
+                && IsPokemonCalculationEligible(p, ${future}) && !p.raid_tier).length`), 18);
+            assert.deepEqual(json(`GetRaidBosses(null, null, ${future})
+                .filter(p => [772, 773].includes(p.id)).map(PokemonDataKey)`), future ? ['772/Normal'] : []);
+        }
     }
 });
