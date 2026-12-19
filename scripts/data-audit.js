@@ -71,7 +71,7 @@ function GetPokemonAuditInfo(id, form, context) {
     const restrictions = (context.manifest.restrictions || []).filter(rule => PokemonAuditRuleMatches(rule, display));
     const statReview = (context.manifest.statReviews || []).find(rule => PokemonAuditRuleMatches(rule, display));
     const releaseReview = (context.manifest.releaseReviews || []).find(rule => PokemonAuditRuleMatches(rule, display));
-    const applied = (selected || display)._auditCorrections || current?._auditCorrections || [];
+    const applied = [...((selected || display)._auditCorrections || current?._auditCorrections || [])];
     const currentRaidReleased = IsRaidBossReleased(current);
     const evidence = !tier ? 'no-raid-tag' : !currentRaidReleased
         ? releaseReview?.raidStatus === 'announced' ? 'announced' : 'projected'
@@ -89,6 +89,10 @@ function GetPokemonAuditInfo(id, form, context) {
     const projectedLevel = UsesProjectedAttackerLevel(levelPokemon, context.includeUnreleased);
     const plusMove = typeof GetPlusMoveProjectionInfo === 'function'
         ? GetPlusMoveProjectionInfo(selected || display, context.includeUnreleased && !!selected) : null;
+    if (plusMove?.correction) {
+        corrections.push(plusMove.correction);
+        applied.push({key: plusMove.correction.key, fields: [plusMove.rule.move]});
+    }
     const encounter = typeof GetRaidCatchEncounter === 'function' && (tier || mega)
         ? GetRaidCatchEncounter(selected || display,context.catchRoster) : null;
     const xlProfile = typeof GetCatchXLBoostProfile === 'function' ? GetCatchXLBoostProfile(selected || display) : null;
@@ -240,7 +244,7 @@ function PokemonAuditCopyText(info, context) {
         ...(info.xlProfile?.types.length ? ['Catch XL boost profile: '+JSON.stringify(info.xlProfile)] : []),
         ...(info.plusMove ? [
             `+move: ${info.plusMove.rule.move || 'unassigned'}; ${AuditText('plus-' + info.plusMove.status)}`,
-            ...(info.plusMove.move ? [`+move base power: ${info.plusMove.move.power} (${info.plusMove.powerKind}); energy: ${info.plusMove.move.energy_delta}; duration: ${info.plusMove.move.duration} ms; effective power at Mega level ${settings_supermega_level}: ${ProcessPower(info.plusMove.move)}`] : []),
+            ...(info.plusMove.move ? [`+move base power: ${info.plusMove.move.power} (${info.plusMove.powerKind}); energy: ${info.plusMove.move.energy_delta}; duration: ${info.plusMove.move.duration} ms; effective power at Mega level ${settings_supermega_level}: ${Number(ProcessPower(info.plusMove.move).toFixed(4))}`] : []),
             ...(info.plusMove.move?._plus_projection ? [PlusMoveProjectionSummary(info.plusMove.move)] : []),
             `Saved assignment evidence: ${info.plusMove.rule.assignmentEvidence}`,
             ...(info.plusMove.rule.sources || [])] : []),

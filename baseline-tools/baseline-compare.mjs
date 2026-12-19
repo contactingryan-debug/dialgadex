@@ -80,6 +80,8 @@ async function measure(browser, url) {
     // eligibility changes are independently covered by audit/release checks.
     if (typeof jb_source_pkm !== 'undefined' && jb_source_pkm)
       jb_pkm = structuredClone(jb_source_pkm).filter(p => GetPokemonForms(p.id).includes(p.form));
+    if (typeof jb_source_cm !== 'undefined' && jb_source_cm)
+      jb_cm = structuredClone(jb_source_cm);
 
     const input = {
       metric: settings_metric, level: settings_default_level[0],

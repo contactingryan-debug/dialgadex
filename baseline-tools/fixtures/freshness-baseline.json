@@ -1,14 +1,14 @@
 {
   "repository": "mgrann03/pokemon-resources",
-  "revision": "e88e23950e58968f2283625a6fdd65506195796d",
-  "committedAt": "2026-11-05T22:17:23Z",
+  "revision": "b9614b928c2e4f0942fc1932c840595ace151109",
+  "committedAt": "2026-12-02T21:46:16Z",
   "sha256": {
-    "audit-overrides.json": "15820145e58cae99fcad657ac258646bec2ff14e9254c351c393ec617d675db1",
+    "audit-overrides.json": "dc6394e5229a8c9c0b4e37cf7fdcc049bb59c5f120b3b15d6d26b6c6c7d0cd79",
     "plus-move-projections.json": "ab5e52f80dcb741eb4590540c2294616f829a872f83a2608f78dea4b2ab7efa5",
     "catch-xl-profiles.json": "ebb12b28669b06cec9bd1ab693e5c78962a624d26d01e96a9ea6175ea079bde2",
-    "pogo_pkm.min.json": "1bab68a183b801b2b542d25962c19b400a14dc185283114025647bf408468baa",
-    "pogo_pkm_manual_announced.json": "d5d25139a50c591f9f46dddfe3d80af6a165e03014760f53061c9fb10382ba3b",
-    "pogo_fm.json": "986286c7ca3743ff6cc30e502f6dd1d70867bde83e9834a81f1a60a25ffbb5e7",
-    "pogo_cm.json": "f96e09b3ab5c86176b4ae06db65b90889b38c0b336a45ed8e10cb93c3ad5aa45"
+    "pogo_pkm.min.json": "8ce18a1981b1edbe3c2f9bd821eb9242d483a9a2b25d06b7da8881c84cb05c04",
+    "pogo_pkm_manual_announced.json": "e91941d7a75aec3bb1ac531a690dd2eb28be685c602996d6566dd2b5450c9cbc",
+    "pogo_fm.json": "06177240a36486195e70f9676733c41165757b1e3b04837652182fcce1c8f5e1",
+    "pogo_cm.json": "6970b2bc0c896960ba4c6c3c80237f3bde9ad17812139a1475b739be5ce9915e"
   }
 }

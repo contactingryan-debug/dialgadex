@@ -26,8 +26,12 @@ function GetPlusMoveProjectionInfo(pokemon, includeUnreleased = false) {
     const source = jb_cm.find(move => !move._plus_projection && move.mega_temp
         && move.name.replace(/ Plus$/, '+') === rule.move && move.type === rule.type
         && move.power > 0 && move.duration > 0 && move.energy_delta < 0);
+    const correction = source?._powerCorrection && jb_audit_manifest.chargedMoveCorrections
+        .find(entry => entry.key === source._powerCorrection && entry.power === source.power);
+    const sourceKind = correction ? 'corrected' : 'source';
     const originalTemp = pokemon._plusProjections?.originalTemp || pokemon.temp_cm || [];
-    if (source && originalTemp.includes(source.name)) return {rule, status: 'source', move: source, powerKind: 'source'};
+    if (source && originalTemp.includes(source.name))
+        return {rule, status: 'source', move: source, powerKind: sourceKind, correction};
     const parent = jb_cm.find(move => !move._plus_projection && move.name === rule.baseMove && move.type === rule.type);
     const duration = source?.duration || parent?.duration || rule.referenceDuration;
     const power = source?.power ?? rule.publishedPower ?? PredictPlusMovePower(pokemon.stats?.baseAttack, duration);
@@ -38,7 +42,7 @@ function GetPlusMoveProjectionInfo(pokemon, includeUnreleased = false) {
         energy_delta: source?.energy_delta ?? -jb_plus_predictions.energy,
         mega_temp: true, _plus_projection: true, projection_label: rule.move,
         projection_base_id: parent?.id, projection_for: PokemonDataKey(pokemon),
-        projection_power_kind: source ? 'source' : rule.publishedPower != null ? 'published' : 'estimated',
+        projection_power_kind: source ? sourceKind : rule.publishedPower != null ? 'published' : 'estimated',
         projection_hypothesis: rule.hypothesis,
         projection_inputs: {attack: pokemon.stats?.baseAttack, durationMs: duration}
     };
@@ -47,7 +51,7 @@ function GetPlusMoveProjectionInfo(pokemon, includeUnreleased = false) {
     projectedPlusMoveCache.set(name, move);
     // A forecast must not turn placeholder base learnsets into usable data.
     const usable = GetPokemonDataQuality({...pokemon, temp_cm: originalTemp}).usable;
-    return {rule, move, powerKind: move.projection_power_kind,
+    return {rule, move, powerKind: move.projection_power_kind, correction,
         status: !usable ? 'incomplete' : includeUnreleased ? 'applied' : 'off'};
 }
 

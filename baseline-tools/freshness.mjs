@@ -28,7 +28,8 @@ async function main() {
         changedRules: manifests.filter(f => from.sha256[f] !== ruleHashes[f] ||
             (offline && to.sha256[f] !== ruleHashes[f])),
         counts: {before: before.counts, after: after.counts},
-        ...changes, watch: watch(after, checked.slice(0, 10)), rankings: {}, scenarios: [], bossNames: {}
+        ...changes, powerCorrections: after.powerCorrections, watch: watch(after, checked.slice(0, 10)),
+        rankings: {}, scenarios: [], bossNames: {}
     };
     for (const scope of ['impact', 'preview']) {
         if (!values[scope]) continue;

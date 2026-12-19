@@ -20,6 +20,18 @@ try {
         const original=JSON.stringify([jb_pkm,jb_cm]);
         const sourceMoves=JSON.stringify(jb_cm);
         const future=GetCalculationPokemon(true);
+        const raw=jb_source_cm.find(m=>m.id===506 && m.name==='Moonblast+' && m.type==='Fairy' && m.mega_temp);
+        if(raw) {
+            const expected=raw.power===192 ? 160 : raw.power;
+            const actual=FindChargedMove(raw.name);
+            check(actual.power===expected,'Unexpected Moonblast+ base power.');
+            check(!!actual._powerCorrection===(raw.power===192),'Stale Moonblast+ guard failed.');
+            for (const roster of [GetCalculationPokemon(false),future]) {
+                const clef=roster.find(p=>p.id===36&&p.form==='Mega');
+                if(clef?.temp_cm?.includes(raw.name))
+                    check(GetPlusMoveProjectionInfo(clef,true).move.power===expected,'Wrong power in a calculation pool.');
+            }
+        }
         check(original===JSON.stringify([jb_pkm,jb_cm]),'Pure future read mutated active data.');
         const projected=future.filter(p=>p._plusProjections);
         const predicted=projected.filter(p=>GetPlusMoveProjectionInfo(p,true).powerKind==='estimated');
@@ -68,6 +80,19 @@ try {
         return {addedAssignments:projected.length,estimatedPowers:predicted.length,publishedPower:sableye.temp_cm.length,
             nativeEdps:actual.rat,sourcePlusMoves:jb_cm.filter(m=>m.mega_temp).length};
     });
+    if (await page.evaluate(()=>FindChargedMove('Moonblast+')?._powerCorrection)) {
+        await page.evaluate(()=>LoadDataAuditAndUpdateURL('36'));
+        await page.locator('#audit-quality').selectOption('corrected');
+        const clef=page.locator('.audit-entry[data-key="36/Mega"]');
+        await clef.locator('summary').click();
+        await clef.locator('.audit-copy').waitFor();
+        assert.match(await clef.innerText(),/160 base \(locally corrected\); 208 at Mega level 4/);
+        assert.match(await clef.innerText(),/192 base power/);
+        await clef.locator('.audit-copy').click();
+        await clef.locator('.audit-copy-status').filter({hasText:'Copied'}).waitFor();
+        assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/160 \(corrected\).*effective power at Mega level 4: 208/);
+        await page.locator('#audit-quality').selectOption('all');
+    }
     await page.evaluate(()=>LoadDataAuditAndUpdateURL('127'));
     await page.locator('#audit-quality').selectOption('plus');
     let pinsir=page.locator('.audit-entry[data-key="127/Mega"]');

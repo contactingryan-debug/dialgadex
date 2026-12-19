@@ -80,6 +80,28 @@ test('base power, Mega level scaling and isolated replacement stay separate', as
     assert.equal(source.forms.get(key).current.plus.level4, 249.6);
 });
 
+test('a temporary boost stays visible in the raw feed until the correction retires', async () => {
+    const {data, audit, assign, run} = fixture();
+    audit.chargedMoveCorrections = [{key: 'test', when: {id: 5, name: 'Wave+', power: 192}, power: 160}];
+    assign(192);
+    const corrected = await run();
+    assert.equal(corrected.forms.get(key).current.plus.kind, 'corrected');
+    assert.equal(corrected.forms.get(key).preview.plus.level4, 208);
+    assert.deepEqual(corrected.powerCorrections[0], {key: 'test', name: 'Wave+', source: 192,
+        target: 160, active: true, base: 160, level4: 208});
+    assert.deepEqual(watch(corrected, '2026-12-19'), []);
+    assert.equal(data[charged].at(-1).power, 192);
+    data[charged].at(-1).power = 160;
+    const fixed = await run();
+    assert.equal(fixed.powerCorrections[0].active, false);
+    assert.match(watch(fixed, '2026-12-19')[0].note, /removal/);
+    assert.deepEqual(compare(corrected, fixed).moves[0].fields.power, {before: 192, after: 160});
+    data[charged].at(-1).power = 175;
+    const changed = await run();
+    assert.equal(changed.forms.get(key).current.plus.power, 175);
+    assert.match(watch(changed, '2026-12-19')[0].note, /no longer matches/);
+});
+
 test('a move definition without an assignment remains a forecast', async () => {
     const {mega, run, assign} = fixture();
     assign(140);
@@ -185,11 +207,16 @@ test('unchanged inputs produce an empty comparison and clearly distinguish skipp
     const changes = compare(a, b);
     assert.deepEqual(changes, {forms: [], moves: []});
     const ref = readManifest(baseline);
-    const output = markdown({from: ref, to: ref, checked: '2026-12-19', offline: true,
+    const report = {from: ref, to: ref, checked: '2026-12-19', offline: true,
         changedRules: [], changedFeeds: [], ...changes, counts: {before: a.counts, after: b.counts},
-        watch: [], rankings: {}, scenarios: []});
+        watch: [], rankings: {}, scenarios: []};
+    const output = markdown(report);
     assert.match(output, /0 of 4 feeds changed/);
     assert.match(output, /Skipped/);
+    const checked = markdown({...report, rankings: {Released: [], Preview: []}});
+    assert.match(checked, /No ranking changes/);
+    assert.match(checked, /No records need review/);
+    assert.doesNotMatch(checked, /^None\.$/m);
 });
 
 test('a retained win can lose its bonus even if another boss takes its place', async () => {

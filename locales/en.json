@@ -621,6 +621,7 @@
         "inputs": "Power model inputs: base Attack {attack}, parent duration {seconds}s; rounded to the nearest 5.",
         "hypothesis": "This move assignment is an unverified hypothesis.",
         "power-source": "source",
+        "power-corrected": "locally corrected",
         "power-published": "published",
         "power-estimated": "estimated",
         "power-detail": "{power} base ({kind}); {effective} at Mega level {level}"

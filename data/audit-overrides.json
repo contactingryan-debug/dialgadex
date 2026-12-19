@@ -1,5 +1,23 @@
 {
-    "reviewed": "2026-11-05",
+    "reviewed": "2026-12-19",
+    "chargedMoveCorrections": [
+        {
+            "key": "moonblast-plus-post-event",
+            "when": {
+                "id": 506,
+                "name": "Moonblast+",
+                "type": "Fairy",
+                "mega_temp": true,
+                "power": 192
+            },
+            "power": 160,
+            "reason": "The temporary Moonblast+ event boost ended in December 2026. The feed still lists 192 base power. Use 160 before Mega level scaling while this exact record remains.",
+            "sources": [
+                "https://pokemongo.com/news/clefable-super-mega-raid-day-2026?hl=en_us",
+                "https://pokemon.gameinfo.io/en/moves/506-moonblast-plus"
+            ]
+        }
+    ],
     "corrections": [
         {
             "key": "beedrill-super-max",

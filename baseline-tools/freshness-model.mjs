@@ -53,6 +53,8 @@ function load(ctx, path) {
 
 export async function model(data, local = rules) {
     validate(data);
+    // Keep raw comparisons stable even when the caller reuses a feed for a scenario.
+    data = structuredClone(data);
     // The only code executed is from this checkout. The four remote inputs are JSON.
     const files = {...data, ...local, 'en.json': {species: {}}};
     const site = vm.createContext({structuredClone, performance, setTimeout, console,
@@ -80,7 +82,14 @@ export async function model(data, local = rules) {
     const moves = new Map();
     for (const file of feeds.slice(2)) for (const move of data[file])
         moves.set((file === feeds[2] ? 'Fast' : 'Charged') + ' · ' + move.name, move);
-    return {forms, moves, local, counts: {current: current.counts, preview: preview.counts},
+    const powerCorrections = (local['audit-overrides.json'].chargedMoveCorrections || []).map(rule => {
+        const raw = data[feeds[3]].find(m => m.id === rule.when.id && m.name === rule.when.name);
+        const move = site.FindChargedMove(rule.when.name);
+        return {key: rule.key, name: rule.when.name, source: raw?.power, target: rule.power,
+            active: move?._powerCorrection === rule.key, base: move?.power,
+            level4: move && Number(site.ProcessPower(move).toFixed(4))};
+    });
+    return {forms, moves, local, powerCorrections, counts: {current: current.counts, preview: preview.counts},
         rank: future => rank(site, future)};
 }
 

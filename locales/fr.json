@@ -621,6 +621,7 @@
         "inputs": "Données du modèle : Attaque de base {attack}, durée de l’attaque originale {seconds}s ; arrondi au multiple de 5 le plus proche.",
         "hypothesis": "L’attribution de cette attaque est une hypothèse non vérifiée.",
         "power-source": "de la source",
+        "power-corrected": "corrigée localement",
         "power-published": "publiée",
         "power-estimated": "estimée",
         "power-detail": "{power} de base ({kind}) ; {effective} au niveau Méga {level}"

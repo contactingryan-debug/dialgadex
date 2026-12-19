@@ -37,9 +37,16 @@ default attacker level and its assumption. Placeholder move exclusions still
 apply to Ultra Necrozma. Mega, Primal, and Ultra forms share the transformation
 filter/team-size setting and are excluded from the non-Mega investment pool.
 
+Moonblast+ uses **160 base power** and reaches **208 at Mega level 4**.
+The [correction](data/audit-overrides.json) applies only to the temporary
+Fairy move with ID 506, name Moonblast+ and upstream power 192. Data Audit
+shows the original value. A different source power passes through unchanged.
+Ordinary Moonblast is unaffected.
+
 With **Unreleased on**, the saved +move assignments are also available.
-Existing source definitions retain their values. Published power takes priority;
-unknown base power is `round_to_5(147.391 - 0.125502 × base GO Attack +
+Existing definitions take priority after reviewed corrections. For missing
+definitions, the forecast uses published power when available. Otherwise,
+base power is `round_to_5(147.391 - 0.125502 × base GO Attack +
 16.80809 × duration_seconds)`. Unknown definitions assume 100 energy and inherit
 the ordinary parent move's type and timing. The native Mega level power scaling
 is applied once, separately from power prediction and the level +2 projection.
@@ -312,9 +319,15 @@ template, worker, locale, and correction-manifest content versions.
 
 ## Check data freshness
 
-Run the report on demand with Node 22.8 or later. It uses the site's existing
-loader, release rules, +move projections and calculator. It does not change
-the site, accepted baseline, saved leaderboards or refresh schedule.
+[Check data freshness](https://github.com/contactingryan-debug/dialgadex/actions/workflows/data-freshness.yml)
+is scheduled for **6:15 AM and 6:15 PM Pacific** and runs on relevant changes
+to `main`. You can also choose **Run workflow** on `main`. Open a run for the
+comparison summary or download its Markdown and JSON reports for 14 days.
+The check reviews both Mega XL pools independently of leaderboard refreshes.
+It never edits game data, saved rankings or the accepted baseline.
+
+Run the same comparison locally with Node 22.8 or later. It uses the site's
+existing loader, release rules, +move projections and calculator.
 
 ```sh
 cd baseline-tools
@@ -325,7 +338,7 @@ npm run freshness -- --impact --preview
 
 The first command runs synthetic tests without network access. The second
 compares the four public resource files at one upstream commit with the
-[November 5 review snapshot](baseline-tools/fixtures/freshness-baseline.json). The third
+[December 2 review snapshot](baseline-tools/fixtures/freshness-baseline.json). The third
 also computes changes in Mega XL winners, scores and tiers. Use `--impact`
 for released Super Max or `--preview` for Unreleased with Data Preview.
 Both use the checkout's current rules for both snapshots. The report
@@ -334,7 +347,9 @@ flags changes to the three local manifests since the reference was saved.
 Read `baseline-tools/results/freshness/changes.md` for the summary and
 `changes.json` for exact field differences, input hashes and ranking details.
 Compare move **base power** with base power. The report shows the separate
-Mega level 4 value calculated by the native engine. For a released Super Max
+Mega level 4 value calculated by the native engine. It flags an inactive
+power correction for review if the upstream definition changes.
+For a released Super Max
 form with conflicting published and source powers, `--impact` also simulates
 substituting the published base for that move alone. This leaves the original
 inputs intact. Hidden Power builds stay separate.

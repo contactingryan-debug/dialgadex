@@ -452,3 +452,11 @@ The calculation formulas and upstream data sources are unchanged.
   forms and move projections. Show base and effective power separately.
 - Add offline tests, snapshot replay and optional native Mega XL comparisons
   for released and projected rankings.
+
+## December 19, 2026 — Moonblast+ and automatic checks
+
+- Correct the reviewed 192-power Moonblast+ record to 160 before native Mega
+  scaling. Show the source value and reason in Data Audit.
+- Check released and preview Mega XL rankings twice daily against the
+  December 2 resource snapshot. Report changes and inactive corrections in
+  GitHub Actions for review without modifying the site or reference data.

@@ -1,0 +1,48 @@
+name: Check data freshness
+
+on:
+  schedule:
+    - cron: '15 6,18 * * *'
+      timezone: America/Los_Angeles
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/data-freshness.yml'
+      - 'baseline-tools/freshness*.mjs'
+      - 'baseline-tools/fixtures/freshness-baseline.json'
+      - 'data/**'
+      - 'scripts/**'
+      - 'lib/jenks.js'
+
+permissions:
+  contents: read
+concurrency: data-freshness
+
+jobs:
+  compare:
+    if: github.repository == 'contactingryan-debug/dialgadex' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify the checker and move corrections offline
+        run: node --test baseline-tools/freshness-check.mjs baseline-tools/plus-projections-check.mjs
+      - name: Compare upstream data and both Mega XL pools
+        run: |
+          node baseline-tools/freshness.mjs --impact --preview > /dev/null
+          cat baseline-tools/results/freshness/changes.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Save the reports only
+        uses: actions/upload-artifact@v4
+        with:
+          name: data-freshness
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            baseline-tools/results/freshness/changes.md
+            baseline-tools/results/freshness/changes.json

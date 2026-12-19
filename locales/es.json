@@ -621,6 +621,7 @@
         "inputs": "Datos del modelo: Ataque base {attack}, duración del movimiento original {seconds}s; redondeado al múltiplo de 5 más cercano.",
         "hypothesis": "La asignación de este movimiento es una hipótesis sin verificar.",
         "power-source": "de la fuente",
+        "power-corrected": "corregida localmente",
         "power-published": "publicada",
         "power-estimated": "estimada",
         "power-detail": "{power} base ({kind}); {effective} en el nivel Mega {level}"

@@ -3,14 +3,14 @@ function text(value) {
     return String(value).replace(/[\r\n]+/g, ' ').replace(/([\\|<>*_[\]`&])/g, '\\$1');
 }
 function table(headings, rows) {
-    if (!rows.length) return 'None.\n';
+    if (!rows.length) return '';
     return [headings, headings.map(() => '---'), ...rows].map(row =>
         '| ' + row.map(text).join(' | ') + ' |').join('\n') + '\n';
 }
 const arrow = (a, b) => `${a ?? '—'} → ${b ?? '—'}`;
 const label = form => form.name + ' (' + form.key + ')';
 const plus = p => !p ? '—' : p.power == null ? (p.move || '+move') + ' ' + p.status :
-    `${p.move} (${p.status === 'source' ? 'assigned' : p.kind + ' forecast'}, base ${p.power}, L4 ${p.level4})`;
+    `${p.move} (${p.status === 'source' ? (p.kind === 'corrected' ? 'corrected' : 'assigned') : p.kind + ' forecast'}, base ${p.power}, L4 ${p.level4})`;
 const names = {hp: 'HP', tier: 'Raid tier', level: 'Attacker level', superMax: 'Super Max unlocked',
     superMaxPool: 'Super Max pool', boss: 'Raid boss', quality: 'Data', xl: 'XL profile', catch: 'Catch'};
 const display = value => value === true ? 'yes' : value === false ? 'no' : value;
@@ -26,6 +26,8 @@ function rankSummary(rows, names) {
     const notable = rows.filter(r => r.gained.length || r.lost.length || r.before?.tier !== r.after?.tier ||
         r.before?.bonus.some(key => !r.after?.bonus.includes(key)) ||
         r.after?.bonus.some(key => !r.before?.bonus.includes(key)));
+    if (!notable.length) return rows.length ? 'No changes to wins, bonuses or tiers. See the JSON for rank and score changes.\n'
+        : 'No ranking changes.\n';
     const describe = r => {
         if (!r) return 'Unranked';
         const label = r.bonus.length === 1 ? 'bonus' : 'bonuses';
@@ -66,9 +68,13 @@ export function markdown(report) {
             ['With preview', scope(counts.before.preview), scope(counts.after.preview)]
         ]),
         'Move power is shown before scaling and at Mega level 4 (L4). Attacker level is separate.', '',
+        ...(report.powerCorrections?.length ? [table(['Move', 'Upstream base', 'Site base', 'Mega L4', 'Correction'],
+            report.powerCorrections.map(m => [m.name, m.source ?? 'Missing', m.base ?? '—', m.level4 ?? '—',
+                m.active ? 'Applied' : 'Inactive']))] : []),
         table(['Form', 'Released results', 'Projection and preview'], effects.map(f =>
             [label(f), fields(f.current) || 'Unchanged', fields(f.preview) || 'Unchanged'])),
         '## Check against evidence', '',
+        ...(!watch.length && !review.length && !excluded.length ? ['No records need review.', ''] : []),
         table(['Local record', 'Follow-up'], watch.map(r => [r.key + ' · ' + r.rule + (r.date ? ' · ' + r.date : ''), r.note])),
         table(['Changed form', 'Review'], review.map(f => [label(f), f.review.join('. ')])),
         ...(excluded.length ? ['New forms outside the active list include ' + excluded.map(f => text(label(f))).join(', ') + '.', ''] : []),
@@ -86,6 +92,7 @@ export function markdown(report) {
             lines.push('#### ' + name, '', rankSummary(rows, report.bossNames));
     }
     lines.push('## Input details', '',
+        ...(!moves.length && !forms.length ? ['No move or form records changed.', ''] : []),
         table(['Move', 'Event', 'Fields'], moves.map(m => [m.key, m.action, fields(m.fields)])),
         table(['Form', 'Main feed fields', 'Announcement fields'], forms.map(f =>
             [label(f), Object.keys(f.source).join(', ') || '—', Object.keys(f.announced).join(', ') || '—'])),

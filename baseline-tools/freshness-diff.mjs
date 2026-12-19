@@ -59,6 +59,12 @@ export function compare(before, after) {
 export function watch(model, today) {
     const notices = [];
     const audit = model.local['audit-overrides.json'];
+    for (const entry of model.powerCorrections) {
+        if (entry.active) continue;
+        notices.push({key: entry.name, rule: entry.key, note: entry.source === entry.target
+            ? 'Source now supplies the corrected base power. Review removal of the inactive override.'
+            : 'Source no longer matches the reviewed move. The correction is inactive. Check the new definition.'});
+    }
     for (const [key, record] of model.forms) {
         const date = record.announced?.eff_date;
         if (record.source?.released || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today) continue;

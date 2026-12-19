@@ -70,6 +70,35 @@ test('published and current source values take priority; Mega power applies once
     assert.equal(json('jb_cm.find(m=>m.id===99999).power'),210);
 });
 
+test('only the stale Moonblast+ record is corrected, before Mega scaling', () => {
+    const {evaluate, json} = fixture();
+    evaluate(`
+        const stale = {id:506, name:'Moonblast+', type:'Fairy', mega_temp:true,
+            power:192, duration:4000, energy_delta:-100};
+        jb_source_cm = [stale, {...stale, name:'Moonblast'}, {...stale, mega_temp:false},
+            {...stale, id:507}, {...stale, type:'Ice'}, {...stale, power:160}, {...stale, power:175}];
+        jb_cm = ApplyChargedMoveCorrections(jb_source_cm, manifest);
+        const clefable = {id:36, form:'Mega', temp_cm:['Moonblast+']};
+    `);
+    assert.deepEqual(json('jb_source_cm.map(m=>m.power)'), [192,192,192,192,192,160,175]);
+    assert.deepEqual(json('jb_cm.map(m=>m.power)'), [160,192,192,192,192,160,175]);
+    assert.equal(json('jb_cm.filter(m=>m._powerCorrection).length'), 1);
+    for (const future of [false, true]) {
+        const plus = json(`GetPlusMoveProjectionInfo(clefable, ${future})`);
+        assert.equal(plus.status, 'source');
+        assert.equal(plus.powerKind, 'corrected');
+        assert.equal(plus.move.power, 160);
+        assert.equal(plus.correction.when.power, 192);
+    }
+    assert.deepEqual(json(`[1,2,3,4].map(level => {
+        settings_supermega_level = level;
+        return Number(ProcessPower(FindChargedMove('Moonblast+')).toFixed(4));
+    })`), [160,176,192,208]);
+    evaluate('jb_cm = ApplyChargedMoveCorrections([{...stale, power:175}], manifest)');
+    assert.equal(json('GetPlusMoveProjectionInfo(clefable).powerKind'), 'source');
+    assert.equal(json("FindChargedMove('Moonblast+').power"), 175);
+});
+
 test('repeated filter and Data Preview toggles restore learnsets and source definitions', () => {
     const {evaluate,json}=fixture();
     const before=json('[jb_pkm,jb_cm]');

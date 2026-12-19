@@ -49,6 +49,18 @@ function PokemonAuditConditionMatches(value, expected) {
     return value === expected;
 }
 
+// Only replace a reviewed, stale base value. The native calculator handles Mega levels.
+function ApplyChargedMoveCorrections(source, manifest) {
+    const moves = structuredClone(source);
+    for (const rule of manifest.chargedMoveCorrections || []) {
+        const move = moves.find(entry => PokemonAuditConditionMatches(entry, rule.when));
+        if (!move) continue;
+        move.power = rule.power;
+        move._powerCorrection = rule.key;
+    }
+    return moves;
+}
+
 function FindChargedMove(name) {
     return (typeof GetProjectedPlusMove === 'function' && GetProjectedPlusMove(name))
         || jb_cm.find(move => move.name === name);

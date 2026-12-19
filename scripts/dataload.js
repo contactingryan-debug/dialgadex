@@ -11,11 +11,11 @@ let loading_val = 0; // number of files loaded so far
 
 // jb json objects
 let jb_names, jb_pkm, jb_max_id, jb_fm, jb_cm, jb_spec, jb_unpatch;
-let jb_source_pkm, jb_audit_manifest, jb_plus_predictions;
+let jb_source_pkm, jb_source_cm, jb_audit_manifest, jb_plus_predictions;
 let jb_catch_profiles;
 const CATCH_XL_URL = 'data/catch-xl-profiles.json?v=ebb12b28669b';
 const PLUS_PREDICTIONS_URL = 'data/plus-move-projections.json?v=ab5e52f80dcb';
-const AUDIT_MANIFEST_URL = 'data/audit-overrides.json?v=15820145e58c';
+const AUDIT_MANIFEST_URL = 'data/audit-overrides.json?v=dc6394e5229a';
 
 /**
  * Load JSONs from resource repo
@@ -51,10 +51,7 @@ async function LoadJSONData() {
     );
     jsonLoadReqs.push(FetchJSONPokeData("pogo_cm.json",
         function(response) { 
-            jb_cm = response; 
-            /*jb_cm.forEach(cm => {
-                cm.name = cm.name.replaceAll(" Plus", "+");
-            });*/
+            jb_source_cm = response;
             IncreaseLoadingVal();
         })
     );
@@ -79,6 +76,7 @@ async function LoadJSONData() {
 
     try {
         await Promise.all(jsonLoadReqs);
+        jb_cm = ApplyChargedMoveCorrections(jb_source_cm, jb_audit_manifest);
         ApplyPokemonReleaseReviews(jb_pkm, jb_spec, jb_audit_manifest);
         ApplyPokemonAuditOverrides(jb_pkm, jb_audit_manifest);
         $("#loading-bar").css("display", "none");
