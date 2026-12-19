@@ -15,7 +15,7 @@ async function main() {
     }});
     const offline = values.offline !== undefined;
     const from = readManifest(values.baseline);
-    const to = offline ? readManifest(values.offline) : await latest();
+    const to = offline ? readManifest(values.offline) : await latest(process.env.FRESHNESS_GITHUB_TOKEN);
     const prior = await loadInputs(from, {offline});
     const next = from.revision === to.revision && !offline ? prior : await loadInputs(to, {offline});
     const before = await model(prior.data);

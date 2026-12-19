@@ -4,7 +4,7 @@ import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {feeds, model, validate} from './freshness-model.mjs';
-import {baseline, loadInputs, readManifest, repository} from './freshness-inputs.mjs';
+import {baseline, latest, loadInputs, readManifest, repository} from './freshness-inputs.mjs';
 import {compare, impact, powerScenario, watch} from './freshness-diff.mjs';
 import {markdown} from './freshness-report.mjs';
 
@@ -181,6 +181,27 @@ test('reject duplicate, malformed, empty and missing inputs', () => {
     data[main].push({...data[main][0]});
     assert.throws(() => validate(data), /duplicate/);
     assert.throws(() => validate({...fixture().data, [charged]: undefined}), /array/);
+});
+
+test('only the fixed commit lookup uses the job token and never follows redirects', async t => {
+    const dir = mkdtempSync(join(tmpdir(), 'freshness-'));
+    t.after(() => rmSync(dir, {recursive: true, force: true}));
+    const {data} = fixture();
+    const ref = {repository, committedAt: '2026-12-01T00:00:00Z', revision: 'a'.repeat(40)};
+    const calls = [];
+    t.mock.method(globalThis, 'fetch', async (url, {headers, redirect}) => {
+        assert.equal(redirect, 'error');
+        calls.push([url, new Headers(headers).get('authorization')]);
+        if (url === 'https://api.github.com/repos/mgrann03/pokemon-resources/commits/main')
+            return Response.json({sha: ref.revision, commit: {committer: {date: ref.committedAt}}});
+        return Response.json(data[url.split('/').at(-1)]);
+    });
+    assert.deepEqual(await latest(), ref);
+    const online = await latest('test-only');
+    assert.deepEqual(online, ref);
+    await loadInputs(online, {dir});
+    assert.deepEqual(calls.map(([, auth]) => auth), [null, 'Bearer test-only', null, null, null, null]);
+    assert.ok(calls.slice(2).every(([url]) => url.startsWith('https://raw.githubusercontent.com/')));
 });
 
 test('offline replay verifies all four immutable files and detects a damaged cache', async t => {

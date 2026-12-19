@@ -26,14 +26,16 @@ export function readManifest(file) {
     return ref;
 }
 
-async function download(url) {
-    const response = await fetch(url, {signal: AbortSignal.timeout(30000), redirect: 'error'});
+async function download(url, headers) {
+    const response = await fetch(url, {headers, signal: AbortSignal.timeout(30000), redirect: 'error'});
     if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
     return Buffer.from(await response.arrayBuffer());
 }
 
-export async function latest() {
-    const commit = JSON.parse(await download('https://api.github.com/repos/' + repository + '/commits/main'));
+export async function latest(token) {
+    // Only the fixed GitHub API lookup uses the job's read-only token. Feed downloads stay anonymous.
+    const headers = token ? {Authorization: 'Bearer ' + token} : undefined;
+    const commit = JSON.parse(await download('https://api.github.com/repos/' + repository + '/commits/main', headers));
     return {repository, revision: commit.sha, committedAt: commit.commit.committer.date};
 }
 
