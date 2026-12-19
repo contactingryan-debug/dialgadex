@@ -166,6 +166,15 @@ events it waits for the start in UTC−12, then requires both a post-start
 Game Master matching the form and special move and a post-start released
 roster with the matching tier. A preview or level unlock alone cannot qualify.
 
+The refresh also follows the official English Seasons link and records named
+Mega Raid Day participants in Data Audit and the freshness report. A seasonal
+mention supplies no date or tier. New forms stay in Unreleased until the
+dedicated raid announcement and game data pass the checks above. A missing
+season page keeps earlier candidates pending and raises a review warning.
+An existing raid or separately reviewed release keeps its own availability.
+For outages the browser saves only the pending new form keys in local storage.
+The raw fallback also holds Mega Drampa on a first visit without a snapshot.
+
 Confirmed appearances travel with the checked battle snapshot and apply
 to the raid list, calculator and leaderboards. Unreadable news pauses new
 confirmations. Conflicting dates, postponements and ambiguous announcements

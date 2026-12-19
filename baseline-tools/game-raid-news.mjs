@@ -53,7 +53,9 @@ export async function discoverRaids(get, now, previous, roster, announced, confl
                 const p = forms.get(event.key);
                 const tier = [6,9].includes(p.raid_tier) || p.class === 'POKEMON_CLASS_LEGENDARY' ? 9 : 8;
                 const earlier = previous?.data?.[feeds[0]]?.find(row => keyOf(row) === event.key);
-                const priorRaid = pending.find(e => e.slug === slug)?.priorRaid ??
+                // A prematurely flipped source flag does not establish a previous raid.
+                const priorRaid = previous?.seasonRaids?.some(e => e.key === event.key) ? false :
+                    pending.find(e => e.slug === slug)?.priorRaid ??
                     !!(earlier?.released && earlier.raid_tier > 0 && earlier.raid_released !== false);
                 candidates.set(slug,{...event,id:p.id,form:p.form,tier,priorRaid,status:'matched',
                     sources:[newsURL + '/' + slug]});

@@ -75,7 +75,16 @@ function StageFallbackReleases(roster, announced, charged) {
         held.add(normalize(m.name));
         return false;
     });
+    // A backup feed cannot confirm a new seasonal debut. Keep the current
+    // season's known preview safe even on a first visit during an outage.
+    let pending = new Set(['780/Mega']); // Daydream Destinations
+    try {
+        const saved = JSON.parse(localStorage.getItem('pending-season-raids'));
+        if (Array.isArray(saved) && saved.every(key => /^\d+\/Mega[YZ]?$/.test(key)))
+            pending = new Set(saved);
+    } catch { /* Storage is optional. */ }
     for (const p of [...roster, ...announced]) {
+        if (pending.has(p.id + '/' + p.form)) p.released = false;
         const gate = forms.find(f => f.key === p.id + '/' + p.form);
         if (gate && gate.key !== '362/Mega') p.released = false;
         if (gate?.move) {
@@ -101,6 +110,15 @@ function ValidRaidAnnouncement(event) {
         && event.sources[0] === 'https://www.pokemongo.com/en/news/' + event.slug;
 }
 
+function ValidSeasonRaid(event) {
+    return Number.isSafeInteger(event?.id) && event.id > 0 && /^Mega[YZ]?$/.test(event.form)
+        && event.key === event.id + '/' + event.form && typeof event.name === 'string'
+        && event.status === 'announced' && typeof event.priorAttacker === 'boolean'
+        && typeof event.slug === 'string' && /^[a-z0-9][a-z0-9-]{0,127}$/.test(event.slug)
+        && Array.isArray(event.sources) && event.sources.length === 1
+        && event.sources[0] === 'https://www.pokemongo.com/en/seasons/' + event.slug;
+}
+
 function ValidGameSnapshot(payload) {
     const {master, resources, data, coverage, conflicts} = payload;
     const pinned = (ref, repo) => ref?.repository === repo && /^[0-9a-f]{40}$/.test(ref.revision)
@@ -112,6 +130,8 @@ function ValidGameSnapshot(payload) {
             || !Object.keys(minimum).every(k => Number.isSafeInteger(coverage?.[k]) && coverage[k] >= minimum[k])
             || !Array.isArray(conflicts) || !conflicts.every(c => typeof c?.key === 'string' && typeof c.reason === 'string'))
         return false;
+    if (payload.seasonRaids !== undefined && (!Array.isArray(payload.seasonRaids)
+            || !payload.seasonRaids.every(ValidSeasonRaid))) return false;
     if (payload.superMegaRaids !== undefined && (!Array.isArray(payload.superMegaRaids)
             || !payload.superMegaRaids.every(ValidRaidAnnouncement))) return false;
     const [roster, preview, fast, charged] = BATTLE_FILES.map(file => data[file]);
@@ -138,8 +158,8 @@ async function ReadGameSnapshot() {
         const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(payload)));
         const computed = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,'0')).join('');
         if (digest !== computed) return null;
-        const {master, resources, coverage, conflicts, superMegaRaids, data} = payload;
-        return {origin:{kind:'master', master, resources, coverage, conflicts, superMegaRaids, digest}, data};
+        const {master, resources, coverage, conflicts, seasonRaids, superMegaRaids, data} = payload;
+        return {origin:{kind:'master', master, resources, coverage, conflicts, seasonRaids, superMegaRaids, digest}, data};
     } catch {
         return null;
     } finally {
@@ -149,7 +169,16 @@ async function ReadGameSnapshot() {
 
 async function LoadBattleData() {
     const snapshot = await ReadGameSnapshot();
-    if (snapshot) return snapshot;
+    if (snapshot) {
+        // Only cache exclusions. A browser cache can never grant a release.
+        if (snapshot.origin.seasonRaids) {
+            try {
+                localStorage.setItem('pending-season-raids', JSON.stringify(snapshot.origin.seasonRaids
+                    .filter(e => !e.priorAttacker).map(e => e.key)));
+            } catch { /* Storage is optional. */ }
+        }
+        return snapshot;
+    }
     // Discard the entire failed candidate before requesting the fallback set.
     const files = await Promise.all(BATTLE_FILES.map(file => FetchJSONPokeData(file)));
     return {origin:{kind:'fallback'}, data:Object.fromEntries(BATTLE_FILES.map((k,i) => [k,files[i]]))};
@@ -195,6 +224,15 @@ function ConfirmScheduledRaids(audit, origin, roster) {
         corrections.push({id:event.id, form:event.form, key:'pending-super-mega-' + event.slug,
             values:{raid_released:false}, sources:event.sources,
             reason:'Awaiting confirmation of the Super Mega raid debut.'});
+    }
+    for (const event of origin.seasonRaids || []) {
+        if (!ValidSeasonRaid(event) || superMegaRaids.some(r => r.status === 'verified'
+                && PokemonAuditRuleMatches(r,event))) continue;
+        // Keep both the main roster and applied previews behind the same gate.
+        // Existing attackers can still be used before their raid debut.
+        corrections.push({id:event.id,form:event.form,key:'season-raid-' + event.key,
+            values:event.priorAttacker ? {raid_released:false} : {released:false,raid_released:false},
+            sources:event.sources,reason:'Seasonal Raid Day awaiting release evidence.'});
     }
     return {...audit, corrections, superMegaRaids};
 }

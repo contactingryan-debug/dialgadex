@@ -72,8 +72,8 @@ export async function model(data, local = rules, snapshot = false) {
     if (snapshot) {
         // Match ReadGameSnapshot. Simulation data may differ from the snapshot
         // while retaining its verified release evidence.
-        const {master, resources, coverage, conflicts, digest, superMegaRaids} = snapshot;
-        const origin = {kind:'master', master, resources, coverage, conflicts, digest, superMegaRaids};
+        const {master, resources, coverage, conflicts, digest, seasonRaids, superMegaRaids} = snapshot;
+        const origin = {kind:'master', master, resources, coverage, conflicts, digest, seasonRaids, superMegaRaids};
         site.LoadBattleData = async () => structuredClone({origin, data});
     }
     if (!await site.LoadJSONData()) throw new Error('Site could not load the supplied data');

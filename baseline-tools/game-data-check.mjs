@@ -1,4 +1,5 @@
 // Run the discovery and confirmation regressions in the scheduled publication gate.
+import './game-season-news-check.mjs';
 import './super-mega-news-check.mjs';
 import './game-super-mega-confirm-check.mjs';
 import './game-raid-news-check.mjs';
@@ -50,6 +51,8 @@ test('corrupt, incomplete, misattributed and duplicate packets fail before publi
         p => p.resources.revision = 'main',
         p => p.schema++,
         p => p.conflicts = null,
+        p => p.seasonRaids = [{id:780,form:'Mega',key:'780/Mega',name:'Mega Drampa',
+            slug:'example',priorAttacker:false,status:'announced',sources:['https://example.org/en/seasons/example']}],
         p => delete p.data[feeds[1]],
         p => p.coverage.other = 1,
         p => p.data[feeds[0]][0].released = 'yes',

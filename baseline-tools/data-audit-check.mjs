@@ -410,3 +410,31 @@ test('a scheduled Super Mega debut requires the released Game Master roster afte
         assert.equal(json(`tier(after,{...scheduled,${missing}:undefined})`),4);
     assert.equal(json("manifest.superMegaRaids.find(r=>r.id===478).status"),'scheduled');
 });
+
+test('season announcements link the exact unreleased form without granting a raid or inferring a date', () => {
+    const {evaluate,json} = fixture({preview:false});
+    evaluate(`const season = {id:780,form:'Mega',name:'Mega Drampa',slug:'daydream-destinations',
+        status:'announced',sources:['https://pokemongo.com/en/seasons/daydream-destinations']};
+        jb_data_origin = {kind:'master',master:{revision:'a'.repeat(40),committedAt:'2026-12-19'},resources:{committedAt:'2026-12-19'},conflicts:[],seasonRaids:[season]};
+        const drampa = {...structuredClone(jb_source_pkm.find(p=>p.id===150&&p.form==='Normal')),
+            id:780,name:'Mega Drampa',form:'Mega',released:false,raid_tier:8};
+        jb_spec.push(drampa);
+        const info = () => GetPokemonAuditInfo(780,'Mega',BuildPokemonAuditContext())`);
+    const audit = json('info()');
+    assert.equal(audit.evidence,'announced');
+    assert.equal(audit.currentRaidReleased,false);
+    assert.equal(audit.bossIncluded,false);
+    assert.equal(audit.releaseReview.effectiveDate,undefined);
+    assert.match(evaluate('PokemonAuditCopyText(info(),BuildPokemonAuditContext())'),/season announcement.*\nhttps:\/\/pokemongo.com\/en\/seasons\/daydream-destinations/);
+    evaluate("season.form='MegaY'");
+    assert.equal(json('info().evidence'),'projected');
+    evaluate("season.form='Mega';jb_data_origin.kind='fallback'");
+    assert.equal(json('info().evidence'),'projected');
+    evaluate(`jb_data_origin.kind='master';
+        const released = {...drampa,released:true};
+        manifest.superMegaRaids.push({id:780,form:'Mega',tier:8,status:'verified',sources:season.sources});
+        jb_source_pkm.push(released);
+        jb_pkm.push(released)`);
+    assert.equal(json('info().evidence'),'verified');
+    assert.equal(json('info().releaseReview ?? null'),null);
+});

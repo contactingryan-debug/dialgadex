@@ -99,6 +99,16 @@ try {
         const expected = kind === 'master' ? [] : feeds.map(file => backup + file);
         if (name === 'GitHub offline') expected.push(...feeds.map(file => cdn + file));
         assert.deepEqual(requests.slice(1).sort(), expected.sort(), name);
+        if (name === 'verified candidate') {
+            const pending = await page.evaluate(() => {
+                const context = BuildPokemonAuditContext();
+                return (jb_data_origin.seasonRaids || []).map(event => {
+                    const info = GetPokemonAuditInfo(event.id,event.form,context);
+                    return [event.key,info?.evidence,info?.currentRaidReleased];
+                });
+            });
+            assert.deepEqual(pending,(payload.seasonRaids || []).map(e => [e.key,'announced',false]));
+        }
         if (name === 'confirmed raid') {
             const tiers = await page.evaluate(() => {
                 const slowbro = p => p.id === 80 && p.form === 'Mega';

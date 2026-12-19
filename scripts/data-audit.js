@@ -85,20 +85,26 @@ function GetPokemonAuditInfo(id, form, context) {
     if (!tier) bossReasons.push('no-raid-tag');
     else if (tier < 4) bossReasons.push('below-cutoff');
     else if (!context.includeUnreleased && current?.raid_released === false) bossReasons.push('raid-unreleased');
-    const corrections = (context.manifest.corrections || []).filter(rule => PokemonAuditRuleMatches(rule, display));
+    const corrections = (context.manifest.corrections || []).filter(rule =>
+        PokemonAuditRuleMatches(rule, display) && !rule.key?.startsWith('season-raid-'));
     const restrictions = (context.manifest.restrictions || []).filter(rule => PokemonAuditRuleMatches(rule, display));
     const statReview = (context.manifest.statReviews || []).find(rule => PokemonAuditRuleMatches(rule, display));
-    const releaseReview = (context.manifest.releaseReviews || []).find(rule => PokemonAuditRuleMatches(rule, display));
     const applied = [...((selected || display)._auditCorrections || current?._auditCorrections || [])];
     const currentRaidReleased = IsRaidBossReleased(current);
     const raidReview = VerifiedSuperMegaRaid(selected || display, context.manifest);
+    const origin = typeof jb_data_origin !== 'undefined' && jb_data_origin;
+    const seasonal = !currentRaidReleased && !raidReview && origin?.kind === 'master'
+        && origin.seasonRaids?.find(event => event.id === id && event.form === form && event.status === 'announced');
+    const releaseReview = (context.manifest.releaseReviews || []).find(rule => PokemonAuditRuleMatches(rule, display))
+        || (seasonal ? {raidStatus:'announced',note:AuditText('season-raid-note'),sources:seasonal.sources} : undefined);
     if (raidReview) corrections.push({reason: AuditText('verified'), sources: raidReview.sources});
-    const evidence = !tier ? 'no-raid-tag' : !currentRaidReleased
-        ? releaseReview?.raidStatus === 'announced' ? 'announced' : 'projected'
+    const announced = releaseReview?.raidStatus === 'announced';
+    const evidence = !currentRaidReleased && announced ? 'announced'
+        : !tier ? 'no-raid-tag' : !currentRaidReleased ? 'projected'
         : applied.some(change => change.key === 'unconfirmed-super-mega') ? 'unconfirmed-super-mega'
         : raidReview || corrections.some(rule => Object.hasOwn(rule.values, 'raid_tier'))
         || (releaseReview?.raidStatus === 'verified' && current?.released)
-        ? 'verified' : releaseReview?.raidStatus === 'announced' ? 'announced' : 'source-tag';
+        ? 'verified' : announced ? 'announced' : 'source-tag';
     const verifiedRelease = current?._releaseReview && releaseReview?.raidStatus === 'verified';
     const projectedStats = statReview?.kind === 'projection' || (!source && !verifiedRelease);
     const statsChanged = statReview && ['baseAttack', 'baseDefense', 'baseStamina']
@@ -420,6 +426,7 @@ function RenderDataAudit() {
         name.append($('<small></small>').text(GetFormText(info.id, info.form) || info.form));
         const badges = $('<span class="audit-badges"></span>');
         badges.append($('<span></span>').text(AuditText(info.current?.released ? 'released-short' : 'unreleased-short')));
+        if (info.evidence === 'announced') badges.append($('<span></span>').text(AuditText('announced')));
         if (info.tier) badges.append($('<span></span>').text(AuditText('tier', {tier: info.tier})));
         if (info.reasons.includes('max-battle-only')) badges.append($('<span class="audit-warning"></span>').text(AuditText('max-battle-only')));
         if (!info.quality.usable) badges.append($('<span class="audit-warning"></span>').text(AuditText(info.quality.code)));

@@ -51,6 +51,10 @@ test('pending evidence survives index rollover and temporary outages, conflicts 
 });
 
 test('a simulated future debut flows from the news index through game checks into the calculator',async () => {
+    const seasonal = {key:'80/Mega',id:80,form:'Mega',name:'Mega Slowbro',slug:'test-season',
+        sources:['https://www.pokemongo.com/en/seasons/test-season'],status:'announced',priorAttacker:false};
+    const handoff = await scan({data,seasonRaids:[seasonal]});
+    assert.equal(handoff.superMegaRaids[0].priorRaid,false);
     const discovery = await scan({data});
     const scope = async (origin) => (await model(data,rules,origin)).forms.get('80/Mega');
     const snapshot = {master:source,resources:source,...discovery};
@@ -74,7 +78,7 @@ test('a simulated future debut flows from the news index through game checks int
     confirmSuperMegaRaids({data,conflicts:discovery.conflicts},gm,{...discovery,now,masterAt:now},now);
     assert.equal(discovery.superMegaRaids[0].status,'confirmed');
     assert.deepEqual(discovery.conflicts,[]);
-    const live = await scope(snapshot);
+    const live = await scope({...snapshot,seasonRaids:[seasonal]});
     assert.equal(live.current.hp,25000);
     assert.equal(live.preview.hp,25000);
     assert.equal(live.current.level,52);

@@ -508,3 +508,8 @@ The calculation formulas and upstream data sources are unchanged.
 - Center each boss using its visible artwork and enlarge it within the grid.
 - Keep four columns on phones and six on wider screens across all raid tiers.
 - Retain the original icons when the source sheet or canvas reads are unavailable.
+
+## December 19, 2026 — Seasonal raid announcements
+
+- Track named Mega Raid Day participants from the current official season page.
+- Link pending forms to the source in Data Audit and keep seasonal evidence separate from verified releases.

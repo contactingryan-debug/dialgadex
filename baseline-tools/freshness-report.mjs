@@ -62,6 +62,11 @@ function sourceSummary({ages, errors, master, news, threshold, published}, link)
             table(['Official announcement', 'Release evidence'], Object.entries(published.releases || {}).map(
                 ([slug, record]) => [slug, labels[record.status] || 'Unknown'])),
             table(['Record', 'Held for review'], published.conflicts.map(c => [c.key, c.reason])));
+        if (published.seasonRaids?.length) {
+            rows.push('### Seasonal Raid Days', '',
+                table(['Form', 'Status', 'Official season'], published.seasonRaids.map(r =>
+                    [r.name + ' (' + r.key + ')', 'Announced, awaiting release evidence', r.sources[0]])));
+        }
         if (published.superMegaRaids?.length) {
             const status = {confirmed:'Confirmed', matched:'Awaiting game data', held:'Needs review'};
             rows.push('### Super Mega raid announcements', '',

@@ -566,6 +566,7 @@
         "mega-attacker": "Select the Mega leaderboard for this transformation",
         "projected": "Projected",
         "verified": "Verified raid history",
+        "season-raid-note": "The season announcement names this Pokémon for a Raid Day. Its raid debut still needs confirmation from game data.",
         "announced": "Announced raid",
         "unconfirmed-super-mega": "Using the regular raid profile until a Super Mega raid appearance is confirmed",
         "source-tag": "Upstream tag; history not independently verified",
