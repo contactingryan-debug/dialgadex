@@ -1,6 +1,7 @@
 // Import only the PvE fields of existing records. Availability, raid profiles,
 // display IDs, preview records and manually reviewed projections have separate owners.
 import {feeds, validate} from './freshness-model.mjs';
+import {legacyDugtrio} from './game-master-forms.mjs';
 
 const [roster, , fast, charged] = feeds;
 const formKey = p => p.id + '/' + p.form.toUpperCase();
@@ -22,6 +23,7 @@ function put(map, key, entry) {
 
 function index(records) {
     if (!Array.isArray(records)) throw new Error('Missing Game Master records');
+    const legacy = legacyDugtrio(records);
     const pokemon = new Map(), moves = new Map(), specials = new Map();
     const seen = new Set();
     const add = (id, form, item) => {
@@ -53,7 +55,8 @@ function index(records) {
         const species = name.replace(/^NIDORAN_(FEMALE|MALE)$/, 'NIDORAN');
         if (match[2] !== (p.form || species)) throw new Error('Mismatched form identity ' + templateId);
         const form = p.form?.startsWith(name + '_') ? p.form.slice(name.length + 1) : p.form || 'Normal';
-        add(id, form, {name, raw:p, stats:p.stats, primary:p.type, secondary:p.type2});
+        if (record.data !== legacy)
+            add(id, form, {name, raw:p, stats:p.stats, primary:p.type, secondary:p.type2});
         for (const evo of p.tempEvoOverrides || []) {
             const mode = evo.tempEvoId?.replace(/^TEMP_EVOLUTION_/, '');
             if (Object.hasOwn(transform, mode)) add(id, transform[mode], {

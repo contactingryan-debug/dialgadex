@@ -1,3 +1,5 @@
+import {legacyDugtrio} from './game-master-forms.mjs';
+
 // Only PvE templates. Combat (PvP), level multipliers and event modifiers are separate records.
 const moveFields = {power: 'power', duration: 'durationMs', energy_delta: 'energyDelta',
     damage_window_start: 'damageWindowStartMs', damage_window_end: 'damageWindowEndMs'};
@@ -8,6 +10,7 @@ const label = s => s.toLowerCase().split('_').map(word => word[0]?.toUpperCase()
 
 function indexMaster(records) {
     if (!Array.isArray(records)) throw new Error('Expected a Game Master template list');
+    const legacy = legacyDugtrio(records);
     const moves = new Map(), specials = new Map(), pokemon = new Map();
     for (const {data} of records) {
         const id = data?.templateId || '';
@@ -27,7 +30,7 @@ function indexMaster(records) {
         const dex = +match[1];
         // A species template and an explicit NORMAL template occasionally disagree.
         // Prefer the concrete form and surface both values for human review.
-        if (match[2] === p.pokemonId || match[2] === p.pokemonId + '_NORMAL') {
+        if (data !== legacy && (match[2] === p.pokemonId || match[2] === p.pokemonId + '_NORMAL')) {
             const key = dex + '/Normal';
             const item = {stats: p.stats, types: types(p.type, p.type2)};
             const old = pokemon.get(key);

@@ -124,3 +124,14 @@ test('the first push can finish publishing while the independent check starts', 
     assert.equal(await readPublished(async () => Buffer.from('broken'), options), null);
     assert.deepEqual(delays,[30000,30000,60000]);
 });
+
+test('a concurrent import can resolve an old conflict without masking persistent conflicts', async () => {
+    const old = sample();
+    old.conflicts.push({key:'51/NORMAL',field:'stats',reason:'Conflicting Game Master stats or types'});
+    const options = {push:true,wait:async () => {}};
+    let calls = 0;
+    const next = await readPublished(async () => pack(++calls === 1 ? old : sample()),options);
+    assert.equal(calls,2);
+    assert.deepEqual(next.conflicts,[]);
+    assert.deepEqual((await readPublished(async () => pack(old),options)).conflicts,old.conflicts);
+});

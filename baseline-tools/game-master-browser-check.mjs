@@ -37,6 +37,7 @@ function fixture(power) {
 }
 const changed = {...payload, data:fixture(119)};
 const fallback = fixture(121);
+fallback[feeds[0]].find(p => p.id === 51 && p.form === 'Normal').stats.baseDefense = 134;
 const cases = [
     ['verified candidate', candidate, 'master', ordinary(payload.data).power],
     ['changed primary', pack(changed), 'master', 119],
@@ -101,6 +102,7 @@ try {
                 kind:jb_data_origin.kind, power:FindChargedMove('Moonblast').power,
                 raw:raw.power, base:plus.power, effective:Math.round(ProcessPower(plus)),
                 worker:snapshot.chargedMoves.find(m => m.name === 'Moonblast+').power,
+                dugtrio:snapshot.pokemon.find(p => p.id === 51 && p.form === 'Normal').stats.baseDefense,
                 preview, current:[eligible(false), boss(false)],
                 overflow:document.documentElement.scrollWidth > innerWidth + 1
             };
@@ -109,6 +111,7 @@ try {
         assert.equal(result.power, power, name);
         assert.equal(result.overflow, false, name);
         assert.equal(result.worker, result.base, name);
+        if (kind === 'fallback') assert.equal(result.dugtrio, 136, name);
         assert.equal(result.base, Math.min(result.raw,160), name);
         if (body !== candidate) {
             assert.equal(result.raw, 192, name);

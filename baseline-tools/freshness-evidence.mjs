@@ -73,14 +73,18 @@ export async function independent(app, ref, checked, {token, get = download, rev
 }
 
 export async function readPublished(get = download, {push = false, wait = pause} = {}) {
-    // The initial import and the check start together on a main push. Allow
-    // the first bundle to arrive without caching a 404 at the visitor URL.
+    // A push can resolve a conflict while this check is starting. Give the
+    // importer time to replace a disputed snapshot, then check the latest valid one.
+    let packet = null;
     for (const delay of push ? [0, 30000, 60000] : [0, 800]) {
         if (delay) await wait(delay);
-        try { return await publishedGameData(url => get(push ? url + '?check=' + Date.now() : url)); }
+        try {
+            packet = await publishedGameData(url => get(push ? url + '?check=' + Date.now() : url));
+            if (!push || !packet.conflicts.length) return packet;
+        }
         catch { /* Report an incomplete check if every attempt fails. */ }
     }
-    return null;
+    return packet;
 }
 
 export function checkPublished(evidence, packet, resources, checked) {

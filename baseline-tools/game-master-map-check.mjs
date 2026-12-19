@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {feeds} from './freshness-model.mjs';
 import {mapGameMaster} from './game-master-map.mjs';
+import {verifyMaster} from './freshness-master.mjs';
 
 const [roster, preview, fast, charged] = feeds;
 const stats = baseAttack => ({baseAttack, baseDefense:120, baseStamina:175});
@@ -102,6 +103,33 @@ test('neither Game Master nor fallback data can boost a reviewed or previously s
     assert.equal(data[charged].at(-1).power,192);
     special.power = 145;
     assert.equal(run(guarded.data).data[charged].at(-1).power,145);
+});
+
+test('only the reviewed Dugtrio split resolves silently, independent of template order', () => {
+    const {data, records, add, run} = fixture();
+    const stats = baseDefense => ({baseAttack:167,baseDefense,baseStamina:111});
+    const base = {pokemonId:'DUGTRIO',type:'POKEMON_TYPE_GROUND',stats:stats(134)};
+    const normal = {...base,form:'DUGTRIO_NORMAL',stats:stats(136)};
+    data[roster].unshift({id:51,name:'Dugtrio',form:'Normal',released:true,stats:base.stats,types:['Ground']});
+    add('V0051_POKEMON_DUGTRIO',{pokemonSettings:base});
+    add('V0051_POKEMON_DUGTRIO_NORMAL',{pokemonSettings:normal});
+    const check = source => verifyMaster(records, {
+        moves:new Map(), forms:new Map([['51/Normal',{source}]]),
+        counts:{current:{transformations:1}}, local:{'plus-move-projections.json':{assignments:[]}}
+    }).findings;
+    for (const order of [0,1]) {
+        if (order) records.reverse();
+        const result = run(data);
+        const dugtrio = result.data[roster][0];
+        assert.deepEqual(dugtrio.stats,stats(136));
+        assert.deepEqual(result.conflicts,[]);
+        assert.deepEqual(check(dugtrio),[]);
+        assert.equal(check(data[roster][0])[0].field,'Attack/Defense/HP');
+        normal.stats.baseDefense = 137;
+        assert.equal(run(result.data).conflicts[0].key,'51/NORMAL');
+        assert.equal(check(dugtrio)[0].field,'Conflicting Game Master stats');
+        normal.stats.baseDefense = 136;
+    }
 });
 
 test('conflicting form records preserve the earlier verified stats, or the fallback if none exists', () => {

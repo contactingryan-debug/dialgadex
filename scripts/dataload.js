@@ -88,6 +88,14 @@ async function LoadJSONData() {
         jb_data_origin = battle.origin;
         const [roster, announced, fast, charged] = BATTLE_FILES.map(file => battle.data[file]);
         jb_source_pkm = structuredClone(roster);
+        // DialgaDex can still supply the generic Dugtrio stats. Preserve the raw
+        // input for comparisons and leave future Game Master updates alone.
+        if (battle.origin.kind === 'fallback') {
+            const dugtrio = roster.find(p => p.id === 51 && p.form === 'Normal' && p.name === 'Dugtrio');
+            const stats = dugtrio?.stats;
+            if (stats?.baseAttack === 167 && stats.baseDefense === 134 && stats.baseStamina === 111)
+                stats.baseDefense = 136;
+        }
         jb_max_id = roster.at(-1).id;
         jb_pkm = roster.filter(p => GetPokemonForms(p.id).includes(p.form));
         jb_spec = announced;
