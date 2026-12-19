@@ -6,7 +6,7 @@ import './game-raid-news-check.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gzipSync, gunzipSync} from 'node:zlib';
-import {buildGameData, pack, unpack, verifyUpdate} from './game-data.mjs';
+import {buildGameData, readOfficialPage, pack, unpack, verifyUpdate} from './game-data.mjs';
 import {checkPublished, readPublished, warnings} from './freshness-evidence.mjs';
 import {releaseEvidence} from './game-releases.mjs';
 import {newsURL} from './freshness-news.mjs';
@@ -163,4 +163,24 @@ test('reviewed article changes and separate delay notices override fallback and 
     assert.equal((await releaseEvidence(offline,now,matched,reviews))['test-day'].status,'unavailable');
     matched['test-day'].status = 'confirmed';
     assert.deepEqual(await releaseEvidence(offline,now,matched,reviews),matched);
+});
+
+
+test('official page checks retry one transient outage or incomplete article and still fail closed', async () => {
+    const article = '<article>Event details</article>';
+    const url = newsURL + '/example';
+    const wait = async () => {};
+    for (const first of [null,'<html>Unavailable</html>',article]) {
+        let calls = 0;
+        const get = async () => {
+            if (++calls > 1) return article;
+            if (!first) throw new Error('temporary outage');
+            return first;
+        };
+        assert.equal(await readOfficialPage(get,url,wait),article);
+        assert.equal(calls,first === article ? 1 : 2);
+    }
+    let calls = 0;
+    await assert.rejects(readOfficialPage(async () => {calls++;throw new Error('offline')},url,wait),/offline/);
+    assert.equal(calls,2);
 });

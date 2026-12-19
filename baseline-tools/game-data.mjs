@@ -8,6 +8,8 @@ import {gzipSync, gunzipSync} from 'node:zlib';
 import vm from 'node:vm';
 import {digest, download, fileRevision, gmRepo, latest, loadInputs, repository} from './freshness-inputs.mjs';
 import {feeds, model, rules, validate} from './freshness-model.mjs';
+import {setTimeout as pause} from 'node:timers/promises';
+import {newsURL} from './freshness-news.mjs';
 import {releaseEvidence} from './game-releases.mjs';
 import {seasonCandidates} from './game-season-raids.mjs';
 import {discoverRaids} from './game-raid-news.mjs';
@@ -57,6 +59,20 @@ export function verifyUpdate(candidate, prior, now = Date.now()) {
     }
 }
 
+// A transient failure on a single older article should not immediately
+// block today's release checks. Both readers share the final response.
+export async function readOfficialPage(get, url, wait = pause) {
+    try {
+        const page = await get(url);
+        if (!url.startsWith(newsURL + '/') || /<article\b[^>]*>[\s\S]*?<\/article>/i.test(page.toString()))
+            return page;
+    } catch {
+        // A second failure reaches the existing review and outage handling.
+    }
+    await wait(800);
+    return get(url);
+}
+
 export async function buildGameData(previous, {token, get = download, revision = fileRevision, seasonLookup,
         roster = async () => loadInputs(await latest(token)), now = Date.now()} = {}) {
     const master = await revision('GAME_MASTER.json', null, token);
@@ -77,7 +93,7 @@ export async function buildGameData(previous, {token, get = download, revision =
     // Both checks must see the same edition of each article, including outages.
     const pages = new Map();
     const readNews = url => {
-        if (!pages.has(url)) pages.set(url, get(url));
+        if (!pages.has(url)) pages.set(url, readOfficialPage(get,url));
         return pages.get(url);
     };
     const releases = await releaseEvidence(readNews, now, previous?.releases);
