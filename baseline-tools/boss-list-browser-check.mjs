@@ -96,8 +96,8 @@ try {
             const audit = GetPokemonAuditInfo(609,'Mega',BuildPokemonAuditContext());
             if (!audit.currentReleased || !audit.attackerIncluded || !audit.bossIncluded || audit.evidence !== 'verified')
                 throw new Error('Mega Chandelure audit disagrees with released calculation eligibility.');
-            for (const [id,form] of [[15,'Mega'],[26,'Mega'],[26,'MegaY'],[71,'Mega'],[121,'Mega'],
-                    [149,'Mega'],[227,'Mega'],[229,'Mega'],[310,'Mega'],[687,'Mega'],[870,'Mega']]) {
+            for (const [id,form] of [[15,'Mega'],[26,'Mega'],[26,'MegaY'],[71,'Mega'],[80,'Mega'],[121,'Mega'],
+                    [149,'Mega'],[227,'Mega'],[229,'Mega'],[302,'Mega'],[310,'Mega'],[687,'Mega'],[870,'Mega']]) {
                 const pokemon = GetRaidBosses().find(p=>p.id===id&&p.form===form);
                 if (!pokemon || pokemon.raid_tier !== 4 || GetRaidStats(pokemon).hp !== 9000)
                     throw new Error('Missing regular Mega raid profile: '+id+'/'+form);
@@ -130,7 +130,7 @@ try {
         assert.equal(await page.locator(`.boss-tier-group[data-hp="15000"] .boss-release-roster[data-availability="released"] .boss-entry[data-key="${key}"]`).count(), 1);
     for (const id of [791,792])
         assert.equal(await page.locator(`.boss-tier-rosters[data-category="legendary"] .boss-release-roster[data-availability="released"] .boss-entry[data-id="${id}"]`).count(), 1);
-    for (const key of ['15/Mega','26/Mega','26/MegaY','71/Mega','121/Mega','149/Mega','227/Mega','229/Mega','310/Mega','687/Mega','870/Mega'])
+    for (const key of ['15/Mega','26/Mega','26/MegaY','71/Mega','80/Mega','121/Mega','149/Mega','227/Mega','229/Mega','302/Mega','310/Mega','687/Mega','870/Mega'])
         assert.equal(await page.locator(`.boss-tier-group[data-category="mega"] .boss-release-roster[data-availability="released"] .boss-entry[data-key="${key}"]`).count(),1);
     for (const id of [652,655,658]) {
         assert.equal(await page.locator(`.boss-release-roster[data-availability="released"] .boss-entry[data-key="${id}/Mega"]`).count(),0);

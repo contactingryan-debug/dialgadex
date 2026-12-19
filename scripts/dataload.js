@@ -16,7 +16,7 @@ let jb_catch_profiles;
 let jb_future_moves = [];
 const CATCH_XL_URL = 'data/catch-xl-profiles.json?v=ebb12b28669b';
 const PLUS_PREDICTIONS_URL = 'data/plus-move-projections.json?v=020149956aa7';
-const AUDIT_MANIFEST_URL = 'data/audit-overrides.json?v=cad61ca307ec';
+const AUDIT_MANIFEST_URL = 'data/audit-overrides.json?v=f84e958146aa';
 
 // The refresh job publishes one complete, checked battle dataset beside both boards.
 const GAME_DATA_URL = 'https://raw.githubusercontent.com/contactingryan-debug/dialgadex/leaderboard-data/game-data.json.gz';
