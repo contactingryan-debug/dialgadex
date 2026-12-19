@@ -7,9 +7,10 @@ and Shadow graphics come from the linked Serebii and GO Hub raid guides below.
 Artwork belongs to its respective Pokémon GO rights holders. The tier headers
 use the Super Mega, Legendary Mega, Legendary, and Mega eggs.
 
-The Legendary Mega tab uses `legendary-mega-egg.png`, an AI-assisted edit of
-`dark-mega-egg.png`. It centers the helix and matches the slant of the three
-bars in `mega-egg.png`. The original sprite remains available unchanged.
+The Legendary Mega tab uses `legendary-mega-egg.png`, an AI-assisted edit
+that pairs the colors of `dark-mega-egg.png` with the front-facing helix,
+nearly horizontal bars and branching bands of `super-legendary-mega-egg.png`.
+Both source sprites remain unchanged.
 
 | Local file | Original file under `Images/Raids/` |
 |---|---|
