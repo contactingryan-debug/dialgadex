@@ -47,6 +47,40 @@ function rankSummary(rows, names) {
     return [result, ...notes].join('\n');
 }
 
+function sourceSummary({ages, errors, master, news, threshold}, link) {
+    const rows = ['## Independent checks', '',
+        'A warning appears after ' + threshold + ' full days without updates. Game data uses the newest change across the four files.', '',
+        table(['Source', 'Updated (UTC)', 'Days old', 'Age check'],
+            ages.map(a => [a.source, a.date.slice(0,10), a.days, a.stale ? 'Stale' : 'Within threshold']))];
+    if (errors.length) rows.push('**Incomplete verification**', '', ...errors.map(e => '- ' + text(e)), '');
+    if (master) {
+        rows.push('### Game Master · ' + link(master), '',
+            `Compared ${master.matched} ordinary PvE moves, ${master.regular} normal forms and ${master.mega} transformations. ` +
+            `${master.confirmed.length} assigned +moves match the calculator after corrections.`, '',
+            table(['Record', 'Check', 'Resource or site', 'Game Master'],
+                master.findings.map(f => [f.name, f.field, f.site, f.master])));
+        const variants = master.pending.filter(p => p.move?.startsWith('Multi Attack '));
+        const grouped = variants.length > 1 && variants.every(p => p.power === variants[0].power);
+        const pending = grouped ? [{form: variants.length + ' types', move:'Multi-Attack', power:variants[0].power},
+            ...master.pending.filter(p => !variants.includes(p))] : master.pending;
+        if (pending.length) rows.push('**Definitions outside the live feed**', '',
+            'Game Master entries alone do not confirm a release. Check these against official announcements.', '',
+            table(['Record', 'Move or form', 'Raid power'], pending.map(p =>
+                [p.form || p.id, p.move?.replaceAll('_',' ') || p.key, p.power ?? '—'])));
+    }
+    if (news) {
+        rows.push('### Pokémon GO announcements', '',
+            `Read ${news.articles.length} of ${news.listed} recent posts. Dates indicate publication. Upcoming features stay pending. Temporary bonuses are excluded.`, '');
+        const posts = [...new Set(news.checks.map(c => c.slug))];
+        if (!posts.length) rows.push('No supported announcements recognized.', '');
+        else rows.push(table(['Post', 'Pokémon or move', 'Official base', 'Game Master', 'Site or preview', 'Result'], news.checks.map(c =>
+            [posts.indexOf(c.slug)+1, c.move && c.name !== c.move ? c.name + ' · ' + c.move : c.name,
+                c.power ?? '—', c.master ?? '—', c.site ?? '—', c.status])),
+            ...posts.map((slug, i) => `${i+1}. [${news.checks.find(c => c.slug === slug).published.slice(0,10)} · ${slug}](https://www.pokemongo.com/en/news/${slug})`), '');
+    }
+    return rows;
+}
+
 export function markdown(report) {
     const {from, to, checked, offline, forms, moves, counts, rankings, watch} = report;
     const link = ref => `[${ref.revision.slice(0, 7)}](https://github.com/${ref.repository}/commit/${ref.revision})`;
@@ -60,7 +94,10 @@ export function markdown(report) {
         `${from.committedAt.slice(0,10)} ${link(from)} → ${to.committedAt.slice(0,10)} ${link(to)}`, '',
         `${report.changedFeeds.length} of 4 feeds changed. ${forms.length} form records and ${moves.length} move definitions differ.`, '',
         'Both snapshots use the current checkout’s rules. Source flags and scheduled dates alone do not confirm a live release. No rules or release flags were edited.', ''];
+    if (report.warnings?.length) lines.push(...report.warnings.map(w => '- **' + text(w) + '**'), '');
     if (report.changedRules.length) lines.push('**Review changed local rules** · ' + report.changedRules.join(', '), '');
+    if (report.evidence) lines.push(...sourceSummary(report.evidence, link));
+    else lines.push('Independent source checks skipped. Run online with `--independent` to include them.', '');
     lines.push('## What the calculator picked up', '',
         table(['Pool', 'Before', 'After'], [
             ['Released', scope(counts.before.current), scope(counts.after.current)],
@@ -73,8 +110,8 @@ export function markdown(report) {
                 m.active ? 'Applied' : 'Inactive']))] : []),
         table(['Form', 'Released results', 'Projection and preview'], effects.map(f =>
             [label(f), fields(f.current) || 'Unchanged', fields(f.preview) || 'Unchanged'])),
-        '## Check against evidence', '',
-        ...(!watch.length && !review.length && !excluded.length ? ['No records need review.', ''] : []),
+        '## Local corrections and release reviews', '',
+        ...(!watch.length && !review.length && !excluded.length ? ['No records need review in this section.', ''] : []),
         table(['Local record', 'Follow-up'], watch.map(r => [r.key + ' · ' + r.rule + (r.date ? ' · ' + r.date : ''), r.note])),
         table(['Changed form', 'Review'], review.map(f => [label(f), f.review.join('. ')])),
         ...(excluded.length ? ['New forms outside the active list include ' + excluded.map(f => text(label(f))).join(', ') + '.', ''] : []),
@@ -96,6 +133,6 @@ export function markdown(report) {
         table(['Move', 'Event', 'Fields'], moves.map(m => [m.key, m.action, fields(m.fields)])),
         table(['Form', 'Main feed fields', 'Announcement fields'], forms.map(f =>
             [label(f), Object.keys(f.source).join(', ') || '—', Object.keys(f.announced).join(', ') || '—'])),
-        'The JSON includes full input fingerprints and field differences. Announcements are limited to the upstream preview and local release reviews.', '');
+        'The JSON includes input fingerprints and field differences. Both ranking pools use local rules. Independent checks are advisory.', '');
     return lines.join('\n');
 }

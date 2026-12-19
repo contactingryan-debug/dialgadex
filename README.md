@@ -38,10 +38,12 @@ apply to Ultra Necrozma. Mega, Primal, and Ultra forms share the transformation
 filter/team-size setting and are excluded from the non-Mega investment pool.
 
 Moonblast+ uses **160 base power** and reaches **208 at Mega level 4**.
-The [correction](data/audit-overrides.json) applies only to the temporary
-Fairy move with ID 506, name Moonblast+ and upstream power 192. Data Audit
-shows the original value. A different source power passes through unchanged.
-Ordinary Moonblast is unaffected.
+The [correction](data/audit-overrides.json) handles the old 192-power event
+record. Ordinary Moonblast is unaffected. For all +moves with a unique
+[reviewed base](data/plus-move-projections.json) matching the name and type,
+the site holds higher feed values for review. Confirm a permanent increase
+before updating that base. Lower values still pass through. Data Audit
+explains each held value. Forecasts alone never override live powers.
 
 With **Unreleased on**, the saved +move assignments are also available.
 Existing definitions take priority after reviewed corrections. For missing
@@ -57,8 +59,9 @@ are scoped to individual forms, so identical move names can have different
 estimated powers. Aerodactyl's Rock Slide+ remains an explicitly unverified
 assignment hypothesis. No +move is invented for an unassigned form, and forecasts
 do not make placeholder learnsets eligible. Data Preview is needed only for
-forms absent from the current source roster. With the checked resource snapshot,
-this adds 70 assignments: 69 estimated powers and published Night Shade+ (160).
+forms absent from the current source roster. With the December 2 snapshot,
+this adds 67 assignments, including the announced Ice Beam+ (170) for Mega
+Glalie and Weather Ball+ (125) for Mega Froslass. The other 65 are estimates.
 
 The Mega Baxcalibur 3% projection is **331/221/244**. The stamina correction uses
 `round((50 + 1.75 × 115) × .97) = 244`, applying the adjustment before rounding.
@@ -299,9 +302,11 @@ Most availability and raid-tag updates arrive automatically from the live main
 resource feed. If a confirmed release still exists only in the announced feed,
 an explicitly verified release review can admit that complete upstream record
 to current calculations, independently of Data Preview. This currently covers
-Mega Chandelure's October 31, 2026 Super Mega release, Super Max unlock and
-Ominous Wind+. Released main-feed records take precedence automatically; other
-announcements and preview release flags do not become current by date alone.
+the Super Mega debuts of Chandelure on October 31 and Clefable on November 28,
+2026. Released main-feed records take precedence. Other announcements and
+preview release flags do not become current by date alone. The five-star
+safeguards for Incarnate Enamorus, Regidrago and Regieleki stay quiet while
+the feed agrees and flag a new tier change for review.
 
 Eternamax Eternatus remains visible for inspection but is excluded from ordinary
 raid calculations in both release modes: it is a Max Battle boss, not a
@@ -326,6 +331,27 @@ comparison summary or download its Markdown and JSON reports for 14 days.
 The check reviews both Mega XL pools independently of leaderboard refreshes.
 It never edits game data, saved rankings or the accepted baseline.
 
+The job posts warnings in GitHub Actions and the report. It flags **14 full
+days** without a change to any of the four resource files. An unrelated
+commit cannot reset that clock. If file history is unavailable, the report
+labels the repository date as a fallback and marks verification incomplete.
+The same age threshold applies separately to the Game Master and news.
+
+- The [Game Master mirror](https://github.com/alexelgt/game_masters) is
+  read at a single commit. The check compares PvE moves, matching normal and
+  transformed forms, types, stats and assigned +moves. It lists new move
+  definitions and conflicting stat records for review. Game Master entries
+  alone do not establish release or raid access.
+- The [official English news page](https://www.pokemongo.com/en/news)
+  supplies up to 30 recent posts. The reader checks recognizable debuts,
+  featured attacks, new Super Max moves and explicit raid powers against
+  the Game Master and site. Publication dates are separate from release
+  dates. Event bonuses, Trainer Battle powers and promotional boosts are
+  excluded. Unfamiliar wording and image-only announcements may be missed.
+- If an independent source fails, the other results remain available with
+  an incomplete-check warning. The report contains references, fingerprints
+  and findings. No full articles or Game Master dump are published.
+
 Run the same comparison locally with Node 22.8 or later. It uses the site's
 existing loader, release rules, +move projections and calculator.
 
@@ -333,13 +359,14 @@ existing loader, release rules, +move projections and calculator.
 cd baseline-tools
 npm run check:freshness
 npm run freshness
-npm run freshness -- --impact --preview
+npm run freshness -- --independent --impact --preview
 ```
 
 The first command runs synthetic tests without network access. The second
 compares the four public resource files at one upstream commit with the
 [December 2 review snapshot](baseline-tools/fixtures/freshness-baseline.json). The third
-also computes changes in Mega XL winners, scores and tiers. Use `--impact`
+includes the independent sources and computes changes in Mega XL winners,
+scores and tiers. Use `--impact`
 for released Super Max or `--preview` for Unreleased with Data Preview.
 Both use the checkout's current rules for both snapshots. The report
 flags changes to the three local manifests since the reference was saved.
@@ -349,8 +376,7 @@ Read `baseline-tools/results/freshness/changes.md` for the summary and
 Compare move **base power** with base power. The report shows the separate
 Mega level 4 value calculated by the native engine. It flags an inactive
 power correction for review if the upstream definition changes.
-For a released Super Max
-form with conflicting published and source powers, `--impact` also simulates
+For a released Super Max form with a lower source power, `--impact` also simulates
 substituting the published base for that move alone. This leaves the original
 inputs intact. Hidden Power builds stay separate.
 
@@ -359,12 +385,11 @@ Each online run caches the four files and a manifest under
 without network access, pass `--offline results/freshness/<revision>/manifest.json`
 after `npm run freshness --`. Both snapshots must be cached. Use `--baseline`
 with a manifest path to test another reference. Check the report timestamp
-and command status. Input or verification errors exit nonzero. Data changes
+and command status. Core resource or fingerprint errors exit nonzero. Data changes
 are review notices, so a live update cannot by itself fail the offline tests.
 
-Check the evidence for releases, raid debuts, temporary bonuses and corrections
-before accepting changes. Dates come from the announced feed and local release
-reviews. External news is outside the report. After review, update only the
+Check permanent powers, release history and raid debuts before accepting changes.
+Omit `--independent` for offline replay. After review, update only the
 reference manifest in `baseline-tools/fixtures/freshness-baseline.json` with
 the chosen revision's manifest. Leave cached resources and reports untracked.
 

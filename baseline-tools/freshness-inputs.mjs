@@ -26,17 +26,34 @@ export function readManifest(file) {
     return ref;
 }
 
-async function download(url, headers) {
+export async function download(url, headers) {
     const response = await fetch(url, {headers, signal: AbortSignal.timeout(30000), redirect: 'error'});
     if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
     return Buffer.from(await response.arrayBuffer());
 }
 
 export async function latest(token) {
-    // Only the fixed GitHub API lookup uses the job's read-only token. Feed downloads stay anonymous.
+    // Only fixed GitHub API lookups use the job's read-only token. Feed downloads stay anonymous.
     const headers = token ? {Authorization: 'Bearer ' + token} : undefined;
     const commit = JSON.parse(await download('https://api.github.com/repos/' + repository + '/commits/main', headers));
     return {repository, revision: commit.sha, committedAt: commit.commit.committer.date};
+}
+
+export const gmRepo = 'alexelgt/game_masters';
+
+// A documentation commit must not make a stale data file look current.
+export async function fileRevision(file, head, token) {
+    const master = file === 'GAME_MASTER.json';
+    if (!master && (!feeds.includes(file) || !/^[0-9a-f]{40}$/.test(head)))
+        throw new Error('Unknown source file');
+    const repo = master ? gmRepo : repository;
+    const query = new URLSearchParams({path: file, sha: master ? 'master' : head, per_page: 1});
+    const headers = token ? {Authorization: 'Bearer ' + token} : undefined;
+    const [commit] = JSON.parse(await download(`https://api.github.com/repos/${repo}/commits?${query}`, headers));
+    const revision = commit?.sha, committedAt = commit?.commit?.committer?.date;
+    if (!/^[0-9a-f]{40}$/.test(revision) || !Number.isFinite(Date.parse(committedAt)))
+        throw new Error('Missing file history for ' + file);
+    return {repository: repo, revision, committedAt};
 }
 
 // A moving branch is resolved only once. Never mix revisions or silently fall

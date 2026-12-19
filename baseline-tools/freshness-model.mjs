@@ -89,6 +89,16 @@ export async function model(data, local = rules) {
             active: move?._powerCorrection === rule.key, base: move?.power,
             level4: move && Number(site.ProcessPower(move).toFixed(4))};
     });
+    for (const raw of data[feeds[3]].filter(move => move.mega_temp)) {
+        const move = site.FindChargedMove(raw.name);
+        const review = move?._basePowerReview;
+        if (!review) continue;
+        const item = {key: review.key, name: raw.name, source: raw.power, target: review.power,
+            base: move.power, active: true, held: true, level4: Number(site.ProcessPower(move).toFixed(4))};
+        const existing = powerCorrections.find(entry => entry.name === raw.name);
+        if (existing) Object.assign(existing, item);
+        else powerCorrections.push(item);
+    }
     return {forms, moves, local, powerCorrections, counts: {current: current.counts, preview: preview.counts},
         rank: future => rank(site, future)};
 }

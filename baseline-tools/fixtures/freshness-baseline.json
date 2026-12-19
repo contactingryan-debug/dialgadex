@@ -3,8 +3,8 @@
   "revision": "b9614b928c2e4f0942fc1932c840595ace151109",
   "committedAt": "2026-12-02T21:46:16Z",
   "sha256": {
-    "audit-overrides.json": "dc6394e5229a8c9c0b4e37cf7fdcc049bb59c5f120b3b15d6d26b6c6c7d0cd79",
-    "plus-move-projections.json": "ab5e52f80dcb741eb4590540c2294616f829a872f83a2608f78dea4b2ab7efa5",
+    "audit-overrides.json": "6df0662216e0fd0f5eaa8111d28cecd1c844c33414bf84e5b656be3852c25011",
+    "plus-move-projections.json": "020149956aa7277476a319a0699ff52a415b62860897dc25653236d20c7e0a8b",
     "catch-xl-profiles.json": "ebb12b28669b06cec9bd1ab693e5c78962a624d26d01e96a9ea6175ea079bde2",
     "pogo_pkm.min.json": "8ce18a1981b1edbe3c2f9bd821eb9242d483a9a2b25d06b7da8881c84cb05c04",
     "pogo_pkm_manual_announced.json": "e91941d7a75aec3bb1ac531a690dd2eb28be685c602996d6566dd2b5450c9cbc",

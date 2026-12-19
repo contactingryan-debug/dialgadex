@@ -50,13 +50,28 @@ function PokemonAuditConditionMatches(value, expected) {
 }
 
 // Only replace a reviewed, stale base value. The native calculator handles Mega levels.
-function ApplyChargedMoveCorrections(source, manifest) {
+function ApplyChargedMoveCorrections(source, manifest, assignments = []) {
     const moves = structuredClone(source);
     for (const rule of manifest.chargedMoveCorrections || []) {
         const move = moves.find(entry => PokemonAuditConditionMatches(entry, rule.when));
         if (!move) continue;
         move.power = rule.power;
         move._powerCorrection = rule.key;
+    }
+    // The live feed can include an event bonus in the base power itself. Hold
+    // increases to a reviewed +move until its permanent value is confirmed.
+    for (const move of moves) {
+        if (!move.mega_temp || move._powerCorrection) continue;
+        const matches = assignments.filter(rule => rule.move === move.name.replace(/ Plus$/, '+')
+            && rule.type === move.type && !rule.hypothesis && rule.publishedPower > 0);
+        if (matches.length !== 1 || move.power <= matches[0].publishedPower) continue;
+        const rule = matches[0];
+        move._basePowerReview = {
+            key: 'published-power-' + rule.registryRow, power: rule.publishedPower,
+            reason: `Using the reviewed raid base of ${rule.publishedPower}. The higher feed value (${move.power}) is pending permanent confirmation.`,
+            sources: rule.sources || []
+        };
+        move.power = rule.publishedPower;
     }
     return moves;
 }

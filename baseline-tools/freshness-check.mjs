@@ -4,7 +4,10 @@ import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {feeds, model, validate} from './freshness-model.mjs';
-import {baseline, latest, loadInputs, readManifest, repository} from './freshness-inputs.mjs';
+import {baseline, fileRevision, latest, loadInputs, readManifest, repository} from './freshness-inputs.mjs';
+import {age, independent, warnings} from './freshness-evidence.mjs';
+import {articleFacts, compareNews, newsCards, newsURL} from './freshness-news.mjs';
+import {verifyMaster} from './freshness-master.mjs';
 import {compare, impact, powerScenario, watch} from './freshness-diff.mjs';
 import {markdown} from './freshness-report.mjs';
 
@@ -61,7 +64,7 @@ test('base power, Mega level scaling and isolated replacement stay separate', as
     const {data, local, mega, assign} = fixture();
     mega.raid_tier = 8;
     const prior = await model(data, local);
-    assign(192);
+    assign(150);
     const source = await model(data, local);
     const delta = compare(prior, source);
     assert.equal(delta.moves[0].action, 'added');
@@ -69,15 +72,15 @@ test('base power, Mega level scaling and isolated replacement stay separate', as
     assert.equal(plus.before.status, 'applied');
     assert.equal(plus.before.level4, 208);
     assert.equal(plus.after.status, 'source');
-    assert.equal(plus.after.power, 192);
-    assert.equal(plus.after.level4, 249.6);
+    assert.equal(plus.after.power, 150);
+    assert.equal(plus.after.level4, 195);
     const [conflict] = watch(source, '2026-12-20');
-    assert.deepEqual(conflict.power, {published: 160, source: 192, level4: 249.6});
+    assert.deepEqual(conflict.power, {published: 160, source: 150, level4: 195});
     const trial = await model(powerScenario(data, conflict), local);
     assert.equal(trial.forms.get(key).current.plus.level4, 208);
     assert.equal(watch(trial, '2026-12-20').length, 0);
-    assert.equal(data[charged].at(-1).power, 192);
-    assert.equal(source.forms.get(key).current.plus.level4, 249.6);
+    assert.equal(data[charged].at(-1).power, 150);
+    assert.equal(source.forms.get(key).current.plus.level4, 195);
 });
 
 test('a temporary boost stays visible in the raw feed until the correction retires', async () => {
@@ -98,8 +101,13 @@ test('a temporary boost stays visible in the raw feed until the correction retir
     assert.deepEqual(compare(corrected, fixed).moves[0].fields.power, {before: 192, after: 160});
     data[charged].at(-1).power = 175;
     const changed = await run();
-    assert.equal(changed.forms.get(key).current.plus.power, 175);
-    assert.match(watch(changed, '2026-12-19')[0].note, /no longer matches/);
+    assert.equal(changed.forms.get(key).current.plus.power, 160);
+    assert.equal(changed.powerCorrections[0].source, 175);
+    assert.match(watch(changed, '2026-12-19')[0].note, /permanent change/);
+    data[charged].at(-1).power = 150;
+    const lower = await run();
+    assert.equal(lower.forms.get(key).current.plus.power, 150);
+    assert.match(watch(lower, '2026-12-19')[0].note, /no longer matches/);
 });
 
 test('a move definition without an assignment remains a forecast', async () => {
@@ -251,4 +259,120 @@ test('a retained win can lose its bonus even if another boss takes its place', a
     assert.match(output, /fell below 95% against First/);
     assert.match(output, /reached 95% against Second/);
     assert.doesNotMatch(output, /1 bonuses/);
+});
+
+test('a reviewed safeguard stays quiet until the upstream tier changes again', async () => {
+    const {audit, mega, run} = fixture();
+    audit.corrections.push({key:'five-star', id:80, form:'Mega', when:{raid_tier:7}, values:{raid_tier:5}, retainWhenMatched:true});
+    mega.raid_tier = 5;
+    assert.deepEqual(watch(await run(), '2026-12-19'), []);
+    mega.raid_tier = 7;
+    const regressed = await run();
+    assert.equal(regressed.forms.get(key).current.hp, 15000);
+    assert.match(watch(regressed, '2026-12-19')[0].note, /regressed/);
+    mega.raid_tier = 4;
+    assert.match(watch(await run(), '2026-12-19')[0].note, /profile changed/);
+});
+
+const checked = '2026-12-19T00:00:00Z';
+const newsIndex = `<a href="/news/test-day"><pg-date-format timestamp="${Date.parse(checked)}"></pg-date-format></a>`;
+const story = `<article><h2>Super Max Debut</h2>
+    <p>Sample will now be able to use an additional Charged Attack, Water-type Wave+, when evolved.</p>
+    <li><strong>Trainer Battles</strong>: 80 power</li><li><strong>Raid Battles</strong>: 160 power</li>
+    <h2>Event Bonuses</h2><p>Sample will now be able to use an additional Charged Attack, Wave+, when evolved.</p>
+    <li>Raid Battles: 192 power</li></article>`;
+
+test('only official news paths up to the check time are read and only permanent raid power is extracted', () => {
+    const bad = newsIndex.replace('/news/test-day', 'https://other.example/news/no');
+    const later = newsIndex.replace('test-day','later').replace(String(Date.parse(checked)),String(Date.parse(checked)+1));
+    assert.deepEqual(newsCards(newsIndex + bad + later + newsIndex, checked).map(c=>c.slug), ['test-day']);
+    assert.throws(()=>newsCards(bad, checked), /No dated/);
+    assert.throws(()=>articleFacts('<article></article>'), /Unrecognized/);
+    assert.deepEqual(articleFacts(story), [{kind:'mega', name:'Mega Sample', move:'Wave+', power:160}]);
+    assert.deepEqual(articleFacts(story.replace('Super Max Debut','Global Challenge')), []);
+    assert.deepEqual(articleFacts('<title>GO Battle League: Season</title>' + story), []);
+    const featured = '<article><h2>Featured Attack</h2><p>Charged Attack Splash.</p><h3>Splash</h3>' +
+        '<p>Trainer Battles: 40 power</p><p>Gyms and raids: 75 power</p></article>';
+    assert.equal(articleFacts(featured)[0].power,75);
+});
+
+test('an announcement, even with Game Master agreement, cannot release a form', async () => {
+    const {mega,run} = fixture();
+    mega.released = false;
+    const app = await run();
+    const articles = [{slug:'sample',published:checked,facts:[{kind:'debut',name:'Mega Sample',raids:true},...articleFacts(story)]}];
+    const results = compareNews(articles,app,new Map([[key,160]]));
+    assert.deepEqual(results.map(c=>c.status),['Review debut','Await release evidence']);
+    assert.equal(results[1].site,160);
+    assert.equal(results[1].master,160);
+    assert.equal(app.forms.get(key).current.boss,false);
+    assert.equal(compareNews(articles,app,new Map([[key,192]]))[1].status,'Check conflicting powers');
+});
+
+function masterFixture(data) {
+    const templates = [...data[fast], ...data[charged]].map(m => ({data:{
+        templateId: m.mega_temp ? 'VM_MOVE_TEMP_EVOLUTION_MEGA_V0080_POKEMON_SAMPLE' : 'V000' + m.id + '_MOVE_TEST',
+        moveSettings:{movementId:m.name, pokemonType:'POKEMON_TYPE_WATER', durationMs:m.duration,
+            power:m.mega_temp ? 160 : m.power, energyDelta:m.energy_delta, damageWindowStartMs:1000, damageWindowEndMs:1500}
+    }}));
+    const stats = data[main][0].stats;
+    templates.push({data:{templateId:'V0080_POKEMON_SAMPLE', pokemonSettings:{pokemonId:'SAMPLE',
+        stats, type:'POKEMON_TYPE_WATER', tempEvoOverrides:[{tempEvoId:'TEMP_EVOLUTION_MEGA', stats, typeOverride1:'POKEMON_TYPE_WATER'}]}}});
+    return templates;
+}
+
+test('PvE checks compare the effective permanent power and keep ambiguous stats advisory', async () => {
+    const {data,assign,run} = fixture();
+    assign(192);
+    const app=await run(), templates=masterFixture(data);
+    templates.push({data:{templateId:'COMBAT_V0001_MOVE_TAP', moveSettings:{power:500}}});
+    const result=verifyMaster(templates,app);
+    assert.equal(result.matched,4);
+    assert.equal(result.confirmed[0].power,160);
+    assert.deepEqual(result.findings,[]);
+    templates[0].data.moveSettings.power=51;
+    templates.push({data:{templateId:'V0080_POKEMON_SAMPLE_NORMAL', pokemonSettings:{pokemonId:'SAMPLE',
+        stats:{...data[main][0].stats,baseDefense:201},type:'POKEMON_TYPE_WATER'}}});
+    assert.deepEqual(verifyMaster(templates,app).findings.map(f=>f.field),['power','Conflicting Game Master stats']);
+    assert.equal(data[charged].at(-1).power,192);
+    assert.throws(()=>verifyMaster([],app),/Missing/);
+    assert.throws(()=>verifyMaster([...templates,templates[0]],app),/duplicate/);
+});
+
+test('age alarms start at 14 full days and survive unrelated repository activity', async () => {
+    const old='2026-12-05T00:00:00Z';
+    assert.equal(age('Feed',old,'2026-12-18T23:59:59Z').stale,false);
+    assert.equal(age('Feed',old,checked).stale,true);
+    assert.throws(()=>age('Feed','invalid',checked),/Invalid source date/);
+    const {data,assign,run} = fixture();
+    assign(160);
+    const app=await run(), ref={committedAt:checked, revision:'b'.repeat(40)};
+    const revision=async file=>({...ref,committedAt:file==='GAME_MASTER.json' ? checked : old});
+    const get=async (url,headers)=>{
+        assert.equal(headers,undefined);
+        if (url===newsURL) return Buffer.from(newsIndex);
+        if (url===newsURL+'/test-day') return Buffer.from(story);
+        assert.equal(url,'https://raw.githubusercontent.com/alexelgt/game_masters/'+ref.revision+'/GAME_MASTER.json');
+        return Buffer.from(JSON.stringify(masterFixture(data)));
+    };
+    const evidence=await independent(app,ref,checked,{token:'test-only',revision,get});
+    assert.deepEqual(evidence.errors,[]);
+    assert.equal(evidence.news.checks[0].master,160);
+    assert.match(warnings(evidence)[0],/14 days/);
+    const partial=await independent(app,ref,checked,{revision,get:async url=>url===newsURL ? Buffer.from('invalid') : get(url)});
+    assert.equal(partial.master.matched,4);
+    assert.equal(partial.news,undefined);
+    assert.match(warnings(partial).join(' '),/Incomplete/);
+});
+
+test('only known GitHub history endpoints receive authorization, with no redirects',async t=>{
+    t.mock.method(globalThis,'fetch',async (url,{headers,redirect})=>{
+        assert.equal(redirect,'error');
+        assert.equal(headers.Authorization,'Bearer test-only');
+        assert.match(url,/^https:\/\/api\.github\.com\/repos\/(mgrann03\/pokemon-resources|alexelgt\/game_masters)\/commits\?/);
+        return Response.json([{sha:'a'.repeat(40),commit:{committer:{date:checked}}}]);
+    });
+    assert.equal((await fileRevision(fast,'a'.repeat(40),'test-only')).repository,repository);
+    assert.equal((await fileRevision('GAME_MASTER.json',null,'test-only')).repository,'alexelgt/game_masters');
+    await assert.rejects(fileRevision('unknown','a'.repeat(40),'test-only'),/Unknown source/);
 });

@@ -63,7 +63,7 @@ function GetRaidLeaderboardSnapshot() {
     }};
 }
 
-const RAID_WORKER_URL = 'scripts/raid-leaderboard-worker.js?v=b07f462f0d2b';
+const RAID_WORKER_URL = 'scripts/raid-leaderboard-worker.js?v=73ed95305be6';
 const RAID_SNAPSHOT_ROOT = 'https://raw.githubusercontent.com/contactingryan-debug/dialgadex/leaderboard-data/';
 
 async function RaidFingerprint(value) {

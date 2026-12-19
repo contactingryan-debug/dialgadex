@@ -460,3 +460,13 @@ The calculation formulas and upstream data sources are unchanged.
 - Check released and preview Mega XL rankings twice daily against the
   December 2 resource snapshot. Report changes and inactive corrections in
   GitHub Actions for review without modifying the site or reference data.
+
+## December 19, 2026 — independent data checks and permanent raid powers
+
+- Verify Mega Clefable's raid debut and retain the three reviewed five-star
+  safeguards with warnings for new tier changes.
+- Check file ages, Game Master templates and recent Pokémon GO announcements
+  twice daily. Flag stale or unavailable sources and conflicting data.
+- Protect reviewed +move bases from higher event values before Mega scaling.
+  Record official raid powers for Slowbro, Glalie and Froslass without
+  changing release flags or the native scoring formulas.

@@ -5,15 +5,18 @@ import {baseline, latest, loadInputs, output, readManifest, ruleHashes} from './
 import {feeds, manifests, model} from './freshness-model.mjs';
 import {compare, impact, powerScenario, watch} from './freshness-diff.mjs';
 import {markdown} from './freshness-report.mjs';
+import {independent, warnings} from './freshness-evidence.mjs';
 
 async function main() {
     const {values} = parseArgs({options: {
         baseline: {type: 'string', default: baseline},
         offline: {type: 'string'},
+        independent: {type: 'boolean'},
         impact: {type: 'boolean'},
         preview: {type: 'boolean'}
     }});
     const offline = values.offline !== undefined;
+    if (offline && values.independent) throw new Error('Independent sources require an online run');
     const from = readManifest(values.baseline);
     const to = offline ? readManifest(values.offline) : await latest(process.env.FRESHNESS_GITHUB_TOKEN);
     const prior = await loadInputs(from, {offline});
@@ -31,6 +34,10 @@ async function main() {
         ...changes, powerCorrections: after.powerCorrections, watch: watch(after, checked.slice(0, 10)),
         rankings: {}, scenarios: [], bossNames: {}
     };
+    if (values.independent) {
+        report.evidence = await independent(after, next.manifest, checked, {token: process.env.FRESHNESS_GITHUB_TOKEN});
+        report.warnings = warnings(report.evidence);
+    }
     for (const scope of ['impact', 'preview']) {
         if (!values[scope]) continue;
         const future = scope === 'preview';
@@ -61,7 +68,10 @@ async function main() {
     mkdirSync(output, {recursive: true});
     writeFileSync(join(output, 'changes.json'), JSON.stringify(report, null, 2) + '\n');
     writeFileSync(join(output, 'changes.md'), summary);
-    console.log(summary.split('\n## Input details')[0]);
+    if (process.env.GITHUB_ACTIONS === 'true') {
+        // Only controlled messages and counts go to the Actions command stream.
+        for (const message of report.warnings || []) console.log('::warning title=Data freshness::' + message);
+    } else console.log(summary.split('\n## Input details')[0]);
     console.log('Full report and JSON in ' + output);
 }
 

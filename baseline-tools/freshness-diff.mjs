@@ -60,6 +60,11 @@ export function watch(model, today) {
     const notices = [];
     const audit = model.local['audit-overrides.json'];
     for (const entry of model.powerCorrections) {
+        if (entry.held) {
+            notices.push({key: entry.name, rule: entry.key,
+                note: 'Using the published base. Confirm a permanent change before accepting the higher feed value.'});
+            continue;
+        }
         if (entry.active) continue;
         notices.push({key: entry.name, rule: entry.key, note: entry.source === entry.target
             ? 'Source now supplies the corrected base power. Review removal of the inactive override.'
@@ -91,7 +96,11 @@ export function watch(model, today) {
             const entry = model.forms.get(key);
             if (!entry?.current || !entry.source) continue;
             const matches = Object.entries(rule.values).every(([k, v]) => equal(entry.source[k], v));
-            if (matches) notices.push({key, rule: rule.key, note: 'Source already matches the correction. Review whether to retain it.'});
+            if (rule.retainWhenMatched) {
+                if (!matches) notices.push({key, rule: rule.key, note: entry.current.corrections.includes(rule.key)
+                    ? 'The upstream raid tier regressed. The reviewed five-star safeguard is active.'
+                    : 'The upstream raid profile changed. Check the new tier against raid history.'});
+            } else if (matches) notices.push({key, rule: rule.key, note: 'Source already matches the correction. Review whether to retain it.'});
             else if (entry.current.corrections.includes(rule.key) && Object.keys(rule.values).some(k =>
                 Object.hasOwn(entry.source, k) && !Object.hasOwn(rule.when || {}, k) && !equal(entry.source[k], rule.values[k])))
                 notices.push({key, rule: rule.key, note: 'An unconditional correction overrides explicit source data.'});

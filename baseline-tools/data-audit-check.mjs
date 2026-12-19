@@ -203,7 +203,7 @@ test('confirmed announced-feed releases retain provenance and current audit incl
     }
 });
 
-test('Mega Clefable counts as released while its raid debut remains announced', () => {
+test('Mega Clefable has a verified raid debut and stays released in both pools', () => {
     const {evaluate,json}=fixture({preview:false});
     evaluate(`jb_spec.push({...structuredClone(jb_source_pkm.find(p=>p.id===150&&p.form==='Normal')),
         id:36,name:'Mega Clefable',form:'Mega',released:true,shadow:false,raid_tier:8,
@@ -216,8 +216,9 @@ test('Mega Clefable counts as released while its raid debut remains announced', 
         assert.equal(info.currentRaidReleased,true);
         assert.equal(info.attackerIncluded,true);
         assert.equal(info.bossIncluded,true);
-        assert.equal(info.evidence,'announced');
-        assert.equal(info.projectedStats,true);
+        assert.equal(info.evidence,'verified');
+        assert.equal(info.projectedStats,false);
+        assert.equal(info.releaseReview.includeAsReleased,undefined);
         assert.equal(info.releaseReview.effectiveDate,'2026-11-28');
         assert.deepEqual(info.attackerLevels,[52]);
         assert.deepEqual(info.selected.temp_cm,['Moonblast+']);

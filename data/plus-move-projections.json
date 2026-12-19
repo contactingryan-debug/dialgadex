@@ -1,5 +1,5 @@
 {
-    "reviewed": "2026-11-05",
+    "reviewed": "2026-12-19",
     "modelDate": "2026-10-17",
     "model": {
         "intercept": 147.391,
@@ -135,7 +135,7 @@
             "form": "Mega",
             "pokemon": "Mega Clefable",
             "move": "Moonblast+",
-            "assignmentEvidence": "Official — announced future",
+            "assignmentEvidence": "Official — released",
             "registryRow": 67,
             "baseMove": "Moonblast",
             "type": "Fairy",
@@ -183,15 +183,18 @@
             "form": "Mega",
             "pokemon": "Mega Slowbro",
             "move": "Chilling Water+",
-            "assignmentEvidence": "Datamined assignment",
+            "assignmentEvidence": "Official — released",
             "registryRow": 86,
             "baseMove": "Chilling Water",
             "type": "Water",
             "referenceAttack": 224,
             "referenceDuration": 3500.0,
             "referencePrediction": 180,
-            "publishedPower": null,
-            "hypothesis": false
+            "publishedPower": 160,
+            "hypothesis": false,
+            "sources": [
+                "https://www.pokemongo.com/en/news/tropical-paradise-2026"
+            ]
         },
         {
             "id": 94,
@@ -522,7 +525,7 @@
             "form": "Mega",
             "pokemon": "Mega Sableye",
             "move": "Night Shade+",
-            "assignmentEvidence": "Official — announced future",
+            "assignmentEvidence": "Official — released",
             "registryRow": 38,
             "baseMove": "Night Shade",
             "type": "Ghost",
@@ -705,15 +708,18 @@
             "form": "Mega",
             "pokemon": "Mega Glalie",
             "move": "Ice Beam+",
-            "assignmentEvidence": "Datamined assignment",
+            "assignmentEvidence": "Official — announced",
             "registryRow": 100,
             "baseMove": "Ice Beam",
             "type": "Ice",
             "referenceAttack": 252,
             "referenceDuration": 3500.0,
             "referencePrediction": 175,
-            "publishedPower": null,
-            "hypothesis": false
+            "publishedPower": 170,
+            "hypothesis": false,
+            "sources": [
+                "https://www.pokemongo.com/en/news/winter-holiday-2026"
+            ]
         },
         {
             "id": 373,
@@ -933,15 +939,18 @@
             "form": "Mega",
             "pokemon": "Mega Froslass",
             "move": "Weather Ball+",
-            "assignmentEvidence": "Datamined assignment",
+            "assignmentEvidence": "Official — announced",
             "registryRow": 33,
             "baseMove": "Weather Ball Ice",
             "type": "Ice",
             "referenceAttack": 289,
             "referenceDuration": 1500.0,
             "referencePrediction": 135,
-            "publishedPower": null,
-            "hypothesis": false
+            "publishedPower": 125,
+            "hypothesis": false,
+            "sources": [
+                "https://www.pokemongo.com/en/news/froslass-super-mega-raid-day-2027"
+            ]
         },
         {
             "id": 485,

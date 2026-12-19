@@ -396,6 +396,7 @@
         },
         {
             "key": "enamorus-current-five-star-raid",
+            "retainWhenMatched": true,
             "id": 905,
             "forms": [
                 "Normal",
@@ -415,6 +416,7 @@
         },
         {
             "key": "regidrago-current-five-star-raid",
+            "retainWhenMatched": true,
             "id": 895,
             "form": "Normal",
             "when": {
@@ -431,6 +433,7 @@
         },
         {
             "key": "regieleki-current-five-star-raid",
+            "retainWhenMatched": true,
             "id": 894,
             "form": "Normal",
             "when": {
@@ -657,15 +660,15 @@
     ],
     "releaseReviews": [
         {
-            "key": "mega-clefable-announcement",
+            "key": "mega-clefable-release",
             "id": 36,
             "form": "Mega",
             "effectiveDate": "2026-11-28",
-            "raidStatus": "announced",
-            "includeAsReleased": true,
-            "note": "DialgaDex counts Mega Clefable as released for attackers and raid bosses ahead of its scheduled November 28, 2026 Pokémon GO debut. The Super Mega Raid Day announcement confirms Super Max and Moonblast+ at 160 base raid power.",
+            "raidStatus": "verified",
+            "note": "Mega Clefable debuted in Super Mega Raids on November 28, 2026 with Super Max and Moonblast+ at 160 base raid power.",
             "sources": [
-                "https://pokemongo.com/en/news/clefable-super-mega-raid-day-2026"
+                "https://pokemongo.com/en/news/clefable-super-mega-raid-day-2026",
+                "https://github.com/mgrann03/pokemon-resources/blob/b9614b928c2e4f0942fc1932c840595ace151109/pogo_pkm.min.json"
             ]
         },
         {

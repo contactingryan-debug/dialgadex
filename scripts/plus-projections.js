@@ -26,8 +26,9 @@ function GetPlusMoveProjectionInfo(pokemon, includeUnreleased = false) {
     const source = jb_cm.find(move => !move._plus_projection && move.mega_temp
         && move.name.replace(/ Plus$/, '+') === rule.move && move.type === rule.type
         && move.power > 0 && move.duration > 0 && move.energy_delta < 0);
-    const correction = source?._powerCorrection && jb_audit_manifest.chargedMoveCorrections
-        .find(entry => entry.key === source._powerCorrection && entry.power === source.power);
+    const correction = source?._basePowerReview?.power === source?.power && source?._basePowerReview
+        || (source?._powerCorrection && jb_audit_manifest.chargedMoveCorrections
+            .find(entry => entry.key === source._powerCorrection && entry.power === source.power));
     const sourceKind = correction ? 'corrected' : 'source';
     const originalTemp = pokemon._plusProjections?.originalTemp || pokemon.temp_cm || [];
     if (source && originalTemp.includes(source.name))

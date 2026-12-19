@@ -28,10 +28,10 @@ function fixture() {
     return {evaluate, json};
 }
 
-test('all 68 unknown canonical powers reproduce the recovered per-move model', () => {
+test('all unknown canonical powers reproduce the recovered per-move model', () => {
     const {json} = fixture();
     const predicted = projections.assignments.filter(rule => rule.move && rule.publishedPower == null);
-    assert.equal(predicted.length, 68);
+    assert.equal(predicted.length, 65);
     for (const rule of predicted)
         assert.equal(json(`PredictPlusMovePower(${rule.referenceAttack},${rule.referenceDuration})`), rule.referencePrediction, rule.pokemon);
 });
@@ -70,7 +70,24 @@ test('published and current source values take priority; Mega power applies once
     assert.equal(json('jb_cm.find(m=>m.id===99999).power'),210);
 });
 
-test('only the stale Moonblast+ record is corrected, before Mega scaling', () => {
+test('reviewed raid bases exclude higher event values without inventing moves or changing ordinary powers', () => {
+    const {evaluate, json}=fixture();
+    const released=projections.assignments.filter(r=>r.publishedPower);
+    assert.equal(released.length,23);
+    assert.deepEqual(released.filter(r=>[80,362,478].includes(r.id)).map(r=>r.publishedPower),[160,170,125]);
+    evaluate(`
+        const sample = {name:'Ice Beam+',type:'Ice',power:204,mega_temp:true};
+        const raw = [sample, {...sample,name:'Ice Beam'}, {...sample,mega_temp:false},
+            {...sample,type:'Fire'}, {...sample,power:130}, {...sample,name:'Unknown+'}];
+        const checked = ApplyChargedMoveCorrections(raw,manifest,projections.assignments);
+    `);
+    assert.deepEqual(json('checked.map(m=>m.power)'),[170,204,204,204,130,204]);
+    assert.equal(json('raw[0].power'),204);
+    assert.equal(json('checked[0]._basePowerReview.power'),170);
+    assert.equal(json('checked.length'),json('raw.length'));
+});
+
+test('only the stale Moonblast+ record is corrected by the specific 192-power rule', () => {
     const {evaluate, json} = fixture();
     evaluate(`
         const stale = {id:506, name:'Moonblast+', type:'Fairy', mega_temp:true,

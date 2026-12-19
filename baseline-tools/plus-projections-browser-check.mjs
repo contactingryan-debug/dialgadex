@@ -22,10 +22,11 @@ try {
         const future=GetCalculationPokemon(true);
         const raw=jb_source_cm.find(m=>m.id===506 && m.name==='Moonblast+' && m.type==='Fairy' && m.mega_temp);
         if(raw) {
-            const expected=raw.power===192 ? 160 : raw.power;
+            const expected=Math.min(raw.power,160);
             const actual=FindChargedMove(raw.name);
             check(actual.power===expected,'Unexpected Moonblast+ base power.');
             check(!!actual._powerCorrection===(raw.power===192),'Stale Moonblast+ guard failed.');
+            check(!!actual._basePowerReview===(raw.power>160 && raw.power!==192),'Unreviewed power increase.');
             for (const roster of [GetCalculationPokemon(false),future]) {
                 const clef=roster.find(p=>p.id===36&&p.form==='Mega');
                 if(clef?.temp_cm?.includes(raw.name))
@@ -88,6 +89,7 @@ try {
         await clef.locator('.audit-copy').waitFor();
         assert.match(await clef.innerText(),/160 base \(locally corrected\); 208 at Mega level 4/);
         assert.match(await clef.innerText(),/192 base power/);
+        assert.match(await clef.innerText(),/Mega Clefable debuted in Super Mega Raids/);
         await clef.locator('.audit-copy').click();
         await clef.locator('.audit-copy-status').filter({hasText:'Copied'}).waitFor();
         assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/160 \(corrected\).*effective power at Mega level 4: 208/);
