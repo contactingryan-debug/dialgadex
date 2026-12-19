@@ -310,6 +310,49 @@ The manifest pins the checked Game Master and main-series sources and dates.
 After editing assets, run `python tools/update-assets.py` to refresh entry,
 template, worker, locale, and correction-manifest content versions.
 
+## Check data freshness
+
+Run the report on demand with Node 22.8 or later. It uses the site's existing
+loader, release rules, +move projections and calculator. It does not change
+the site, accepted baseline, saved leaderboards or refresh schedule.
+
+```sh
+cd baseline-tools
+npm run check:freshness
+npm run freshness
+npm run freshness -- --impact --preview
+```
+
+The first command runs synthetic tests without network access. The second
+compares the four public resource files at one upstream commit with the
+[November 5 review snapshot](baseline-tools/fixtures/freshness-baseline.json). The third
+also computes changes in Mega XL winners, scores and tiers. Use `--impact`
+for released Super Max or `--preview` for Unreleased with Data Preview.
+Both use the checkout's current rules for both snapshots. The report
+flags changes to the three local manifests since the reference was saved.
+
+Read `baseline-tools/results/freshness/changes.md` for the summary and
+`changes.json` for exact field differences, input hashes and ranking details.
+Compare move **base power** with base power. The report shows the separate
+Mega level 4 value calculated by the native engine. For a released Super Max
+form with conflicting published and source powers, `--impact` also simulates
+substituting the published base for that move alone. This leaves the original
+inputs intact. Hidden Power builds stay separate.
+
+Each online run caches the four files and a manifest under
+`results/freshness/<revision>/` in the tools directory. To replay a comparison
+without network access, pass `--offline results/freshness/<revision>/manifest.json`
+after `npm run freshness --`. Both snapshots must be cached. Use `--baseline`
+with a manifest path to test another reference. Check the report timestamp
+and command status. Input or verification errors exit nonzero. Data changes
+are review notices, so a live update cannot by itself fail the offline tests.
+
+Check the evidence for releases, raid debuts, temporary bonuses and corrections
+before accepting changes. Dates come from the announced feed and local release
+reviews. External news is outside the report. After review, update only the
+reference manifest in `baseline-tools/fixtures/freshness-baseline.json` with
+the chosen revision's manifest. Leave cached resources and reports untracked.
+
 ## Host this fork
 
 The site works at a domain root or a repository subpath. The inherited

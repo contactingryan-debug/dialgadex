@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "compare": "node baseline-compare.mjs",
+    "freshness": "node freshness.mjs",
+    "check:freshness": "node --test freshness-check.mjs",
     "check:each-counters": "node each-counters-check.mjs",
     "check:search-string": "node search-string-browser-check.mjs",
     "check:raid-points": "node --test raid-points-check.mjs",

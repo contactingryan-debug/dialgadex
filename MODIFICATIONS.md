@@ -445,3 +445,10 @@ The calculation formulas and upstream data sources are unchanged.
 - Verify both compressed matchup files against the live calculator before
   publication. Reuse matching files with a localized timestamp and fall back
   to the original worker for missing or mismatched results.
+
+## December 19, 2026 — data freshness report
+
+- Compare versioned resource inputs, local corrections, release flags, catch
+  forms and move projections. Show base and effective power separately.
+- Add offline tests, snapshot replay and optional native Mega XL comparisons
+  for released and projected rankings.

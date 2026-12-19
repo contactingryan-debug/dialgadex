@@ -1,0 +1,14 @@
+{
+  "repository": "mgrann03/pokemon-resources",
+  "revision": "e88e23950e58968f2283625a6fdd65506195796d",
+  "committedAt": "2026-11-05T22:17:23Z",
+  "sha256": {
+    "audit-overrides.json": "15820145e58cae99fcad657ac258646bec2ff14e9254c351c393ec617d675db1",
+    "plus-move-projections.json": "ab5e52f80dcb741eb4590540c2294616f829a872f83a2608f78dea4b2ab7efa5",
+    "catch-xl-profiles.json": "ebb12b28669b06cec9bd1ab693e5c78962a624d26d01e96a9ea6175ea079bde2",
+    "pogo_pkm.min.json": "1bab68a183b801b2b542d25962c19b400a14dc185283114025647bf408468baa",
+    "pogo_pkm_manual_announced.json": "d5d25139a50c591f9f46dddfe3d80af6a165e03014760f53061c9fb10382ba3b",
+    "pogo_fm.json": "986286c7ca3743ff6cc30e502f6dd1d70867bde83e9834a81f1a60a25ffbb5e7",
+    "pogo_cm.json": "f96e09b3ab5c86176b4ae06db65b90889b38c0b336a45ed8e10cb93c3ad5aa45"
+  }
+}

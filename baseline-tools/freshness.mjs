@@ -1,0 +1,67 @@
+import {mkdirSync, writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {parseArgs} from 'node:util';
+import {baseline, latest, loadInputs, output, readManifest, ruleHashes} from './freshness-inputs.mjs';
+import {feeds, manifests, model} from './freshness-model.mjs';
+import {compare, impact, powerScenario, watch} from './freshness-diff.mjs';
+import {markdown} from './freshness-report.mjs';
+
+async function main() {
+    const {values} = parseArgs({options: {
+        baseline: {type: 'string', default: baseline},
+        offline: {type: 'string'},
+        impact: {type: 'boolean'},
+        preview: {type: 'boolean'}
+    }});
+    const offline = values.offline !== undefined;
+    const from = readManifest(values.baseline);
+    const to = offline ? readManifest(values.offline) : await latest();
+    const prior = await loadInputs(from, {offline});
+    const next = from.revision === to.revision && !offline ? prior : await loadInputs(to, {offline});
+    const before = await model(prior.data);
+    const after = await model(next.data);
+    const checked = new Date().toISOString();
+    const changes = compare(before, after);
+    const report = {
+        checked, offline, from, to: next.manifest, rules: ruleHashes,
+        changedFeeds: feeds.filter(f => from.sha256[f] !== next.manifest.sha256[f]),
+        changedRules: manifests.filter(f => from.sha256[f] !== ruleHashes[f] ||
+            (offline && to.sha256[f] !== ruleHashes[f])),
+        counts: {before: before.counts, after: after.counts},
+        ...changes, watch: watch(after, checked.slice(0, 10)), rankings: {}, scenarios: [], bossNames: {}
+    };
+    for (const scope of ['impact', 'preview']) {
+        if (!values[scope]) continue;
+        const future = scope === 'preview';
+        const name = future ? 'Preview' : 'Released';
+        console.error('Calculating ' + name + ' Mega XL winners…');
+        const a = await before.rank(future);
+        const b = report.changedFeeds.length ? await after.rank(future) : a;
+        report.rankings[name] = impact(a, b);
+        if (!future) for (const notice of report.watch.filter(n => n.power)) {
+            const current = after.forms.get(notice.key)?.current;
+            if (!current?.superMaxPool || current.plus?.status !== 'source') continue;
+            const trial = await model(powerScenario(next.data, notice));
+            const plus = trial.forms.get(notice.key).current.plus;
+            if (plus?.power !== notice.power.published) throw new Error('Unconfirmed power scenario for ' + notice.rule);
+            report.scenarios.push({move: notice.rule, ...notice.power, trialLevel4: plus.level4,
+                changes: impact(b, await trial.rank(false))});
+        }
+    }
+    const groups = [...Object.values(report.rankings), ...report.scenarios.map(s => s.changes)];
+    for (const row of groups.flat()) for (const key of [...row.gained, ...row.lost]) {
+        const form = after.forms.get(key) || before.forms.get(key);
+        report.bossNames[key] = (form?.source || form?.announced)?.name || key;
+    }
+    const summary = markdown(report);
+    mkdirSync(output, {recursive: true});
+    writeFileSync(join(output, 'changes.json'), JSON.stringify(report, null, 2) + '\n');
+    writeFileSync(join(output, 'changes.md'), summary);
+    console.log(summary.split('\n## Input details')[0]);
+    console.log('Full report and JSON in ' + output);
+}
+
+main().catch(error => {
+    console.error('Freshness check failed. No new comparison is available.', error.message, error.cause?.message || '');
+    process.exitCode = 1;
+});
