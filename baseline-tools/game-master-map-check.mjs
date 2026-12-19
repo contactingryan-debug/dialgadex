@@ -45,7 +45,7 @@ function fixture() {
     add('VM_MOVE_'+specialMove, {moveSettings:special});
     add('COMBAT_V0003_MOVE_WAVE', {moveSettings:{power:999}});
     add('MEGA_EVOLUTION_LEVEL_4_V0080_POKEMON_SAMPLE', {moveSettings:{power:999}});
-    return {records, data, rule, audit, special, normal, add, run:previous=>mapGameMaster(records,data,rules,previous)};
+    return {records, data, rule, audit, special, normal, add, run:(previous,date)=>mapGameMaster(records,data,rules,previous,date)};
 }
 
 test('the PvE projection is detached and preserves release decisions, IDs, previews and Hidden Power variants', () => {
@@ -63,10 +63,11 @@ test('the PvE projection is detached and preserves release decisions, IDs, previ
     assert.deepEqual(out[preview],data[preview]);
     assert.deepEqual(out[fast].map(m=>m.type),['Normal','Normal','Ice']);
     assert.deepEqual(out[fast].map(m=>m.energy_delta),[8,8,8]);
-    assert.deepEqual(out[charged].map(m=>m.id),[3,4,5,7]);
+    assert.deepEqual(out[charged].map(m=>m.id),[3,4,5,7,6]);
+    assert.equal(out[charged].at(-1)._unreleased,true);
     assert.deepEqual(out[charged][0],{id:3,name:'Wave',type:'Water',power:80,duration:1500,
         energy_delta:-33,damage_window_start:600,damage_window_end:850});
-    assert.equal(out[charged].at(-1).power,160);
+    assert.equal(out[charged].find(m=>m.mega_temp).power,160);
     assert.deepEqual(out[roster][1].temp_cm,['Wave+']);
 });
 
@@ -96,13 +97,13 @@ test('neither Game Master nor fallback data can boost a reviewed or previously s
     const {data,special,rule,run} = fixture();
     special.power = 192;
     const guarded = run();
-    assert.equal(guarded.data[charged].at(-1).power,160);
+    assert.equal(guarded.data[charged].find(m=>m.mega_temp).power,160);
     assert.match(guarded.conflicts[0].reason,/permanent review/);
     delete rule.publishedPower;
-    assert.equal(run(guarded.data).data[charged].at(-1).power,160);
-    assert.equal(data[charged].at(-1).power,192);
+    assert.equal(run(guarded.data).data[charged].find(m=>m.mega_temp).power,160);
+    assert.equal(data[charged].find(m=>m.mega_temp).power,192);
     special.power = 145;
-    assert.equal(run(guarded.data).data[charged].at(-1).power,145);
+    assert.equal(run(guarded.data).data[charged].find(m=>m.mega_temp).power,145);
 });
 
 test('only the reviewed Dugtrio split resolves silently, independent of template order', () => {
@@ -158,4 +159,78 @@ test('partial, contradictory, duplicate or malformed inputs cannot produce a usa
         change(f);
         assert.throws(()=>f.run(),/Game Master|Invalid|Unknown|Duplicate/);
     }
+});
+
+test('discovered fast and charged moves wait for matching permanent assignments on released forms', () => {
+    const {data, run, add, normal} = fixture();
+    add('V0008_MOVE_LIGHT_TAP_FAST', {moveSettings:{movementId:'LIGHT_TAP_FAST',
+        durationMs:500, power:7, energyDelta:5, pokemonType:'POKEMON_TYPE_NORMAL'}});
+    const before = run().data;
+    assert.equal(before[fast].at(-1).name, 'Light Tap');
+    assert.equal(before[fast].at(-1)._unreleased, true);
+    data[charged].push({...data[charged][0], id:6, name:'Unreleased'});
+    data[roster][0].cm.push('Unreleased');
+    const pending = run(before).data;
+    assert.equal(pending[charged].at(-1)._unreleased, true);
+    assert.deepEqual(pending[roster][0].cm, ['Wave']);
+    normal.cinematicMoves.push('UNRELEASED');
+    const after = run(pending).data;
+    assert.equal(after[charged].at(-1)._verified, true);
+    assert.deepEqual(after[roster][0].cm, ['Wave','Unreleased']);
+});
+
+test('Armor Cannon needs a post-debut release record, the correct owner and a matching PvE definition', () => {
+    const {data, run, add, records} = fixture();
+    const launch = Date.parse('2027-01-16T00:00:00Z');
+    const owner = {...data[roster][0], id:936, name:'Armarouge', elite_cm:['Armor Cannon']};
+    data[roster].push(owner);
+    data[preview][0].cm = ['Armor Cannon'];
+    data[roster][0].cm = ['Armor Cannon'];
+    add('V0936_POKEMON_ARMAROUGE',{pokemonSettings:{pokemonId:'ARMAROUGE',stats:stats(234),type:'POKEMON_TYPE_FIRE'}});
+    add('V0617_MOVE_ARMOR_CANNON',{moveSettings:{movementId:617,durationMs:1500,power:200,
+        energyDelta:-100,pokemonType:'POKEMON_TYPE_FIRE'}});
+    const dateOnly = run(null,launch).data[charged].at(-1);
+    assert.equal(dateOnly._unreleased,true);
+    assert.equal(dateOnly.previewFor,'936/Normal');
+    assert.equal(dateOnly.previewField,'elite_cm');
+    assert.equal(dateOnly.power,160);
+    data[charged].push({...data[charged][0],id:617,name:'Armor Cannon'});
+    const early = run(null,launch-1).data;
+    assert.deepEqual(early[roster].at(-1).elite_cm,[]);
+    assert.deepEqual(early[preview][0].cm,[]);
+    assert.equal(early[charged].find(m=>m.id===617)._unreleased,true);
+    const live = run(early,launch).data;
+    assert.deepEqual(live[roster].at(-1).elite_cm,['Armor Cannon']);
+    assert.deepEqual(live[roster][0].cm,[]);
+    assert.equal(live[charged].find(m=>m.id===617)._verified,true);
+    assert.equal(live[charged].find(m=>m.id===617).power,160);
+    records.pop();
+    assert.throws(()=>run(early,launch), /No Game Master match/);
+});
+
+test('a Mega debut needs the reviewed special assignment and fresh main roster evidence', () => {
+    const {data,run,rule,add} = fixture();
+    const launch = Date.parse('2027-01-09T00:00:00Z');
+    const mega = {...data[roster][1], id:478, name:'Mega Froslass', temp_cm:['Weather Ball+']};
+    data[roster].push(mega);
+    data[preview].push({...mega});
+    data[charged].push({...data[charged].at(-1),id:9,name:'Weather Ball+'});
+    // Replace the sample assignment, retaining the fixture's base move for the VFX identity check.
+    data[roster][1].temp_cm = [];
+    Object.assign(rule,{id:478,move:'Weather Ball+',publishedPower:125});
+    const specialMove = 'TEMP_EVOLUTION_MEGA_V0478_POKEMON_FROSLASS';
+    add('V0478_POKEMON_FROSLASS',{pokemonSettings:{pokemonId:'FROSLASS',tempEvoOverrides:[{
+        tempEvoId:'TEMP_EVOLUTION_MEGA',specialMove,stats:stats(289),typeOverride1:'POKEMON_TYPE_WATER'}]}});
+    assert.equal(run(null,launch).data[roster].at(-1).released,false);
+    add('VM_MOVE_'+specialMove,{moveSettings:{movementId:specialMove,power:150,energyDelta:-100,
+        durationMs:1500,pokemonType:'POKEMON_TYPE_WATER',vfxName:'wave'}});
+    const early = run(null,launch-1).data;
+    assert.equal(early[roster].at(-1).released,false);
+    assert.deepEqual(early[preview].at(-1).temp_cm,[]);
+    assert.equal(early[charged].some(m=>m.id===9),false);
+    const released = run(early,launch).data;
+    assert.equal(released[roster].at(-1).released,true);
+    assert.equal(released[roster].at(-1).super_max_released,true);
+    assert.equal(released[charged].find(m=>m.id===9).power,125);
+    assert.equal(released[preview].some(p=>p.id===478),false);
 });

@@ -1,9 +1,12 @@
-// Import only the PvE fields of existing records. Availability, raid profiles,
-// display IDs, preview records and manually reviewed projections have separate owners.
+// Import PvE data only. A definition alone never establishes availability.
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
 import {feeds, validate} from './freshness-model.mjs';
 import {legacyDugtrio} from './game-master-forms.mjs';
 
-const [roster, , fast, charged] = feeds;
+const [roster, preview, fast, charged] = feeds;
+const plan = vm.runInNewContext(
+    readFileSync(new URL('../scripts/dataload.js', import.meta.url), 'utf8') + '\nBattleReleasePlan();');
 const formKey = p => p.id + '/' + p.form.toUpperCase();
 const normalize = s => s.replace('♀', 'FEMALE').replace('♂', 'MALE').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const types = 'Bug Dark Dragon Electric Fairy Fighting Fire Flying Ghost Grass Ground Ice Normal Poison Psychic Rock Steel Water'.split(' ');
@@ -103,7 +106,117 @@ function addReviewedMoves(p, entries, review, byName) {
     return additions;
 }
 
-export function mapGameMaster(records, data, rules, previous) {
+const rosterKey = p => p.id + '/' + p.form;
+const started = (rule, confirmedAt) => !!rule.since && Date.parse(rule.since) <= confirmedAt;
+
+function gateForms(out, gm, reviewed, confirmedAt) {
+    for (const rule of plan.forms) {
+        const p = out[roster].find(p => rosterKey(p) === rule.key);
+        const patch = out[preview].find(a => rosterKey(a) === rule.key);
+        if (patch) {
+            patch.released = false;
+            if (rule.move) {
+                patch.super_max_released = false;
+                if (patch.temp_cm) patch.temp_cm = patch.temp_cm.filter(name => name !== rule.move);
+            }
+        }
+        if (!p) {
+            if (rule.move) out[charged] = out[charged].filter(m => m.name !== rule.move);
+            continue;
+        }
+        const key = formKey(p), entries = gm.pokemon.get(key);
+        const species = p.name.replace(/^Mega /, '');
+        let available = p.released && started(rule, confirmedAt) &&
+            entries?.every(e => normalize(e.name) === normalize(species));
+        if (rule.move) {
+            const assignment = reviewed.find(r => formKey(r) === key && r.move === rule.move && !r.hypothesis);
+            const parent = out[charged].find(m => m.name === assignment?.baseMove && m.type === assignment?.type);
+            const effect = gm.moves.get(parent?.id)?.vfxName;
+            const special = gm.specials.get(key);
+            available = available && effect && special?.vfxName === effect &&
+                gameType(special.pokemonType) === assignment.type &&
+                entries.every(e => e.special === special.movementId) &&
+                p.temp_cm?.includes(rule.move) && p.super_max_released !== false &&
+                out[charged].some(m => m.name === rule.move && m.mega_temp && m.type === assignment.type);
+            if (!available) {
+                if (p.temp_cm) p.temp_cm = p.temp_cm.filter(name => name !== rule.move);
+                out[charged] = out[charged].filter(m => m.name !== rule.move);
+                if (p.super_max_released || [8,9].includes(p.raid_tier)) p.super_max_released = false;
+                // Glalie was already available in ordinary Mega raids.
+                if (rule.key === '362/Mega') {
+                    p.raid_tier = 4;
+                    continue;
+                }
+            } else p.super_max_released = true;
+        }
+        if (!available) p.released = false;
+        else out[preview] = out[preview].filter(a => rosterKey(a) !== rule.key);
+    }
+}
+
+// Discover regular PvE records without treating event modifiers, a future
+// learnset, or an announcement patch as evidence of a live move.
+function stageMoves(out, gm, previous, confirmedAt, matched, conflicts) {
+    const rules = new Map(plan.moves.map(m => [m.id, m]));
+    const known = new Map();
+    for (const file of [fast, charged]) for (const m of out[file]) known.set(m.id, m);
+    const prior = new Map([fast, charged].flatMap(file =>
+        (previous?.[file] || []).map(m => [m.id, m])));
+    const monitored = id => rules.has(id) || prior.get(id)?._unreleased || prior.get(id)?._verified ||
+        (previous && !prior.has(id));
+    for (const [id, m] of known) {
+        if (!m.mega_temp && monitored(id) && !matched.has(id))
+            throw new Error('No Game Master match for new move ' + m.name);
+    }
+    for (const [id, g] of gm.moves) {
+        const rule = rules.get(id);
+        let m = known.get(id);
+        if (!m) {
+            if (!/^[A-Z0-9]+(?:_[A-Z0-9]+)*$/.test(g.code) || !id || !g.energyDelta) continue;
+            const isFast = g.code.endsWith('_FAST');
+            const name = rule?.name || g.code.replace(/_FAST$/, '').split('_')
+                .map(word => word[0] + word.slice(1).toLowerCase()).join(' ');
+            m = {id, name, power:1, energy_delta:isFast ? 1 : -1, _unreleased:true};
+            copyMove(m, g, isFast);
+            out[isFast ? fast : charged].push(m);
+            known.set(id, m);
+        }
+        if (!m._unreleased && !monitored(id)) continue;
+        if (rule) {
+            if (m.name !== rule.name || normalize(g.code) !== normalize(rule.name) ||
+                m.type !== rule.type || m.energy_delta >= 0 || m.mega_temp)
+                throw new Error('Mismatched planned move ' + id);
+            if (m.power > rule.power) {
+                m.power = rule.power;
+                conflicts.push({key:m.name, reason:'Higher move power held for permanent review'});
+            }
+        }
+        const field = m.energy_delta > 0 ? 'fm' : 'cm';
+        const fields = [field, 'elite_' + field, field + '_add', 'temp_' + field];
+        let live = false;
+        for (const p of [...out[roster], ...out[preview]]) {
+            if (!fields.some(f => p[f]?.includes(m.name))) continue;
+            const entries = gm.pokemon.get(formKey(p));
+            const assigned = rule ? started(rule, confirmedAt) && rosterKey(p) === rule.previewFor :
+                entries?.every(e => e.raw[field === 'fm' ? 'quickMoves' : 'cinematicMoves']?.includes(g.movementId));
+            if (!m._unreleased && matched.has(id) && p.released && out[roster].includes(p) &&
+                entries?.every(e => normalize(e.name) === normalize(p.name.replace(/^(Mega|Primal) /, '').replace(/ [XYZ]$/, ''))) &&
+                assigned && (p[field]?.includes(m.name) || p['elite_' + field]?.includes(m.name))) {
+                live = true;
+                continue;
+            }
+            for (const f of fields) if (p[f]) p[f] = p[f].filter(name => name !== m.name);
+        }
+        if (live) m._verified = true;
+        else {
+            m._unreleased = true;
+            delete m._verified;
+            if (rule) Object.assign(m, {previewFor:rule.previewFor, previewField:rule.previewField});
+        }
+    }
+}
+
+export function mapGameMaster(records, data, rules, previous, confirmedAt = 0) {
     validate(data);
     const gm = index(records);
     const out = structuredClone(data);
@@ -112,6 +225,7 @@ export function mapGameMaster(records, data, rules, previous) {
     const old = new Map((previous?.[roster] || []).map(p => [formKey(p), p]));
     const oldMoves = new Map((previous?.[charged] || []).map(m => [m.name, m]));
     const reviewed = rules['plus-move-projections.json'].assignments;
+    gateForms(out, gm, reviewed, confirmedAt);
     const learnsets = new Map((rules['audit-overrides.json'].permanentLearnsets || []).map(p => [formKey(p), p]));
     const byName = new Map(), specialMoves = new Map(), ceilings = new Map();
     const allIds = new Set(), matched = new Set();
@@ -124,6 +238,7 @@ export function mapGameMaster(records, data, rules, previous) {
             ceilings.set(m.name, candidates.length === 1 ? candidates[0].publishedPower ?? fallback : fallback);
             continue;
         }
+        if (m._unreleased) continue;
         allIds.add(m.id);
         const g = gm.moves.get(m.id);
         const name = m.name.startsWith('Hidden Power ') ? 'Hidden Power' : m.name.replace(/^Vise Grip$/, 'Vice Grip');
@@ -136,6 +251,10 @@ export function mapGameMaster(records, data, rules, previous) {
         matched.add(m.id);
     }
     coverage.moves = matched.size;
+    for (const file of [fast, charged]) out[file] = out[file].filter(m => !m._unreleased);
+    stageMoves(out, gm, previous, confirmedAt, matched, conflicts);
+    for (const file of [fast, charged]) for (const m of out[file])
+        if (m._unreleased) byName.delete((file === fast ? 'fm/' : 'cm/') + m.name);
 
     let released = 0, found = 0, expectedPlus = 0;
     const assigned = new Set();

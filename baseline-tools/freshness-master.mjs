@@ -126,5 +126,7 @@ export function verifyMaster(records, app) {
     for (const [key, {current}] of app.forms)
         if (current?.plus?.status === 'source' && !gm.specials.has(key))
             issue(key, 'Mega move', current.plus.move, 'Missing');
-    return {matched, regular, mega, confirmed, findings, pending, powers};
+    const staged = [...site.values()].filter(m => m._unreleased)
+        .map(({name, power, previewFor}) => ({name, power, previewFor}));
+    return {matched, regular, mega, confirmed, findings, pending, staged, powers};
 }

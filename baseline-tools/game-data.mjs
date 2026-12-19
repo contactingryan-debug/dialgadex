@@ -70,11 +70,12 @@ export async function buildGameData(previous, {token, get = download, revision =
         base = {manifest: previous.resources, data: previous.data};
     }
     if (base.manifest.repository !== repository) throw new Error('Unexpected roster origin');
-    const mapped = mapGameMaster(JSON.parse(bytes), base.data, rules, previous?.data);
+    const mapped = mapGameMaster(JSON.parse(bytes), base.data, rules, previous?.data,
+        Math.min(now, Date.parse(base.manifest.committedAt)));
     const candidate = {schema:1, master:source(master), resources:source(base.manifest), ...mapped};
     verifyUpdate(candidate, previous, now);
     const packet = pack(candidate);
-    const app = await model(candidate.data);
+    const app = await model(candidate.data, rules, true);
     if (app.counts.current.bosses < 100 || app.counts.current.transformations < 50 ||
         app.counts.preview.bosses < app.counts.current.bosses) throw new Error('Incomplete calculation pools');
     for (const [key, entry] of app.forms) {

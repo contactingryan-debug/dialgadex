@@ -416,8 +416,10 @@ function GetStrongestAgainstSpecificEnemy(pkm_obj, shadow, level,
             continue;
 
         // gets the fast move object
-        const fm_obj = jb_fm.find(entry => entry.name == fm);
-        if (!fm_obj)
+        const fm_obj = jb_fm.find(entry => entry.name == fm)
+            || (search_params.unreleased && typeof jb_future_moves !== 'undefined'
+                && jb_future_moves.find(move => move.name === fm && move.energy_delta > 0));
+        if (!fm_obj || (fm_obj._unreleased && !search_params.unreleased))
             continue;
 
         // checks that fm type matches the type searched
@@ -438,8 +440,8 @@ function GetStrongestAgainstSpecificEnemy(pkm_obj, shadow, level,
                 continue;
 
             // gets the charged move object
-            const cm_obj = FindChargedMove(cm);
-            if (!cm_obj)
+            const cm_obj = FindChargedMove(cm, search_params.unreleased);
+            if (!cm_obj || (cm_obj._unreleased && !search_params.unreleased))
                 continue;
 
             // checks that cm type matches the type searched

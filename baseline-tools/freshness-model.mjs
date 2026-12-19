@@ -51,7 +51,7 @@ function load(ctx, path) {
     vm.runInContext(read(path), ctx, {filename: path});
 }
 
-export async function model(data, local = rules) {
+export async function model(data, local = rules, verified = false) {
     validate(data);
     // Keep raw comparisons stable even when the caller reuses a feed for a scenario.
     data = structuredClone(data);
@@ -69,6 +69,7 @@ export async function model(data, local = rules) {
         'plus-projections', 'pokemon_utils', 'calc', 'raid-points', 'raid-leaderboard'])
         load(site, 'scripts/' + file + '.js');
     load(site, 'lib/jenks.js');
+    if (verified) site.LoadBattleData = async () => ({origin: {kind: 'master'}, data: structuredClone(data)});
     if (!await site.LoadJSONData()) throw new Error('Site could not load the supplied data');
     const current = await scope(site, false);
     const preview = await scope(site, true);

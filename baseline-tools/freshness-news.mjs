@@ -106,6 +106,7 @@ export function compareNews(articles, app, powers = new Map()) {
             check.status = check.master != null && fact.power != null && check.master !== fact.power ? 'Check conflicting powers' :
                 !move || !same ? (fact.kind === 'definition' ? 'Missing from feed' : 'Review assignment') :
                 fact.power === null || move.power !== fact.power ? 'Review raid power' :
+                move._unreleased ? 'Await release evidence' :
                 fact.kind === 'definition' ? 'Matched' :
                 !released || !assigned ? 'Await release evidence' : 'Matched';
         }

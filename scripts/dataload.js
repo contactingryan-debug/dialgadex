@@ -11,8 +11,9 @@ let loading_val = 0; // number of files loaded so far
 
 // jb json objects
 let jb_names, jb_pkm, jb_max_id, jb_fm, jb_cm, jb_spec, jb_unpatch;
-let jb_source_pkm, jb_source_cm, jb_audit_manifest, jb_plus_predictions;
+let jb_source_pkm, jb_source_spec, jb_source_cm, jb_audit_manifest, jb_plus_predictions;
 let jb_catch_profiles;
+let jb_future_moves = [];
 const CATCH_XL_URL = 'data/catch-xl-profiles.json?v=ebb12b28669b';
 const PLUS_PREDICTIONS_URL = 'data/plus-move-projections.json?v=020149956aa7';
 const AUDIT_MANIFEST_URL = 'data/audit-overrides.json?v=cad61ca307ec';
@@ -21,6 +22,71 @@ const AUDIT_MANIFEST_URL = 'data/audit-overrides.json?v=cad61ca307ec';
 const GAME_DATA_URL = 'https://raw.githubusercontent.com/contactingryan-debug/dialgadex/leaderboard-data/game-data.json.gz';
 const BATTLE_FILES = ['pogo_pkm.min.json', 'pogo_pkm_manual_announced.json', 'pogo_fm.json', 'pogo_cm.json'];
 let jb_data_origin = null;
+
+// Earliest worldwide event windows are lower bounds. The importer also needs
+// a released roster entry and matching PvE data. No browser clock grants access.
+function BattleReleasePlan() {
+    // https://www.pokemongo.com/en/news/type-null-and-silvally
+    const tour = '2027-02-19T00:00:00Z';
+    const types = 'Normal Fighting Flying Poison Ground Rock Bug Ghost Steel Fire Water Grass Electric Psychic Ice Dragon Dark Fairy'.split(' ');
+    const moves = types.map((type, index) => ({
+        id: 597 + index, name: 'Multi-Attack ' + type, type, power: 125, duration: 3000,
+        damage_window_start: 1600, damage_window_end: 2000, energy_delta: -33,
+        previewFor: '773/' + type, previewField: 'cm', since: tour
+    }));
+    // https://www.pokemongo.com/en/news/communityday-january-2027-charcadet
+    const communityDay = '2027-01-16T00:00:00Z';
+    moves.push(
+        {id: 617, name: 'Armor Cannon', type: 'Fire', power: 160, duration: 1500,
+            damage_window_start: 1500, damage_window_end: 1500, energy_delta: -100,
+            previewFor: '936/Normal', previewField: 'elite_cm', since: communityDay},
+        {id: 618, name: 'Bitter Blade', type: 'Fire', power: 75, duration: 2000,
+            damage_window_start: 1800, damage_window_end: 2400, energy_delta: -33,
+            previewFor: '937/Normal', previewField: 'elite_cm', since: communityDay});
+    const forms = [
+        // https://www.pokemongo.com/en/news/winter-holiday-2026
+        {key: '362/Mega', since: '2026-12-21T20:00:00Z', move: 'Ice Beam+', power: 170},
+        // https://www.pokemongo.com/en/news/froslass-super-mega-raid-day-2027
+        {key: '478/Mega', since: '2027-01-09T00:00:00Z', move: 'Weather Ball+', power: 125},
+        // https://www.pokemongo.com/en/news/gone-fishing-2027
+        {key: '746/Solo', since: '2027-01-18T20:00:00Z'},
+        {key: '746/Normal', since: null}, // alias for Solo
+        {key: '746/School', since: null}, // Trainer Battle transformation
+        {key: '772/Normal', since: tour},
+        ...types.map(type => ({key: '773/' + type, since: tour}))
+    ];
+    return {moves, forms};
+}
+
+// With no verified bundle, keep the reviewed previews available even if
+// upstream has already populated a future learnset or changed a display name.
+function StageFallbackReleases(roster, announced, charged) {
+    const {moves, forms} = BattleReleasePlan();
+    const normalize = name => name.toLowerCase().replace(/[^a-z0-9+]/g, '');
+    const held = new Set(moves.map(m => normalize(m.name)));
+    for (const gate of forms) if (gate.move) {
+        held.add(normalize(gate.move));
+        held.add(normalize(gate.move.replace(/\+$/, ' Plus')));
+    }
+    const ids = new Set(moves.map(m => m.id));
+    const retained = charged.filter(m => {
+        if (!ids.has(m.id) && !held.has(normalize(m.name))) return true;
+        held.add(normalize(m.name));
+        return false;
+    });
+    for (const p of [...roster, ...announced]) {
+        const gate = forms.find(f => f.key === p.id + '/' + p.form);
+        if (gate && gate.key !== '362/Mega') p.released = false;
+        if (gate?.move) {
+            p.super_max_released = false;
+            if (gate.key === '362/Mega') p.raid_tier = 4;
+        }
+        for (const field of ['cm', 'elite_cm', 'temp_cm', 'cm_add']) {
+            if (p[field]) p[field] = p[field].filter(name => !held.has(normalize(name)));
+        }
+    }
+    return retained.concat(moves.map(m => ({...m, _unreleased: true})));
+}
 
 function ValidGameSnapshot(payload) {
     const {master, resources, data, coverage, conflicts} = payload;
@@ -88,6 +154,10 @@ async function LoadJSONData() {
         jb_data_origin = battle.origin;
         const [roster, announced, fast, charged] = BATTLE_FILES.map(file => battle.data[file]);
         jb_source_pkm = structuredClone(roster);
+        jb_source_spec = structuredClone(announced);
+        jb_source_cm = charged;
+        const definitions = battle.origin.kind === 'fallback'
+            ? StageFallbackReleases(roster, announced, charged) : charged;
         // DialgaDex can still supply the generic Dugtrio stats. Preserve the raw
         // input for comparisons and leave future Game Master updates alone.
         if (battle.origin.kind === 'fallback') {
@@ -99,10 +169,10 @@ async function LoadJSONData() {
         jb_max_id = roster.at(-1).id;
         jb_pkm = roster.filter(p => GetPokemonForms(p.id).includes(p.form));
         jb_spec = announced;
-        jb_fm = fast;
+        jb_future_moves = [...fast, ...definitions].filter(m => m._unreleased);
+        jb_fm = fast.filter(m => !m._unreleased);
         jb_fm.find(move => move.name === 'Hidden Power').type = 'None';
-        jb_source_cm = charged;
-        jb_cm = ApplyChargedMoveCorrections(jb_source_cm, jb_audit_manifest, jb_plus_predictions.assignments);
+        jb_cm = ApplyChargedMoveCorrections(definitions.filter(m => !m._unreleased), jb_audit_manifest, jb_plus_predictions.assignments);
         ApplyPokemonReleaseReviews(jb_pkm, jb_spec, jb_audit_manifest);
         ApplyPokemonAuditOverrides(jb_pkm, jb_audit_manifest);
         if (settings_speculative) PatchSpeculative(settings_speculative);

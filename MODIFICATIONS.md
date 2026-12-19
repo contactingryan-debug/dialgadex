@@ -481,3 +481,11 @@ The calculation formulas and upstream data sources are unchanged.
   if the battle file is unavailable or invalid.
 - Show provenance in Data Audit and compare published data, the upstream
   Game Master, the DialgaDex fallback and official news in the freshness report.
+
+## December 19, 2026 — Unreleased move previews
+
+- Stage new PvE definitions and add reviewed previews for the 18 types of
+  Multi-Attack, Armor Cannon and Bitter Blade. Keep current rankings isolated.
+- Verify scheduled releases against the main roster and Game Master on
+  each refresh. Keep temporary bonuses out of the reviewed base powers.
+- Report staged definitions and test both data sources and ranking scopes.

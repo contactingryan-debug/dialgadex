@@ -328,7 +328,7 @@ function GetCalculationPokemon(include_unreleased = false) {
     if (include_unreleased) return typeof ApplyPlusMoveProjections === 'function'
         ? ApplyPlusMoveProjections(structuredClone(jb_pkm)) : jb_pkm;
     const hasPreview = typeof jb_unpatch !== 'undefined' && settings_speculative && Array.isArray(jb_unpatch);
-    const hasProjections = jb_pkm.some(pokemon => pokemon._plusProjections);
+    const hasProjections = jb_pkm.some(pokemon => pokemon._plusProjections || pokemon._futureOriginal);
     if (!hasPreview && !hasProjections) return jb_pkm;
 
     // Current-only calculations use the source data, including its release flags.

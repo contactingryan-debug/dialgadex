@@ -282,6 +282,8 @@ function TranslatedMoveName(id, type, backup = "") {
     if (projected) return projected.projection_base_id != null
         ? TranslatedMoveName(projected.projection_base_id, type, projected.projection_label.replace(/\+$/, '')) + '+'
         : projected.projection_label;
+    if (!backup && typeof jb_future_moves !== 'undefined')
+        backup = jb_future_moves.find(move => move.id === id)?.name || "";
     let trans = GetTranslation("pokedata.moves."+id, backup);
 
     // Add appropriate Hidden Power type

@@ -13,7 +13,7 @@ function fixture() {
     const context = vm.createContext({performance, setTimeout, structuredClone, URL, URLSearchParams,
         location: {href:'https://example.test/dialgadex/?audit'}, inputs: structuredClone(inputs),
         projections: structuredClone(projections), manifest: structuredClone(manifest), strings});
-    for (const name of ['dataload','settings','pokemon_enums','data-rules','plus-projections','pokemon_utils','calc','translation','raid-points','data-audit'])
+    for (const name of ['dataload','settings','pokemon_enums','data-rules','plus-projections','pokemon_utils','calc','translation','raid-points','data-audit','raid-leaderboard'])
         vm.runInContext(read('../scripts/' + name + '.js'), context);
     vm.runInContext(`
         jb_source_pkm=structuredClone(inputs.pokemon);jb_pkm=structuredClone(inputs.pokemon);
@@ -170,4 +170,34 @@ test('Baxcalibur stamina is corrected before rounding only for the reviewed unre
         evaluate(`sample={id:998,form:'Mega',released:${released},stats:{baseAttack:331,baseDefense:221,baseStamina:${stamina}}};ApplyPokemonAuditOverrides([sample],manifest)`);
         assert.equal(json('sample.stats.baseStamina'),stamina);
     }
+});
+
+test('staged definitions and exact-form learnsets follow calculation scope independently of UI state', () => {
+    const {evaluate, json} = fixture();
+    evaluate(`
+        jb_pkm.push({id:936,form:"Normal",cm:["Flamethrower"]}, {id:936,form:"Other",cm:[]});
+        jb_future_moves = [
+            {id:617, name:"Armor Cannon", energy_delta:-100, _unreleased:true,
+             previewFor:"936/Normal", previewField:"elite_cm"},
+            {id:9999, name:"Test Fast", energy_delta:10, _unreleased:true}
+        ];
+        owner = list => list.find(p => p.id === 936 && p.form === "Normal");
+    `);
+    const before=json('[jb_pkm,jb_cm,jb_fm]');
+    evaluate('settings_include_unreleased=true; snapshot=GetRaidLeaderboardSnapshot()');
+    assert.deepEqual(json('owner(snapshot.pokemon).elite_cm'), ['Armor Cannon']);
+    assert.equal(json('snapshot.chargedMoves.filter(m=>m.id===617).length'), 1);
+    assert.equal(json('snapshot.fastMoves.filter(m=>m.id===9999).length'), 1);
+    assert.equal(json('FindChargedMove("Armor Cannon", true).id'), 617);
+    assert.deepEqual(json('[jb_pkm,jb_cm,jb_fm]'), before);
+    evaluate('RefreshPlusMoveProjections(true); RefreshPlusMoveProjections(true)');
+    assert.equal(json('TranslatedMoveName(617, "Fire")'), 'Armor Cannon');
+    assert.deepEqual(json('owner(jb_pkm).elite_cm'), ['Armor Cannon']);
+    assert.equal(json('jb_pkm.filter(p=>p.elite_cm?.includes("Armor Cannon")).length'), 1);
+    assert.equal(json('jb_cm.filter(m=>m.id===617).length'), 1);
+    evaluate('settings_include_unreleased=false; snapshot=GetRaidLeaderboardSnapshot()');
+    assert(!json('Object.hasOwn(owner(snapshot.pokemon), "elite_cm")'));
+    assert(!json('[...snapshot.fastMoves,...snapshot.chargedMoves].some(m=>m._unreleased)'));
+    evaluate('RefreshPlusMoveProjections(false)');
+    assert.deepEqual(json('[jb_pkm,jb_cm,jb_fm]'), before);
 });

@@ -376,3 +376,15 @@ test('only known GitHub history endpoints receive authorization, with no redirec
     assert.equal((await fileRevision('GAME_MASTER.json',null,'test-only')).repository,'alexelgt/game_masters');
     await assert.rejects(fileRevision('unknown','a'.repeat(40),'test-only'),/Unknown source/);
 });
+
+test('a staged move can match the announcement and Game Master without being released', async () => {
+    const {data, local, assign} = fixture();
+    assign(160);
+    data[charged].push({...data[charged][0], id:6, name:'Splash', _unreleased:true,
+        previewFor:'80/Normal', previewField:'elite_cm'});
+    const app = await model(data, local, true);
+    const result = verifyMaster(masterFixture(data), app);
+    assert.deepEqual(result.staged, [{name:'Splash', power:50, previewFor:'80/Normal'}]);
+    const facts = [{kind:'definition', name:'Splash', move:'Splash', power:50}];
+    assert.equal(compareNews([{facts}], app, result.powers)[0].status, 'Await release evidence');
+});

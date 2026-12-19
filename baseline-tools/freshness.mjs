@@ -24,7 +24,7 @@ async function main() {
     const live = values.independent ? await readPublished(undefined, {push:process.env.GITHUB_EVENT_NAME === 'push'}) : null;
     const inputs = live?.data ?? next.data;
     const before = await model(prior.data);
-    const after = await model(inputs);
+    const after = await model(inputs, undefined, !!live);
     const fallback = live ? await model(next.data) : after;
     const checked = new Date().toISOString();
     const changes = compare(before, after);
@@ -55,7 +55,7 @@ async function main() {
         if (!future) for (const notice of report.watch.filter(n => n.power)) {
             const current = after.forms.get(notice.key)?.current;
             if (!current?.superMaxPool || current.plus?.status !== 'source') continue;
-            const trial = await model(powerScenario(inputs, notice));
+            const trial = await model(powerScenario(inputs, notice), undefined, !!live);
             const plus = trial.forms.get(notice.key).current.plus;
             if (plus?.power !== notice.power.published) throw new Error('Unconfirmed power scenario for ' + notice.rule);
             report.scenarios.push({move: notice.rule, ...notice.power, trialLevel4: plus.level4,

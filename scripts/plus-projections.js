@@ -56,8 +56,26 @@ function GetPlusMoveProjectionInfo(pokemon, includeUnreleased = false) {
         status: !usable ? 'incomplete' : includeUnreleased ? 'applied' : 'off'};
 }
 
+// Preview definitions can be known before a learnset is confirmed. Only a
+// reviewed assignment may change a form, and only inside an Unreleased scope.
+function ScopedMoveDefinitions(moves, fast, includeUnreleased) {
+    const result = moves.filter(move => !move._unreleased && !move._plus_projection);
+    if (includeUnreleased && typeof jb_future_moves !== 'undefined') {
+        for (const move of jb_future_moves)
+            if ((move.energy_delta > 0) === fast) result.push(move);
+    }
+    return result;
+}
+
 function StripPlusMoveProjections(roster) {
     for (const pokemon of roster) {
+        if (pokemon._futureOriginal) {
+            for (const [field, original] of Object.entries(pokemon._futureOriginal)) {
+                if (original === undefined) delete pokemon[field];
+                else pokemon[field] = original;
+            }
+            delete pokemon._futureOriginal;
+        }
         const original = pokemon._plusProjections;
         if (!original) continue;
         if (original.hadTemp) pokemon.temp_cm = [...original.originalTemp];
@@ -69,6 +87,18 @@ function StripPlusMoveProjections(roster) {
 
 function ApplyPlusMoveProjections(roster, register = false) {
     StripPlusMoveProjections(roster);
+    if (typeof jb_future_moves !== 'undefined' && jb_future_moves.length) {
+        const byForm = new Map(roster.map(p => [PokemonDataKey(p), p]));
+        for (const move of jb_future_moves) {
+            const pokemon = byForm.get(move.previewFor);
+            const field = move.previewField;
+            if (!pokemon || !['cm', 'elite_cm', 'fm', 'elite_fm'].includes(field)
+                    || pokemon[field]?.includes(move.name)) continue;
+            pokemon._futureOriginal ||= {};
+            if (!Object.hasOwn(pokemon._futureOriginal, field)) pokemon._futureOriginal[field] = pokemon[field];
+            pokemon[field] = [...(pokemon[field] || []), move.name];
+        }
+    }
     if (typeof jb_plus_predictions === 'undefined' || !jb_plus_predictions) return roster;
     for (const pokemon of roster) {
         if (!IsMegaPrimalUltraForm(pokemon)) continue;
@@ -85,7 +115,9 @@ function RefreshPlusMoveProjections(includeUnreleased) {
     if (typeof jb_pkm === 'undefined' || !Array.isArray(jb_pkm)
             || typeof jb_cm === 'undefined' || !Array.isArray(jb_cm)) return;
     StripPlusMoveProjections(jb_pkm);
-    jb_cm = jb_cm.filter(move => !move._plus_projection);
+    jb_cm = ScopedMoveDefinitions(jb_cm, false, includeUnreleased);
+    if (typeof jb_fm !== 'undefined' && Array.isArray(jb_fm))
+        jb_fm = ScopedMoveDefinitions(jb_fm, true, includeUnreleased);
     if (includeUnreleased) ApplyPlusMoveProjections(jb_pkm, true);
 }
 

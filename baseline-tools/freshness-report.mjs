@@ -66,6 +66,10 @@ function sourceSummary({ages, errors, master, news, threshold, published}, link)
             `${master.confirmed.length} assigned +moves match the calculator after corrections.`, '',
             table(['Record', 'Check', 'Resource or site', 'Game Master'],
                 master.findings.map(f => [f.name, f.field, f.site, f.master])));
+        if (master.staged?.length) rows.push('**Unreleased moves**', '',
+            'These definitions are excluded from current rankings until release is verified.', '',
+            table(['Move', 'Preview assignment', 'Raid power'], master.staged.map(m =>
+                [m.name, m.previewFor || 'Unassigned', m.power])));
         const variants = master.pending.filter(p => p.move?.startsWith('Multi Attack '));
         const grouped = variants.length > 1 && variants.every(p => p.power === variants[0].power);
         const pending = grouped ? [{form: variants.length + ' types', move:'Multi-Attack', power:variants[0].power},

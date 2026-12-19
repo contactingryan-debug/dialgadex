@@ -76,9 +76,11 @@ function ApplyChargedMoveCorrections(source, manifest, assignments = []) {
     return moves;
 }
 
-function FindChargedMove(name) {
+function FindChargedMove(name, includeUnreleased = false) {
     return (typeof GetProjectedPlusMove === 'function' && GetProjectedPlusMove(name))
-        || jb_cm.find(move => move.name === name);
+        || jb_cm.find(move => move.name === name)
+        || (includeUnreleased && typeof jb_future_moves !== 'undefined'
+            ? jb_future_moves.find(move => move.name === name && move.energy_delta < 0) : undefined);
 }
 
 function MarkPokemonMovePlaceholder(pokemon, previewOnly = false) {

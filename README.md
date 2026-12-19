@@ -237,6 +237,23 @@ The importer ignores event bonuses and PvP templates. Reviewed +move powers
 stay capped at their permanent base on either source. The calculator applies
 the selected Mega level once.
 
+New ordinary PvE definitions appear automatically in **Unreleased**. A
+definition without an owner is listed in Move Data only. The reviewed
+assignments in `BattleReleasePlan()` in `scripts/dataload.js` pair each
+Silvally form with its own Multi-Attack type, Armor Cannon with Armarouge,
+and Bitter Blade with Ceruledge. The freshness report lists staged definitions
+separately from records still missing.
+
+For scheduled debuts, the import checks the earliest availability window,
+the timestamp and release flags of the main roster, and the corresponding
+Game Master identities. A move also needs a matching assignment on that
+released form. For Mega Glalie and Mega Froslass the importer checks the
+special move and its effect against the reviewed base move. Existing Mega
+Glalie remains available independently of Super Max. An announced patch
+or a date alone cannot promote a record. If the browser falls back to raw
+DialgaDex data, it conservatively keeps these scheduled additions in
+Unreleased until the verified bundle is available again.
+
 The site requests one compressed file, `game-data.json.gz`, from the
 `leaderboard-data` branch. It checks the source revisions, schema, coverage
 and SHA-256 digest. An unavailable, invalid or timed-out file, or missing

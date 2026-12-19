@@ -37,6 +37,8 @@ function fixture(power) {
 }
 const changed = {...payload, data:fixture(119)};
 const fallback = fixture(121);
+// Replay an older backup that has never seen any of the staged definitions.
+for (const file of feeds.slice(2)) fallback[file] = fallback[file].filter(move => !move._unreleased);
 fallback[feeds[0]].find(p => p.id === 51 && p.form === 'Normal').stats.baseDefense = 134;
 const cases = [
     ['verified candidate', candidate, 'master', ordinary(payload.data).power],
@@ -88,17 +90,31 @@ try {
         const expected = kind === 'master' ? [] : feeds.map(file => backup + file);
         if (name === 'GitHub offline') expected.push(...feeds.map(file => cdn + file));
         assert.deepEqual(requests.slice(1).sort(), expected.sort(), name);
-        const result = await page.evaluate(() => {
+        const result = await page.evaluate(stagedIds => {
             const form = p => p.id === 248 && p.form === 'Mega';
             const eligible = future => IsPokemonCalculationEligible(GetCalculationPokemon(future).find(form), future);
             const boss = future => GetRaidBosses(null, null, future).some(form);
             const plus = FindChargedMove('Moonblast+');
             const snapshot = GetRaidLeaderboardSnapshot();
             const raw = jb_source_cm.find(m => m.name === 'Moonblast+');
+            // A future candidate can legitimately promote some or all of these moves.
+            const expected = BattleReleasePlan().moves.filter(m => !stagedIds || stagedIds.includes(m.id));
+            const names = new Set(expected.map(m => m.name));
+            const owners = roster => roster.filter(p => [773,936,937].includes(p.id))
+                .flatMap(p => GetPokemonMoves(p).flat().filter(n => names.has(n)).map(n => PokemonDataKey(p) + ':' + n)).sort();
+            const inspect = board => ({
+                table:jb_cm.filter(m => names.has(m.name)).map(m => m.name).sort(),
+                worker:board.chargedMoves.filter(m => names.has(m.name)).map(m => m.name).sort(),
+                assignments:owners(board.pokemon), current:owners(GetCalculationPokemon(false))
+            });
+            const before = inspect(snapshot);
             SetIncludeUnreleased(true);
             const preview = [eligible(true), boss(true), eligible(false), boss(false)];
+            const during = inspect(GetRaidLeaderboardSnapshot());
             SetIncludeUnreleased(false);
             return {
+                expected:expected.map(m => m.previewFor + ':' + m.name).sort(), names:[...names].sort(),
+                before, during, after:inspect(GetRaidLeaderboardSnapshot()),
                 kind:jb_data_origin.kind, power:FindChargedMove('Moonblast').power,
                 raw:raw.power, base:plus.power, effective:Math.round(ProcessPower(plus)),
                 worker:snapshot.chargedMoves.find(m => m.name === 'Moonblast+').power,
@@ -106,7 +122,11 @@ try {
                 preview, current:[eligible(false), boss(false)],
                 overflow:document.documentElement.scrollWidth > innerWidth + 1
             };
-        });
+        }, kind === 'master' ? payload.data[feeds[3]].filter(m => m._unreleased).map(m => m.id) : null);
+        if (kind === 'fallback') assert.equal(result.names.length, 20, name);
+        assert.deepEqual(result.before, {table:[], worker:[], assignments:[], current:[]}, name);
+        assert.deepEqual(result.during, {table:result.names, worker:result.names, assignments:result.expected, current:[]}, name);
+        assert.deepEqual(result.after, result.before, name);
         assert.equal(result.kind, kind, name);
         assert.equal(result.power, power, name);
         assert.equal(result.overflow, false, name);

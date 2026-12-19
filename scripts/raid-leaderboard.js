@@ -47,12 +47,12 @@ function GetRaidLeaderboardSnapshot() {
     if (typeof IsCatchXLProjection === 'function')
         for (const entry of pokemon) entry._catchXLProjected=IsCatchXLProjection(entry);
     // Include definitions attached to this calculation scope, including detached forecasts.
-    const charged = new Map(jb_cm.filter(move => !move._plus_projection).map(move => [move.name, move]));
+    const charged = new Map(ScopedMoveDefinitions(jb_cm, false, includeUnreleased).map(move => [move.name, move]));
     for (const entry of pokemon) for (const name of entry.temp_cm || []) {
         const move = FindChargedMove(name);
         if (move) charged.set(name, move);
     }
-    return {pokemon, fastMoves: structuredClone(jb_fm), chargedMoves: structuredClone([...charged.values()]),
+    return {pokemon, fastMoves: structuredClone(ScopedMoveDefinitions(jb_fm, true, includeUnreleased)), chargedMoves: structuredClone([...charged.values()]),
         catchProfiles:typeof GetCatchXLManifest === 'function' ? structuredClone(GetCatchXLManifest()) : {}, settings: {
         levels: [...settings_default_level], xlBudget: settings_xl_budget,
         team: settings_team_size_normal, megaTeam: settings_team_size_mega,
@@ -63,7 +63,7 @@ function GetRaidLeaderboardSnapshot() {
     }};
 }
 
-const RAID_WORKER_URL = 'scripts/raid-leaderboard-worker.js?v=73ed95305be6';
+const RAID_WORKER_URL = 'scripts/raid-leaderboard-worker.js?v=901d19c9089a';
 const RAID_SNAPSHOT_ROOT = 'https://raw.githubusercontent.com/contactingryan-debug/dialgadex/leaderboard-data/';
 
 async function RaidFingerprint(value) {
