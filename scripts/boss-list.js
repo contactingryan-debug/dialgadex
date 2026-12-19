@@ -302,62 +302,6 @@ function RenderBossList() {
     SelectBossListTier(selectedTier.key);
 }
 
-// The raw source permits canvas reads. The usual CDN still works as a
-// background if the sheet cannot be read or a tile has no opaque pixels.
-let bossIconSheet;
-const bossIconCrops = new Map();
-
-function CropBossIcon(sheet, x, y) {
-    const tile = document.createElement('canvas');
-    tile.width = 40;
-    tile.height = 30;
-    const ctx = tile.getContext('2d');
-    ctx.drawImage(sheet, x, y, 40, 30, 0, 0, 40, 30);
-    const pixels = ctx.getImageData(0, 0, 40, 30);
-    let left = 40, top = 30, right = -1, bottom = -1;
-    for (let row = 0; row < 30; row++) {
-        for (let col = 0; col < 40; col++) {
-            if (!pixels.data[(row * 40 + col) * 4 + 3]) continue;
-            left = Math.min(left, col);
-            right = Math.max(right, col);
-            top = Math.min(top, row);
-            bottom = row;
-        }
-    }
-    if (right < 0) return null;
-    tile.width = right - left + 1;
-    tile.height = bottom - top + 1;
-    ctx.putImageData(pixels, -left, -top);
-    return {'--w': tile.width, '--h': tile.height, 'background-position': 'center',
-        'background-image': 'url(' + tile.toDataURL() + ')'};
-}
-
-function BossListSprite({x, y}) {
-    const sprite = $('<span class="pokemon-icon boss-sprite" aria-hidden="true"></span>');
-    sprite.css({'background-image': 'url(' + ICONS_URL + ')',
-        'background-position': x + 'px ' + y + 'px'});
-    if (!bossIconSheet) {
-        const image = new Image();
-        image.crossOrigin = 'anonymous';
-        image.src = JB_URL + 'graphics/pokemonicons-sheet.png';
-        bossIconSheet = image.decode().then(() => image).catch(() => null);
-    }
-    bossIconSheet.then(sheet => {
-        const key = x + ',' + y;
-        if (sheet && !bossIconCrops.has(key)) {
-            try {
-                bossIconCrops.set(key, CropBossIcon(sheet, -x, -y));
-            } catch {
-                // Browsers can restrict canvas pixel access. Keep the original tile.
-                bossIconCrops.set(key, null);
-            }
-        }
-        const crop = bossIconCrops.get(key);
-        if (crop) sprite.addClass('cropped').css(crop);
-    });
-    return sprite;
-}
-
 function BuildBossRosters(group, optional) {
     const rosters = $('<div class="boss-tier-rosters"></div>').attr('data-category', group.key)
         .toggleClass('boss-extra-roster', optional);
@@ -383,7 +327,10 @@ function BuildBossRosters(group, optional) {
                 'data-key': PokemonDataKey(pokemon), 'data-id': pokemon.id, 'data-form': pokemon.form,
                 'aria-label': name.text(),
             });
-            const sprite = BossListSprite(GetPokemonIconCoords(pokemon.id, pokemon.form));
+            const coords = GetPokemonIconCoords(pokemon.id, pokemon.form);
+            const sprite = $('<span class="pokemon-icon boss-sprite" aria-hidden="true"></span>')
+                .css({'background-image': 'url(' + ICONS_URL + ')',
+                    'background-position': coords.x + 'px ' + coords.y + 'px'});
             link.append(sprite, name);
             roster.append($('<li></li>').append(link));
         }

@@ -80,8 +80,8 @@
     justify-content:center;
     container-type:size;
     width:100%;
-    aspect-ratio:1.21;
-    max-height:clamp(76px,12vw,114px);
+    aspect-ratio:4/3;
+    max-height:clamp(76px,12vw,104px);
     box-sizing:content-box;
     padding:.35rem 0;
     border-radius:.25rem;
@@ -91,29 +91,16 @@
 .boss-entry:hover, .boss-entry.boss-selected { background:var(--col-widget-back-hover); }
 .boss-entry:focus-visible { outline:2px solid var(--col-text); outline-offset:-2px; }
 .boss-entry > .boss-name { display:none; }
-/* Keep space around the artwork, even for wide wings or tall forms. */
-.boss-sprite {
-    --s:1.875px;
-    scale:1.5;
-    display:block;
-    flex:none;
-    image-rendering:pixelated;
-}
-.boss-sprite.cropped {
-    scale:none;
-    width:min(91cqw, calc(92cqh * var(--w) / var(--h)), calc(var(--w) * var(--s)));
-    height:auto;
-    aspect-ratio:var(--w) / var(--h);
-    background-size:100% 100%;
-}
+/* Scale the existing 40 × 30 icon after cropping it from the sheet. */
+.boss-sprite { display:block; flex:none; image-rendering:pixelated; scale:1.5; }
 @container (min-width:80px) {
-    .boss-sprite { --s:2.5px; scale:2; }
+    .boss-sprite { scale:2; }
 }
 @container (min-width:100px) {
-    .boss-sprite { --s:3.125px; scale:2.5; }
+    .boss-sprite { scale:2.5; }
 }
 @container (min-width:120px) and (min-height:90px) {
-    .boss-sprite { --s:3.5px; scale:3; }
+    .boss-sprite { scale:3; }
 }
 .boss-name { min-width:0; font-size:.85rem; overflow-wrap:anywhere; }
 .boss-name .raid-species { font-weight:700; }
@@ -127,8 +114,8 @@
 @media (max-width:600px) {
     .boss-tier-heading { padding:.55rem .6rem; }
     .boss-subsection-heading { padding:.4rem .6rem; }
-    .boss-release-roster { padding:.35rem 6px; }
-    .boss-roster { grid-template-columns:repeat(4,minmax(0,1fr)); gap:.5rem 4px; }
+    .boss-release-roster { padding:.35rem .5rem; }
+    .boss-roster { grid-template-columns:repeat(4,minmax(0,1fr)); row-gap:.5rem; }
     .boss-list-note { padding:.75rem; }
     .boss-art-credit { padding-inline:.75rem; }
 }
