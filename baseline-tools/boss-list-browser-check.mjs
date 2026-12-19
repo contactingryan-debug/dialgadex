@@ -45,7 +45,7 @@ try {
         tab.querySelector('.boss-egg').getAttribute('src'),
     ])), [
         ['Super Mega','',25000,'imgs/raids/super-mega-egg.png'],
-        ['Legendary Mega','',22500,'imgs/raids/dark-mega-egg.png'],
+        ['Legendary Mega','',22500,'imgs/raids/legendary-mega-egg.png'],
         ['Five-Star Raids','',15000,'imgs/raids/legendary-egg.png'],
         ['Mega','',9000,'imgs/raids/mega-egg.png'],
     ]);

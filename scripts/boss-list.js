@@ -2,7 +2,7 @@
 const OPTIONAL_BOSS_GROUPS = ['paradox', 'other'];
 const BOSS_LIST_TIERS = [
     {key: 'super-mega', hp: 25000, egg: 'super-mega-egg.png'},
-    {key: 'legendary-mega', hp: 22500, egg: 'dark-mega-egg.png'},
+    {key: 'legendary-mega', hp: 22500, egg: 'legendary-mega-egg.png'},
     {key: 'five-star', hp: 15000, egg: 'legendary-egg.png',
         categories: ['legendary', 'sub-legendary', 'mythical', ...OPTIONAL_BOSS_GROUPS]},
     {key: 'mega', hp: 9000, egg: 'mega-egg.png'},
