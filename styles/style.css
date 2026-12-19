@@ -583,6 +583,70 @@ dialog.card h3, dialog.card h4 {
 
 #search-string-popup {
     min-width: calc(var(--site-width) * 0.75);
+    top: min(4rem, 5vh);
+    max-height: 90vh;
+    overflow-wrap: anywhere;
+}
+#search-string-popup form {
+    display: flex;
+    flex-direction: column;
+    max-height: 90vh;
+    max-height: 90dvh;
+}
+#search-string-popup .card-body {
+    min-height: 0;
+    max-height: none;
+}
+#search-string-popup :is(.card-header, .card-footer, #search-copy-status) {
+    flex: none;
+}
+#search-string-popup::backdrop {
+    background: rgb(0 0 0 / 45%);
+}
+#search-string-icon, #search-string-popup button.drawer {
+    padding: 0;
+    font-size: inherit;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}
+#search-string-title {
+    padding-inline: 3rem;
+}
+#search-string-popup :is(.column-l, .column-r) {
+    min-width: 0;
+}
+#search-string-popup .settings-list {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 1em;
+}
+/* Keep the native controls available to the keyboard behind the styled labels. */
+#search-string-popup :is(.switch, .tier-label) input {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+}
+#search-string-icon:focus-visible,
+#search-string-popup button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+#search-string-popup input:focus-visible + .slider,
+#search-string-popup .tier-label:has(:focus-visible),
+#search-string-popup :is(textarea, input[type="button"]):focus-visible {
+    outline: 2px solid var(--col-text);
+    outline-offset: 2px;
+}
+#search-copy-status:not(:empty) {
+    padding: 0 1em 0.6em;
+    text-align: center;
+    font-size: 0.9em;
+    font-weight: bold;
+}
+@media (max-width: 420px), (max-height: 450px) {
+    #search-string-title { font-size: 1rem; }
 }
 
 #search-string-result {

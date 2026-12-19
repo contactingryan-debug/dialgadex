@@ -16,9 +16,9 @@
             </label>
         </div>
         <div class="absolute-right row">
-            <div class="drawer v-middle" id="search-string-icon">
-                <img class="drawer-icon" src="imgs/search-string.svg" alt="Magnifying glass button to open search string generator" />
-            </div> 
+            <button type="button" class="drawer v-middle" id="search-string-icon" aria-haspopup="dialog" aria-controls="search-string-popup">
+                <img class="drawer-icon" src="imgs/search-string.svg" alt="Generate Search String" data-i18n="search-string.title" />
+            </button>
             <div class="drawer v-middle">
                 <img class="drawer-icon" src="imgs/filter.svg" alt="Funnel button to open filter and display options" />
                 <div id=strongest-filters class="drawer-popup"></div>

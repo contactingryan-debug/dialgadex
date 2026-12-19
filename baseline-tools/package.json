@@ -6,6 +6,7 @@
   "scripts": {
     "compare": "node baseline-compare.mjs",
     "check:each-counters": "node each-counters-check.mjs",
+    "check:search-string": "node search-string-browser-check.mjs",
     "check:raid-points": "node --test raid-points-check.mjs",
     "check:raid-tiers": "node --test raid-tiers-check.mjs",
     "check:release-filter": "node --test release-filter-check.mjs",

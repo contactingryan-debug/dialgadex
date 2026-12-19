@@ -431,3 +431,10 @@ The calculation formulas and upstream data sources are unchanged.
   Unreleased columns, with full names and form labels shown on hover or focus.
 - Match the raid-counter popup styling and keep popups inside the viewport.
   Add touch name previews, keyboard access, and accessible sprite-link labels.
+
+## December 19, 2026 — Type Rankings search and verification
+
+- Make the search dialog keyboard accessible, keep controls visible on small
+  screens and select the result for manual copying if clipboard access fails.
+- Check current levels against each transformation’s release flags and
+  describe the existing Attacker and Mega XL awards in the FAQ.

@@ -11,13 +11,13 @@ let pageRequest = 0;
 
 const pages = [
     {id: 'pokedex-page', template_path: 'templates/pokedex.html?v=4e7321b67978', binder: BindPokeDex},
-    {id: 'strongest', template_path: 'templates/rankings.html?v=8ebda7e173cf', binder: BindRankings},
+    {id: 'strongest', template_path: 'templates/rankings.html?v=889850049abc', binder: BindRankings},
     {id: 'raid-leaderboard', template_path: 'templates/raid-leaderboard.html?v=a9c3bfc892e1', binder: BindRaidLeaderboard},
     {id: 'boss-list', template_path: 'templates/boss-list.html?v=31de3b554c03', binder: BindBossList},
     {id: 'data-audit', template_path: 'templates/data-audit.html?v=553dad90b622', binder: BindDataAudit},
     {id: 'move-data', template_path: 'templates/moves.html', binder: BindMoveData},
     {id: 'type-matrix', template_path: 'templates/typechart.html', binder: BuildTypeChart},
-    {id: 'faq', template_path: 'templates/faq.html?v=e0738a0a1aa0'},
+    {id: 'faq', template_path: 'templates/faq.html?v=f3bd9bc6d55f'},
     {id: 'about', template_path: 'templates/about.html?v=47d3e4f1a898'}
 ];
 

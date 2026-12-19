@@ -367,6 +367,8 @@
     },
     "search-string": {
         "title": "Generar Cadena de Búsqueda",
+        "close": "Cerrar",
+        "manual-copy": "No se pudo copiar automáticamente. Copia el texto seleccionado manualmente.",
         "settings": "Ajustes",
         "incl-moves": "Verificar Ataques",
         "elite-only": "Verificar Ataques Élite",

@@ -576,7 +576,21 @@ function UpdateMovesetEditor() {
  * Bind event handlers for the search string generator popup
  */
 function BindSearchStringDialog() {
+    const dialog = document.getElementById("search-string-popup");
+    const result = document.getElementById("search-string-result");
+    const status = document.getElementById("search-copy-status");
+    let attempt = 0;
+    let clearMessage;
+
+    function resetCopy() {
+        // Clipboard permission prompts can outlive a result or even the dialog.
+        attempt++;
+        clearTimeout(clearMessage);
+        status.textContent = "";
+    }
+
     function UpdateSearchString() {
+        resetCopy();
         const minTier = $('[name="min-tier"]:checked').val();
 
         let pkm_arr;
@@ -592,7 +606,7 @@ function BindSearchStringDialog() {
         const check_elite_only = $('#chk-elite-movesets').prop("checked") && check_movesets;
 
         const search_str = GetSearchString(pkm_arr, check_movesets, check_elite_only)
-        $("#search-string-result").text(search_str);
+        result.value = search_str;
 
         const result_arr = RunSearchString(search_str, check_movesets, check_elite_only);
         const result_compare = ValidateSearchString(pkm_arr, result_arr, check_movesets, check_elite_only);
@@ -660,28 +674,44 @@ function BindSearchStringDialog() {
             $("#search-string-issues, #string-length-issue").css("display", "block");
     }
 
-    // Dialog Open/Close
     $(document).on("click", "#search-string-icon", function() {
-        $("#overlay").addClass("active");
-
         UpdateSearchString();
-        $("#search-string-popup").get(0).show();
+        this.focus({preventScroll: true});
+        dialog.showModal();
     });
-    $("#search-string-popup").on("close", function(e) {
-        if (e.target === e.currentTarget) {// only apply to this, not children
-            $("#overlay").removeClass("active");
-        }
+    dialog.addEventListener("close", () => {
+        if (!dialog.open) resetCopy();
     });
 
-    // Copy to Clipboard
-    $("#search-string-copy").click(async function (e) {
+    // A selection drag can end on the backdrop. Only dismiss a backdrop click.
+    function onBackdrop(event) {
+        const box = dialog.getBoundingClientRect();
+        return event.target === dialog && (event.clientX < box.left || event.clientX > box.right ||
+            event.clientY < box.top || event.clientY > box.bottom);
+    }
+    let startedOutside = false;
+    dialog.addEventListener("pointerdown", event => { startedOutside = onBackdrop(event); });
+    dialog.addEventListener("click", event => {
+        if (startedOutside && onBackdrop(event)) dialog.close();
+        startedOutside = false;
+    });
+
+    $("#search-string-copy").click(async function () {
+        resetCopy();
+        const request = attempt;
         try {
-            await navigator.clipboard.writeText($("#search-string-result").text());
-            $("#search-string-copy").attr("value", GetTranslation("search-string.copied", "Copied!"));
-            setTimeout(()=>{$("#search-string-copy").attr("value", GetTranslation("search-string.copy", "Copy"))}, 1000);
-        } catch (err) {
-            console.error('Failed to copy text: ', err);
+            await navigator.clipboard.writeText(result.value);
+        } catch {
+            if (request !== attempt || !dialog.open) return;
+            status.textContent = GetTranslation("search-string.manual-copy",
+                "Couldn’t copy automatically. Copy the selected text manually.");
+            result.focus();
+            result.select();
+            return;
         }
+        if (request !== attempt || !dialog.open) return;
+        status.textContent = GetTranslation("search-string.copied", "Copied!");
+        clearMessage = setTimeout(resetCopy, 2500);
     });
 
     // Settings

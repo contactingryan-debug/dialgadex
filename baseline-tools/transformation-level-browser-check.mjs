@@ -18,16 +18,23 @@ try{
     const parity=await page.evaluate(async()=>{
         const collect=async(unreleased)=>{const rows=[];
             await SearchAll({...GetDefaultSearchParams(),unreleased},(p,shadow,level)=>{
-                if(!shadow)rows.push({id:p.id,form:p.form,level,transformed:IsMegaPrimalUltraForm(p)});
+                if(!shadow)rows.push({id:p.id,form:p.form,level,transformed:IsMegaPrimalUltraForm(p),
+                    tier:p.raid_tier,unlocked:p.super_max_released ?? [8,9].includes(p.raid_tier)});
             });return rows;};
         settings_default_level=[50];settings_xl_budget=false;settings_supermega_level=4;
         const current=await collect(false),future=await collect(true);
         const projected=future.filter(p=>p.transformed);
         if(!projected.length||projected.some(p=>p.level!==52))throw new Error('Not every projected transformation is L52.');
         if(future.some(p=>!p.transformed&&p.level!==50))throw new Error('A regular form received the projected boost.');
-        const ordinary=current.find(p=>p.id===80&&p.form==='Mega');
-        const primal=current.find(p=>p.id===382&&p.form==='Mega');
-        if(ordinary?.level!==50||primal?.level!==50)throw new Error('Current-only ordinary/Primal levels changed.');
+        // A release can promote yesterday's ordinary Mega to Super Max. Pick the
+        // projection case by release facts, independently of the computed level.
+        for(const p of current.filter(p=>p.transformed)){
+            const expected=p.unlocked?52:50;
+            if(p.level!==expected)throw new Error(`Current level for ${p.id}/${p.form}: expected ${expected}, got ${p.level}.`);
+        }
+        const ordinary=current.find(p=>p.form==='Mega'&&p.tier===4&&!p.unlocked);
+        if(!ordinary)throw new Error('No released ordinary Mega available for the +2 projection check.');
+        if(!current.some(p=>p.id===382&&p.form==='Mega'))throw new Error('Missing current Primal Kyogre.');
         const superMega=current.find(p=>p.id===150&&p.form==='Mega');
         if(superMega?.level!==52||future.find(p=>p.id===150&&p.form==='Mega')?.level!==52)
             throw new Error('An existing native boost was removed or applied twice.');
@@ -41,7 +48,7 @@ try{
             const enemy=GetEnemyParams(jb_pkm.find(p=>p.id===248&&p.form==='Mega'));
             const search={...GetDefaultSearchParams(),type:'Any',unreleased:true,real_damage:true};
             const counters=await GetStrongestVersus(enemy,search);
-            for(const [id,form,level] of [[80,'Mega',52],[382,'Mega',52],[383,'Mega',52],[384,'Mega',52],
+            for(const [id,form,level] of [[ordinary.id,'Mega',52],[382,'Mega',52],[383,'Mega',52],[384,'Mega',52],
                 [150,'Mega',52],[800,'Ultra',52],[798,'Normal',50]]){
                 const p=GetCalculationPokemon(true).find(p=>p.id===id&&p.form===form);
                 const actual=counters.find(p=>p.id===id&&p.form===form&&!p.shadow);
@@ -59,11 +66,11 @@ try{
         }finally{Object.assign(ultra,original);}
         PatchSpeculative(false);settings_speculative=false;
         const noPreview=await collect(true);
-        if(noPreview.find(p=>p.id===80&&p.form==='Mega')?.level!==52)throw new Error('Projection wrongly requires Data Preview.');
+        if(noPreview.find(p=>p.id===ordinary.id&&p.form==='Mega')?.level!==52)throw new Error('Projection wrongly requires Data Preview.');
         if(noPreview.some(p=>p.id===998&&p.form==='Mega'))throw new Error('Preview-only form remained with preview off.');
         PatchSpeculative(true);settings_speculative=true;
         SetIncludeUnreleased(true);
-        return {currentTransformations:current.filter(p=>p.transformed).length,
+        return {ordinaryId:ordinary.id,currentTransformations:current.filter(p=>p.transformed).length,
             futureTransformations:projected.length,nativeMovesetsChecked:checked,
             ultraBeastLevel:future.find(p=>p.id===798&&p.form==='Normal')?.level};
     });
@@ -75,14 +82,14 @@ try{
     await page.locator('#footnote-projected-levels').waitFor({state:'hidden'});
     await page.evaluate(()=>SetSuperMegaLevel(4));
     await page.locator('#footnote-projected-levels').waitFor({state:'visible'});
-    await page.evaluate(()=>LoadDataAuditAndUpdateURL('80'));
-    const slowbro=page.locator('.audit-entry[data-key="80/Mega"]');
-    await slowbro.locator('summary').click();await slowbro.locator('.audit-copy').waitFor();
-    assert.match(await slowbro.innerText(),/Projection:.*Ultra/);
-    await slowbro.locator('.audit-copy').click();
-    await slowbro.locator('.audit-copy-status').filter({hasText:'Copied'}).waitFor();
+    await page.evaluate(id=>LoadDataAuditAndUpdateURL(String(id)),parity.ordinaryId);
+    const ordinaryMega=page.locator(`.audit-entry[data-key="${parity.ordinaryId}/Mega"]`);
+    await ordinaryMega.locator('summary').click();await ordinaryMega.locator('.audit-copy').waitFor();
+    assert.match(await ordinaryMega.innerText(),/Projection:.*Ultra/);
+    await ordinaryMega.locator('.audit-copy').click();
+    await ordinaryMega.locator('.audit-copy-status').filter({hasText:'Copied'}).waitFor();
     assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/Default attacker levels: L52; projected \+2 levels/);
-    await slowbro.locator('.audit-actions a').click();
+    await ordinaryMega.locator('.audit-actions a').click();
     await page.waitForFunction(()=>document.querySelector('#input-lvl')?.value==='52');
     assert.match(await page.locator('.audit-pokemon-details > summary').innerText(),/Projected/);
     await page.reload();

@@ -347,16 +347,28 @@ npm ci
 npx playwright install chromium
 FORK_URL=http://localhost:8000/ npm run compare
 FORK_URL=http://localhost:8000/ npm run check:each-counters
+FORK_URL=http://localhost:8000/ npm run check:search-string
 npm run check:raid-points
+npm run check:raid-tiers
 npm run check:release-filter
 npm run check:data-audit
 npm run check:boss-list
 npm run check:transformation-levels
+npm run check:plus-moves
+npm run check:raid-megas
+npm run check:catch-xl
 FORK_URL=http://localhost:8000/ npm run check:transformation-browser
 FORK_URL=http://localhost:8000/ npm run check:data-audit-browser
 FORK_URL=http://localhost:8000/ npm run check:boss-list-browser
 FORK_URL=http://localhost:8000/ npm run check:raid-leaderboard
+FORK_URL=http://localhost:8000/ npm run check:plus-browser
+FORK_URL=http://localhost:8000/ npm run check:raid-megas-browser
+FORK_URL=http://localhost:8000/ npm run check:catch-xl-browser
 ```
+
+The local search check exercises keyboard navigation, narrow screens and
+clipboard recovery in English, Spanish and French. It simulates clipboard
+access, so it leaves the system clipboard untouched.
 
 Results are written to `baseline-tools/results/baseline-results.json`.
 Matching settings and input-data hashes are required before numerical parity

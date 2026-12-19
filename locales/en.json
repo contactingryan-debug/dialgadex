@@ -367,6 +367,8 @@
     },
     "search-string": {
         "title": "Generate Search String",
+        "close": "Close",
+        "manual-copy": "Couldn’t copy automatically. Copy the selected text manually.",
         "settings": "Settings",
         "incl-moves": "Check Movesets",
         "elite-only": "Check Elite Moves Only",

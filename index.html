@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="styles/togglebutton.css?v=7898a2862d65">
     <link rel="stylesheet" href="styles/tooltips.css">
     <link rel="stylesheet" href="styles/autocomplete.css?v=e9a3ed713622">
-    <link rel="stylesheet" href="styles/style.css?v=452848829769">
+    <link rel="stylesheet" href="styles/style.css?v=7bca0c632903">
     <link rel="stylesheet" href="styles/mobile.css?v=60ad340b9ac5" media="screen and (max-width:900px)">
     <link rel="stylesheet" href="styles/raid-leaderboard.css?v=f33ee2cbea07">
     <link rel="stylesheet" href="styles/data-audit.css?v=5f3a6efc419c">
@@ -28,7 +28,7 @@
     <link rel="preload" href="https://raw.githubusercontent.com/mgrann03/pokemon-resources/main/pogo_pkm.min.json" as="fetch" crossorigin />
     <link rel="preload" href="https://raw.githubusercontent.com/mgrann03/pokemon-resources/main/pogo_fm.json" as="fetch" crossorigin />
     <link rel="preload" href="https://raw.githubusercontent.com/mgrann03/pokemon-resources/main/pogo_cm.json" as="fetch" crossorigin />
-    <link rel="preload" href="locales/en.json?v=919b73082ee0" as="fetch" crossorigin />
+    <link rel="preload" href="locales/en.json?v=b9f2b96cefc3" as="fetch" crossorigin />
     <link rel="preload" href="locales/pokedata/en.json" as="fetch" crossorigin />
 
     <script src="lib/jquery-3.6.0.min.js"></script>
@@ -36,14 +36,14 @@
     <script src="lib/jenks.js"></script>
     
     <script src="scripts/dataload.js?v=76379354deae"></script>
-    <script src="scripts/translation.js?v=a5303bf4cd58"></script>
+    <script src="scripts/translation.js?v=5551eda1ecb2"></script>
     <script src="scripts/settings.js?v=63f6908f18cb"></script>
     <script src="scripts/pokemon_enums.js"></script>
     <script src="scripts/data-rules.js?v=267c71dd38d7"></script>
     <script src="scripts/catch-xl.js?v=431e10946cc6"></script>
     <script src="scripts/plus-projections.js?v=aa4e939e0ca6"></script>
     <script src="scripts/pokemon_utils.js?v=04599b293168"></script>
-    <script src="scripts/dialogs.js?v=38e8c4376154"></script>
+    <script src="scripts/dialogs.js?v=7b2c3c814147"></script>
     <script src="scripts/calc.js?v=cab94d1b01ba"></script>
     <script src="scripts/rankings.js?v=e6d70702d5a0"></script>
     <script src="scripts/pokedex.js?v=e61a6cee8dc6"></script>
@@ -52,7 +52,7 @@
     <script src="scripts/data-audit.js?v=6560e435be0f"></script>
     <script src="scripts/raid-leaderboard.js?v=ee5cee8b35c5"></script>
     <script src="scripts/boss-list.js?v=fb6eb315e313"></script>
-    <script src="index.js?v=3780aa04f5ed"></script>
+    <script src="index.js?v=c0ff66367e12"></script>
     
     <script src="components/type-selector.js?v=9ea0ae6e6f65"></script>
 </head>
@@ -318,31 +318,31 @@
     </div>
 </form>
 </dialog>
-<dialog class="card" id="search-string-popup" style="white-space: nowrap;">
-<form autocomplete=off>
+<dialog class="card" id="search-string-popup" aria-labelledby="search-string-title">
+<form method="dialog" autocomplete="off">
     <div class="card-header">
-        <div class="card-title" data-i18n="search-string.title">Generate Search String</div>
-        <div class="drawer absolute-right v-middle dialog-close">
-            <img class="drawer-icon" src="imgs/close.svg" alt="X Button to close the dialog" />
-        </div>
+        <div class="card-title" id="search-string-title" data-i18n="search-string.title">Generate Search String</div>
+        <button type="submit" class="drawer absolute-right v-middle">
+            <img class="drawer-icon" src="imgs/close.svg" alt="Close" data-i18n="search-string.close" />
+        </button>
     </div>
     <div class="card-body">
         <div class="row">
             <div class="column-l">
                 <h3 data-i18n="search-string.settings">Settings</h3>
                 <div class="settings-list">
-                    <span data-i18n="search-string.incl-moves">Check Movesets</span>
+                    <label for="chk-include-movesets" data-i18n="search-string.incl-moves">Check Movesets</label>
                         <label class="switch">
                             <input type=checkbox value=include-movesets id=chk-include-movesets>
                             <span class="slider"></span>
                         </label>
-                    <span data-i18n="search-string.elite-only">Check Elite Moves Only</span>
+                    <label for="chk-elite-movesets" data-i18n="search-string.elite-only">Check Elite Moves Only</label>
                         <label class="switch">
                             <input type=checkbox value=elite-movesets id=chk-elite-movesets checked disabled>
                             <span class="slider"></span>
                         </label>
-                    <span class="settings-span" data-i18n="search-string.min-tier">Minimum Tier</span>
-                    <div class="tier-selector settings-span">
+                    <span class="settings-span" id="search-min-tier" data-i18n="search-string.min-tier">Minimum Tier</span>
+                    <div class="tier-selector settings-span" role="radiogroup" aria-labelledby="search-min-tier">
                         <label class="tier-C tier-label">
                             <input type=radio name=min-tier value=C />C
                         </label>
@@ -359,8 +359,8 @@
                 </div>
             </div>
             <div class="column-r col">
-                <h3 data-i18n="search-string.result-title">Search String</h3>
-                <textarea id=search-string-result readonly></textarea>
+                <h3 id="search-result-title" data-i18n="search-string.result-title">Search String</h3>
+                <textarea id="search-string-result" readonly aria-labelledby="search-result-title" aria-describedby="search-copy-status"></textarea>
             </div>
         </div>
         <details id="search-string-issues">
@@ -378,6 +378,7 @@
             </div>
         </details>
     </div>
+    <div id="search-copy-status" role="status" aria-atomic="true"></div>
     <div class="card-footer buttons">
         <input type="button" value="Copy" id="search-string-copy" style="background-color: var(--col-widget);" autofocus data-i18n="search-string.copy">
     </div>

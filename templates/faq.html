@@ -316,27 +316,24 @@
             No +move is invented for forms without an assignment, and placeholder moves remain
             excluded. Data Preview is needed for forms not yet in the source roster.</p>
         <h3>How do the Attacker and Mega leaderboards differ?</h3>
-        <p>Select <b>Attacker</b> or <b>Mega</b> in the title to switch views. Attacker shows
-            non-Mega forms; Mega shows only Mega, Primal, and Ultra transformations, with
-            XL coverage controls. Both keep the best non-Mega attacker per boss as the benchmark,
-            with the leading non-Mega total on each view’s scoring scale set to 100.
-            Search, Shadow and Legendary display filters keep the same benchmark.</p>
-        <p><b>Attacker</b> scoring awards 2 points at ≥100% of the best non-Mega eDPS,
-            1 point at 95–&lt;100%, and 0 below 95%. Boss weights apply, and only Pokémon
-            with qualifying matchups are ranked. The leading weighted total scores 100.
-            The performance cutoff is fixed.</p>
-        <p><b>Mega</b> scoring keeps its existing curve: 0 points at the selected 70%, 80%,
-            or 90% floor and up to 5 points at 100% or above. Its scores use the best
-            non-Mega total under that same curve as the reference and may exceed 100.</p>
-        <p>Transformations use the selected Mega team size and Mega level. <b>Unreleased</b>
-            enables the existing +move predictions and level projection. Breakdowns show the
-            effective level and clickable move assumptions. Incomplete forms and boss-only
-            Eternamax remain excluded. Scores measure each form’s own damage.</p>
-        <h3>What does Strong + XL mean?</h3>
-        <p>On the Raid Leaderboard, a counter qualifies when its displayed moveset reaches the selected 90%, 95%, or 100%
-            of the best non-Mega eDPS and its active transformation can boost the caught Pokémon’s
-            XL chance. The default is 95%. XL coverage uses the same boss weights and is separate
-            from combat points. Different Hidden Power builds are not combined.</p>
+        <p>Use the title switch to choose a leaderboard. Both compare each matchup with the best
+            non-Mega eDPS for that boss, including eligible Shadows. Both apply raid group weights
+            before setting the leader of that view to 100. A matchup can exceed 100% of the benchmark.
+            A leaderboard score tops out at 100.</p>
+        <p><b>Attacker</b> ranks non-Mega attackers. Matching the best earns 2 points.
+            Reaching at least 95% but falling short of the best earns 1 point. Lower results earn 0.</p>
+        <p><b>Mega</b> ranks Mega, Primal, and Ultra forms. For each boss, only the highest-eDPS
+            option that boosts Candy XL for the catch earns points. At 95% or more of the benchmark
+            it earns 10 points. Below 95% it earns its percentage divided by 95. For example,
+            76% earns 0.8 points. Exact ties give the award to one build, and different Hidden Power
+            types count as separate builds.</p>
+        <p><b>Super Max</b> starts on. For released results it limits the competition to forms with
+            level 4 unlocked and a known matching-type XL boost. Turning it off can change winners.
+            Shadow and Legendary display filters hide rows while preserving points and tiers.</p>
+        <p><b>Unreleased</b> assumes Super Max availability for transformations and enables the
+            +move forecasts and level rule described above. Breakdowns show the effective level and
+            move assumptions. Incomplete forms and boss-only Eternamax remain excluded.</p>
+        <h3>How does Candy XL affect Raid Counters?</h3>
         <p>Individual Raid Counters use <b>XL boosting options only</b> without a strength threshold.
             Compatible boosters remain ranked by the selected metric, with percentages using the selected
             baseline from before the XL filter. The normal limit of ten species still applies.</p>
@@ -352,7 +349,7 @@
             mappings and boost profiles in <a href="?audit&amp;data=xl">Data Audit</a>.
             P marks projected eligibility; no exact extra XL count is assumed.</p>
         <h3>How are raid groups weighted?</h3>
-        <p>The leaderboard defaults to equal raid groups. Genesect, Deoxys, Arceus, and Silvally
+        <p>The leaderboard gives each raid group equal weight. Genesect, Deoxys, Arceus, and Silvally
             each share one total weight across their included forms. Other major forms, including
             Armored Mewtwo, Origin, Therian, Primal, Crowned, and fusion forms, have separate groups.
             Points are averaged within a shared group. Additional regular, Shadow, or Super formats
