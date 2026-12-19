@@ -162,7 +162,11 @@ try {
     await selected('five-star');
     assert(await tab('five-star').evaluate(tab=>tab===document.activeElement));
     assert.deepEqual(await panel('five-star').locator('.boss-subsection-heading h3').allTextContents(),
-        ['Legendary','Sub-Legendary','Mythical']);
+        ['Legendary','Sub-Legendary','Mythical','Ultra Beasts','Paradox Pokémon']);
+    assert.equal(await panel('five-star').locator('[data-category="ultra-beasts"] [data-id="793"]').count(), 1);
+    const paradox = panel('five-star').locator('.boss-subsection-heading').filter({hasText:'Paradox Pokémon'});
+    if (await paradox.locator('.boss-total-count').textContent() === '0 total')
+        assert.equal(await paradox.locator('+ .boss-list-note').textContent(), 'No eligible raid bosses in this category yet.');
     await page.keyboard.press('End');
     await selected('mega');
     await page.keyboard.press('Home');

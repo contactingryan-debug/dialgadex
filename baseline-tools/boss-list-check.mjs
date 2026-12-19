@@ -52,7 +52,7 @@ test('former Elite bosses use the five-star profile in current and preview data 
 test('Boss List categories partition the ranking pool once and retain current release status under preview', () => {
     const {evaluate, json} = fixture();
     assert.deepEqual(json('GetBossListGroups().map(g=>g.key)'),
-        ['super-mega','legendary-mega','legendary','sub-legendary','mythical','mega']);
+        ['super-mega','legendary-mega','legendary','sub-legendary','mythical','ultra-beasts','paradox','mega']);
     const released = json('GetBossListGroups().flatMap(g=>g.released.map(PokemonDataKey))');
     const unreleased = json('GetBossListGroups().flatMap(g=>g.unreleased.map(PokemonDataKey))');
     assert(released.includes('905/Incarnate'));
@@ -73,7 +73,8 @@ test('species categories preserve the supplied distinctions and apply to every f
         [150,'Normal','legendary'], [483,'Origin','legendary'], [800,'Dawn_wings','legendary'],
         [888,'Crowned_sword','legendary'], [1007,'Normal','legendary'], [1008,'Normal','legendary'],
         [380,'Normal','sub-legendary'], [486,'Normal','sub-legendary'], [773,'Fire','sub-legendary'],
-        [793,'Normal','sub-legendary'], [807,'Normal','mythical'], [905,'Therian','sub-legendary'],
+        ...[793,794,795,796,797,798,799,803,804,805,806].map(id => [id,'Normal','ultra-beasts']),
+        [807,'Normal','mythical'], [905,'Therian','sub-legendary'],
         [151,'Normal','mythical'], [386,'Defense','mythical'], [493,'Dragon','mythical'],
         [649,'Shock','mythical'], [720,'Unbound','mythical'], [893,'Normal','mythical'],
         [1009,'Normal','paradox'], [1010,'Normal','paradox'], [1020,'Normal','paradox'],
@@ -97,13 +98,13 @@ test('an unclassified future five-star species remains listed visibly instead of
     assert.equal(json('GetBossListGroups().find(g=>g.key==="other").released.length'), 0);
 });
 
-test('the optional Paradox section appears only for eligible forms and leaves Koraidon/Miraidon Legendary', () => {
+test('the Paradox section stays visible with only eligible forms', () => {
     const {evaluate,json} = fixture(false);
-    assert(!json('GetBossListGroups().some(g=>g.key==="paradox")'));
+    assert.deepEqual(json('GetBossListGroups().find(g=>g.key==="paradox").unreleased'), []);
     evaluate('jb_pkm.push({...structuredClone(jb_pkm.find(p=>p.id===895)),id:1009,form:"Normal",released:false})');
     assert.deepEqual(json('GetBossListGroups().find(g=>g.key==="paradox").unreleased.map(p=>p.id)'), [1009]);
     evaluate('jb_pkm.find(p=>p.id===1009).cm=["Struggle"]');
-    assert(!json('GetBossListGroups().some(g=>g.key==="paradox")'));
+    assert.deepEqual(json('GetBossListGroups().find(g=>g.key==="paradox").unreleased'), []);
     for (const id of [1007,1008]) assert.equal(json(`GetBossListSpeciesGroup({id:${id}})`), 'legendary');
 });
 

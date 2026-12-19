@@ -1,15 +1,15 @@
 /* The same eligible boss forms used by raid rankings, split by current availability. GPL-3.0. */
-const OPTIONAL_BOSS_GROUPS = ['paradox', 'other'];
+const OPTIONAL_BOSS_GROUPS = ['other'];
 const BOSS_LIST_TIERS = [
     {key: 'super-mega', hp: 25000, egg: 'super-mega-egg.png'},
     {key: 'legendary-mega', hp: 22500, egg: 'legendary-mega-egg.png'},
     {key: 'five-star', hp: 15000, egg: 'legendary-egg.png',
-        categories: ['legendary', 'sub-legendary', 'mythical', ...OPTIONAL_BOSS_GROUPS]},
+        categories: ['legendary', 'sub-legendary', 'mythical', 'ultra-beasts', 'paradox', ...OPTIONAL_BOSS_GROUPS]},
     {key: 'mega', hp: 9000, egg: 'mega-egg.png'},
 ];
 
-// Raid Bosses categories follow the user's species list; forms inherit the base species.
-// Ultra Beasts stay under Sub-Legendary here. These categories do not change raid eligibility or weights.
+// Display categories follow https://www.serebii.net/pokemon/specialpokemon.shtml.
+// Forms inherit their species. Grouping never changes raid eligibility or weights.
 const BOSS_LIST_SPECIES_GROUPS = [
     {key: 'legendary', ids: new Set([
         150,249,250,382,383,384,483,484,487,643,644,646,716,717,718,
@@ -18,15 +18,16 @@ const BOSS_LIST_SPECIES_GROUPS = [
     {key: 'sub-legendary', ids: new Set([
         144,145,146,243,244,245,377,378,379,380,381,480,481,482,485,486,488,
         638,639,640,641,642,645,772,773,785,786,787,788,
-        793,794,795,796,797,798,799,803,804,805,806,
         891,892,894,895,896,897,905,1001,1002,1003,1004,1014,1015,1016,1017,
     ])},
     {key: 'mythical', ids: new Set([
         151,251,385,386,489,490,491,492,493,494,647,648,649,719,720,721,
         801,802,807,808,809,893,1025,
     ])},
-    // The raid pool also contains Paradox species omitted from the supplied lists.
-    // Koraidon and Miraidon follow the explicit Legendary classification above.
+    {key: 'ultra-beasts', ids: new Set([
+        793,794,795,796,797,798,799,803,804,805,806,
+    ])},
+    // Koraidon and Miraidon overlap both lists. Count them once under Legendary.
     {key: 'paradox', ids: new Set([
         984,985,986,987,988,989,990,991,992,993,994,995,1005,1006,1009,1010,1020,1021,1022,1023,
     ])},
@@ -289,6 +290,10 @@ function RenderBossList() {
                     $('<span class="boss-total-count"></span>').text(BossListText('total-count', {
                         count: count.toLocaleString(currentLocale),
                     }))));
+                if (!count) {
+                    section.append($('<p class="boss-list-note"></p>').text(BossListText('empty-category')));
+                    continue;
+                }
             }
             section.append(BuildBossRosters(group, optional));
         }

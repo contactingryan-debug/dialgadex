@@ -128,9 +128,9 @@ on hover, matching Type Rankings, and retains touch and keyboard controls.
 eggs to see its roster, HP, and boss count for Super Mega (25,000 HP), Legendary
 Mega (22,500 HP), five-star (15,000 HP), or Mega (9,000 HP) raids. The selection
 is bookmarkable, for example at `?bosses&tier=five-star`.
-The five-star tier has Legendary, Sub-Legendary, and Mythical subsections.
-Ultra Beasts appear under Sub-Legendary. When present, Paradox and other
-five-star bosses appear in labeled rows below those subsections.
+The five-star tier follows [Serebii’s special Pokémon categories](https://www.serebii.net/pokemon/specialpokemon.shtml)
+with sections for Legendary, Sub-Legendary, Mythical, Ultra Beasts and Paradox Pokémon.
+Koraidon and Miraidon count once under Legendary. Empty sections remain visible.
 [Type: Null](https://www.pokemongo.com/news/type-null-and-silvally) is the announced five-star boss. All 18 Silvally forms are excluded from current and projected boss pools.
 
 Bosses are grouped into full-width Released and Unreleased rows.
