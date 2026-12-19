@@ -22,6 +22,16 @@ try {
         assert.equal(await tab(key, target).getAttribute('aria-selected'),'true');
         assert.equal(await tab(key, target).getAttribute('tabindex'),'0');
         assert.equal(await target.locator('.boss-egg-tab[tabindex="-1"]').count(),3);
+        assert(await tab(key, target).evaluate(tab => {
+            const heading = document.getElementById(tab.getAttribute('aria-controls')).querySelector('.boss-tier-heading');
+            const strip = getComputedStyle(heading);
+            const selected = getComputedStyle(tab);
+            const fill = strip.backgroundColor;
+            return Math.abs(tab.getBoundingClientRect().bottom - heading.getBoundingClientRect().top) < 1
+                && selected.backgroundColor === fill && strip.borderTopWidth === '0px'
+                && (selected.borderBottomWidth === '0px' || selected.borderBottomColor === 'rgba(0, 0, 0, 0)')
+                && [...tab.parentElement.children].every(other => other === tab || getComputedStyle(other).backgroundColor !== fill);
+        }), 'Only the selected egg tab should join the matching tier strip.');
     }
     const start = new URL(base); start.search = '?bosses';
     await page.goto(start.toString(), {waitUntil:'domcontentloaded'});
@@ -158,6 +168,8 @@ try {
     assert(await tab('five-star').evaluate(tab=>tab===document.activeElement));
     assert.deepEqual(await panel('five-star').locator('.boss-subsection-heading h3').allTextContents(),
         ['Legendary','Sub-Legendary','Mythical']);
+    assert(await panel('five-star').locator('.boss-sprite').evaluateAll(sprites =>
+        sprites.every(sprite => sprite.getBoundingClientRect().width === 40)), 'Five-star sprites should stay compact.');
     await page.keyboard.press('End');
     await selected('mega');
     await page.keyboard.press('Home');
@@ -201,12 +213,27 @@ try {
     await page.unroute(missingAnimation);
 
     await tab('super-mega').click();
-    for (const width of [1100,900,600,390,320]) {
+    for (const width of [1100,900,800,601,600,390,375,320]) {
         await page.setViewportSize({width,height:900});
         const layout = await page.evaluate(() => ({overflow:document.documentElement.scrollWidth > innerWidth + 1,
             tabsFit:[...document.querySelectorAll('.boss-egg-tab')].map(tab=>tab.getBoundingClientRect())
-                .every((rect,i,rects)=>rect.top===rects[0].top&&rect.left>=0&&rect.right<=innerWidth
+                .every((rect,i,rects)=>rect.bottom===rects[0].bottom&&rect.left>=0&&rect.right<=innerWidth
+                    &&(!i || Math.abs(rect.left - rects[i-1].right) <= 1)
                     &&rect.width>=44&&rect.height>=44),
+            superMegaGrid:[...document.querySelectorAll('#boss-tier-super-mega .boss-roster')].every(roster => {
+                const cells = [...roster.querySelectorAll('.boss-entry')].map(entry => entry.getBoundingClientRect());
+                const columns = innerWidth <= 600 ? 4 : 6;
+                return cells.every((cell, i) => i % columns
+                    ? cell.top === cells[i-1].top && cell.left > cells[i-1].left
+                    : cell.left === cells[0].left && (!i || cell.top >= cells[i-1].bottom));
+            }),
+            staticSprites:[...document.querySelectorAll('#boss-tier-super-mega [data-availability="unreleased"] .boss-entry')]
+                .every(entry => {
+                    const cell = entry.getBoundingClientRect();
+                    const sprite = entry.querySelector('.boss-sprite').getBoundingClientRect();
+                    return !entry.querySelector('img') && sprite.width > 40
+                        && sprite.width <= cell.width + 1 && sprite.height <= cell.height + 1;
+                }),
             fullWidth:[...document.querySelectorAll('.boss-tier-group:not([hidden]) .boss-tier-rosters')].every(group => {
                 const bounds = group.getBoundingClientRect();
                 const [first, second] = [...group.children].map(roster => roster.getBoundingClientRect());
@@ -229,7 +256,9 @@ try {
                 });
             })}));
         assert.equal(layout.overflow, false, `Page overflow at ${width}px.`);
-        assert(layout.tabsFit, `The egg tabs must fit in one row at ${width}px.`);
+        assert(layout.tabsFit, `The egg tabs must meet edge to edge at ${width}px.`);
+        assert(layout.superMegaGrid, `Both Super Mega rosters should wrap into the same columns at ${width}px.`);
+        assert(layout.staticSprites, `Unreleased Super Mega sprites must stay static and fit their larger cells at ${width}px.`);
         assert(layout.fullWidth, `Availability groups must stack and use the full width at ${width}px.`);
         assert(layout.namesHidden&&layout.accessible,`Names should be hidden visually and remain accessible at ${width}px.`);
         assert(layout.sharedRows&&layout.wraps,`Sprites should share rows and wrap at ${width}px.`);
@@ -318,5 +347,5 @@ try {
     assert.equal(new URL(touch.url()).searchParams.get('f'),'Incarnate');
     await touch.close();
     assert.deepEqual(errors, []);
-    console.log('Raid Bosses tiers, full-width release groups, compact sprites, name previews and navigation:', report);
+    console.log('Raid Bosses tabs, Super Mega grids, compact tiers, name previews and navigation:', report);
 } finally { await browser.close(); }

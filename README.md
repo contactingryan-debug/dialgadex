@@ -131,8 +131,10 @@ is bookmarkable, for example at `?bosses&tier=five-star`.
 The five-star tier has Legendary, Sub-Legendary, and Mythical subsections.
 Ultra Beasts appear under Sub-Legendary. When present, Paradox and other
 five-star bosses appear in labeled rows below those subsections.
-Boss sprites share compact, full-width rows labeled Released or Unreleased.
-Released Super Mega bosses show their large previews directly in the roster.
+Bosses are grouped into full-width Released and Unreleased rows.
+Super Mega shows four bosses per row on phones and six on wider screens.
+Released bosses in that tier show inline previews, and Unreleased bosses
+use enlarged static sprites in the same grid. Other tiers keep compact sprites.
 Only groups with eligible bosses appear. Names and form
 labels appear in a counter-style popup on hover or keyboard focus. On touch,
 tap once to preview a name and again to open that boss form's Pokémon page.
