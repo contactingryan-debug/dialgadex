@@ -502,9 +502,3 @@ The calculation formulas and upstream data sources are unchanged.
 - Discover individual Super Mega Raid Day debuts from official English news.
 - Require matching post-event roster and Game Master evidence before promotion.
 - Retain pending events in the battle snapshot and surface conflicts in freshness checks.
-
-## December 19, 2026 — Raid Boss sprite sizing
-
-- Center each boss using its visible artwork and enlarge it within the grid.
-- Keep four columns on phones and six on wider screens across all raid tiers.
-- Retain the original icons when the source sheet or canvas reads are unavailable.

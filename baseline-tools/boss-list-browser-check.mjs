@@ -230,18 +230,18 @@ try {
             const entries = [...largest.querySelectorAll('.boss-entry')];
             const top = entries[0].getBoundingClientRect().top;
             return entries.filter(entry => entry.getBoundingClientRect().top === top).map(entry => {
-                const {left, height, width} = entry.getBoundingClientRect();
-                return {left, height, width};
+                const {left, height} = entry.getBoundingClientRect();
+                const spriteWidth = entry.querySelector('.boss-sprite').getBoundingClientRect().width;
+                return {left, height, spriteWidth};
             });
         });
         assert.equal(row.length,columns);
-        assert(row.every((cell, i) => !i || cell.left > row[i-1].left));
+        assert(row.every((cell, i) => cell.spriteWidth > 40 && (!i || cell.left > row[i-1].left)));
         return row;
     }
 
     await tab('super-mega').click();
-    await panel('super-mega').locator('.boss-sprite.cropped').first().waitFor();
-    for (const width of [1100,900,800,601,600,430,390,375,320]) {
+    for (const width of [1100,900,800,601,600,390,375,320]) {
         await page.setViewportSize({width,height:900});
         const layout = await page.evaluate(() => ({overflow:document.documentElement.scrollWidth > innerWidth + 1,
             tabsFit:[...document.querySelectorAll('.boss-egg-tab')].map(tab=>tab.getBoundingClientRect())
@@ -269,35 +269,20 @@ try {
         for (const key of ['legendary-mega','five-star','mega','super-mega']) {
             await tab(key).click();
             const aligned = await panel(key).evaluate((tier, reference) => {
-                // Each cropped icon has its own aspect ratio. Check the visible
-                // frame against its own source dimensions, including both caps.
-                function spriteFits(entry, cell) {
-                    const sprite = entry.querySelector('.boss-sprite');
-                    const style = getComputedStyle(sprite);
-                    const w = Number(style.getPropertyValue('--w'));
-                    const h = Number(style.getPropertyValue('--h'));
-                    const icon = sprite.getBoundingClientRect();
-                    const height = parseFloat(getComputedStyle(entry).height);
-                    const scale = cell.width >= 120 && height >= 90 ? 3.5
-                        : cell.width >= 100 ? 3.125 : cell.width >= 80 ? 2.5 : 1.875;
-                    const fit = Math.min(scale, .91 * cell.width / w, .92 * height / h);
-                    return w > 0 && w <= 40 && h > 0 && h <= 30 && style.backgroundImage !== 'none'
-                        && Math.abs(icon.width - w * fit) < .1 && Math.abs(icon.height - h * fit) < .1
-                        && Math.abs(icon.left + icon.right - cell.left - cell.right) < 1
-                        && Math.abs(icon.top + icon.bottom - cell.top - cell.bottom) < 1;
-                }
                 return [...tier.querySelectorAll('.boss-roster')].every(roster => {
                     const bounds = roster.getBoundingClientRect();
                     const entries = [...roster.querySelectorAll('.boss-entry')];
                     return entries.every((entry, i) => {
                         const cell = entry.getBoundingClientRect();
+                        const icon = entry.querySelector('.boss-sprite').getBoundingClientRect();
                         const col = i % reference.length;
                         const expected = reference[col];
                         const previous = entries[i-1]?.getBoundingClientRect();
                         return (!previous || (col ? cell.top === previous.top : cell.top >= previous.bottom))
-                            && cell.left === expected.left && cell.height === expected.height && cell.width === expected.width
+                            && cell.left === expected.left && cell.height === expected.height
                             && cell.left >= bounds.left - 1 && cell.right <= bounds.right + 1
-                            && !entry.querySelector('img') && spriteFits(entry, cell);
+                            && !entry.querySelector('img') && icon.width === expected.spriteWidth
+                            && icon.width <= cell.width + 1 && icon.height <= cell.height + 1;
                     });
                 });
             },reference);
@@ -361,13 +346,8 @@ try {
     touch.on('pageerror',error=>errors.push(error.message));
     const deepLink = new URL(start);
     deepLink.search = '?bosses&tier=mega&lang=es';
-    // Keep the original CDN tile usable if the browser blocks the crop source.
-    await touch.route('https://raw.githubusercontent.com/**/graphics/pokemonicons-sheet.png', route => route.abort());
     await touch.goto(deepLink.toString(),{waitUntil:'domcontentloaded'});
     await selected('mega',touch);
-    assert(await panel('mega',touch).locator('.boss-sprite').first().evaluate(sprite =>
-        getComputedStyle(sprite).backgroundImage.includes('pokemonicons-sheet.png')
-        && sprite.getBoundingClientRect().width > 40));
     assert.equal(await touch.locator('.boss-roster img').count(),0);
     await tab('five-star',touch).tap();
     await selected('five-star',touch);
