@@ -162,8 +162,9 @@ regular Mega or Legendary Mega raids. Only a matching verified entry in
 `superMegaRaids` in `data/audit-overrides.json` retains a Super Mega tier.
 Confirm the raid appearance for the exact form, cite its event, and remove
 any older regular-raid correction for that form when updating its profile.
-A reviewed scheduled event such as Froslass also needs a post-launch roster
-and the existing Game Master release checks before its tier is confirmed.
+For a scheduled raid such as Mega Froslass, the importer verifies the
+official raid event and the matching Game Master special before enabling
+the reviewed tier. A verified Super Max move by itself never raises a tier.
 The freshness report flags new unconfirmed promotions for review. Unreleased
 raid previews and research-only debuts stay separate.
 
@@ -255,15 +256,28 @@ Silvally form with its own Multi-Attack type, Armor Cannon with Armarouge,
 and Bitter Blade with Ceruledge. The freshness report lists staged definitions
 separately from records still missing.
 
-For scheduled debuts, the import checks the earliest availability window,
-the timestamp and release flags of the main roster, and the corresponding
-Game Master identities. A move also needs a matching assignment on that
-released form. For Mega Glalie and Mega Froslass the importer checks the
-special move and its effect against the reviewed base move. Existing Mega
-Glalie remains available independently of Super Max. An announced patch
-or a date alone cannot promote a record. If the browser falls back to raw
-DialgaDex data, it conservatively keeps these scheduled additions in
-Unreleased until the verified bundle is available again.
+For reviewed debuts the importer rechecks official Pokémon GO announcements
+on each refresh. It uses the first announced start worldwide, including
+ticketed events. It checks the exact form and PvE definition against the
+Game Master. A reviewed event can grant a signature attack even if it
+is absent from the ordinary TM pool. Mega moves additionally require
+the exact special assignment and matching visual effect. The importer
+never takes bonus multipliers or PvP stats from announcements.
+
+Each scheduled rule in `BattleReleasePlan()` links to a reviewed English
+news article in `baseline-tools/game-releases.mjs`. A changed article
+text fingerprint or a related delay notice in the latest 30 news posts
+holds that event for review, even with a fresh DialgaDex record. Review
+the date, form, acquisition method and permanent power before updating
+the schedule and article fingerprint. New announcements outside these
+rules appear in the freshness checks for review. A scheduled start does
+not independently verify that the game servers activated an event.
+
+If official news is unavailable, the importer can use a post-launch
+DialgaDex release and assignment with the Game Master checks. Completed
+debuts retain their confirmation through a news outage. If the browser
+can only load raw DialgaDex data, scheduled additions stay in Unreleased
+until it can read the verified bundle again.
 
 The site requests one compressed file, `game-data.json.gz`, from the
 `leaderboard-data` branch. It checks the source revisions, schema, coverage

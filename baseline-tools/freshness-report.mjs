@@ -54,9 +54,13 @@ function sourceSummary({ages, errors, master, news, threshold, published}, link)
             ages.map(a => [a.source, a.date.slice(0,10), a.days, a.stale ? 'Stale' : 'Within threshold']))];
     if (published) {
         const c = published.coverage;
+        const labels = {matched:'Await start or Game Master match', confirmed:'Released', held:'Held for review',
+            unavailable:'Official check unavailable, using fallback rules'};
         rows.push('### Published battle data', '',
             'Game Master ' + link(published.master) + ' with the DialgaDex roster at ' + link(published.resources) + '.', '',
             (c.normal + c.transformed + c.other) + ' released forms, ' + c.moves + ' PvE moves and ' + c.plus + ' assigned +moves mapped.', '',
+            table(['Official announcement', 'Release evidence'], Object.entries(published.releases || {}).map(
+                ([slug, record]) => [slug, labels[record.status] || 'Unknown'])),
             table(['Record', 'Held for review'], published.conflicts.map(c => [c.key, c.reason])));
     }
     if (errors.length) rows.push('**Incomplete verification**', '', ...errors.map(e => '- ' + text(e)), '');

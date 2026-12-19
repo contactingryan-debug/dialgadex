@@ -45,7 +45,7 @@ function fixture() {
     add('VM_MOVE_'+specialMove, {moveSettings:special});
     add('COMBAT_V0003_MOVE_WAVE', {moveSettings:{power:999}});
     add('MEGA_EVOLUTION_LEVEL_4_V0080_POKEMON_SAMPLE', {moveSettings:{power:999}});
-    return {records, data, rule, audit, special, normal, add, run:(previous,date)=>mapGameMaster(records,data,rules,previous,date)};
+    return {records, data, rule, audit, special, normal, add, run:(previous,date,official)=>mapGameMaster(records,data,rules,previous,date,official)};
 }
 
 test('the PvE projection is detached and preserves release decisions, IDs, previews and Hidden Power variants', () => {
@@ -233,4 +233,52 @@ test('a Mega debut needs the reviewed special assignment and fresh main roster e
     assert.equal(released[roster].at(-1).super_max_released,true);
     assert.equal(released[charged].find(m=>m.id===9).power,125);
     assert.equal(released[preview].some(p=>p.id===478),false);
+});
+
+test('official assignment supersedes a stale roster only after launch, and excludes boosted power', () => {
+    const {run, add, data} = fixture();
+    const event = 'communityday-january-2027-charcadet';
+    const start = Date.parse('2027-01-16T00:00:00Z');
+    const check = (now,status,rosterDate=0) => run(null,rosterDate,{now,releases:{[event]:{status}}}).data;
+    add('V0617_MOVE_ARMOR_CANNON',{moveSettings:{movementId:617, durationMs:1500, power:192,
+        energyDelta:-100, pokemonType:'POKEMON_TYPE_FIRE'}});
+    assert.equal(check(start,'matched')[charged].find(m=>m.id===617)._unreleased,true);
+    data[roster].push({...data[roster][0], id:936, name:'Armarouge', elite_cm:[]});
+    assert.throws(() => check(start,'matched'), /Incomplete Game Master coverage/);
+    add('V0936_POKEMON_ARMAROUGE',{pokemonSettings:{pokemonId:'ARMAROUGE',stats:stats(234),type:'POKEMON_TYPE_FIRE'}});
+    for (const [now,status] of [[start-1,'matched'], [start,'unavailable'], [start,'held']])
+        assert.deepEqual(check(now,status)[roster].at(-1).elite_cm,[]);
+    const after = check(start,'matched');
+    assert.deepEqual(after[roster].at(-1).elite_cm,['Armor Cannon']);
+    assert.equal(after[charged].find(m=>m.id===617).power,160);
+    assert.equal(after[charged].find(m=>m.id===617)._verified,true);
+    data[roster].at(-1).elite_cm.push('Armor Cannon');
+    data[charged].push({...data[charged][0], id:617, name:'Armor Cannon'});
+    assert.deepEqual(check(start,'held',start)[roster].at(-1).elite_cm,[]);
+    assert.deepEqual(check(start,'unavailable',start)[roster].at(-1).elite_cm,['Armor Cannon']);
+});
+
+test('official Mega debut works from a preview with exact Game Master special and no roster update', () => {
+    const {data,run,rule,add} = fixture();
+    const event = 'froslass-super-mega-raid-day-2027';
+    const now = Date.parse('2027-01-09T00:00:00Z');
+    const official = {now,releases:{[event]:{status:'matched'}}};
+    const mega = {...data[roster][1], id:478, name:'Mega Froslass', released:false, temp_cm:[]};
+    data[preview].push(mega);
+    data[roster][1].temp_cm = [];
+    Object.assign(rule,{id:478,move:'Weather Ball+',publishedPower:125});
+    const specialMove = 'TEMP_EVOLUTION_MEGA_V0478_POKEMON_FROSLASS';
+    add('V0478_POKEMON_FROSLASS',{pokemonSettings:{pokemonId:'FROSLASS',tempEvoOverrides:[{
+        tempEvoId:'TEMP_EVOLUTION_MEGA',specialMove,stats:stats(289),typeOverride1:'POKEMON_TYPE_WATER'}]}});
+    const moveSettings = {movementId:specialMove,power:175,energyDelta:-100,
+        durationMs:1500,pokemonType:'POKEMON_TYPE_WATER',vfxName:'other'};
+    add('VM_MOVE_'+specialMove,{moveSettings});
+    assert.equal(run(null,0,official).data[roster].some(p=>p.id===478),false);
+    moveSettings.vfxName = 'wave';
+    const out = run(null,0,official).data;
+    assert.equal(out[roster].at(-1)._officialRelease,event);
+    assert.equal(out[roster].at(-1).raid_tier,8);
+    assert.equal(out[charged].find(m=>m.name==='Weather Ball+').power,125);
+    assert.equal(official.releases[event].status,'confirmed');
+    assert.equal(out[preview].some(p=>p.id===478),false);
 });

@@ -23,37 +23,38 @@ const GAME_DATA_URL = 'https://raw.githubusercontent.com/contactingryan-debug/di
 const BATTLE_FILES = ['pogo_pkm.min.json', 'pogo_pkm_manual_announced.json', 'pogo_fm.json', 'pogo_cm.json'];
 let jb_data_origin = null;
 
-// Earliest worldwide event windows are lower bounds. The importer also needs
-// a released roster entry and matching PvE data. No browser clock grants access.
+// Earliest announced windows are lower bounds. Only the importer can
+// verify official news and Game Master identities. Never use a browser clock.
 function BattleReleasePlan() {
     // https://www.pokemongo.com/en/news/type-null-and-silvally
-    const tour = '2027-02-19T00:00:00Z';
+    // https://pokemongo.com/gotour/kaohsiung — 09:00 GMT+8
+    const tour = '2027-02-19T01:00:00Z';
     const types = 'Normal Fighting Flying Poison Ground Rock Bug Ghost Steel Fire Water Grass Electric Psychic Ice Dragon Dark Fairy'.split(' ');
     const moves = types.map((type, index) => ({
         id: 597 + index, name: 'Multi-Attack ' + type, type, power: 125, duration: 3000,
         damage_window_start: 1600, damage_window_end: 2000, energy_delta: -33,
-        previewFor: '773/' + type, previewField: 'cm', since: tour
+        previewFor: '773/' + type, previewField: 'cm', event: 'type-null-and-silvally', since: tour
     }));
     // https://www.pokemongo.com/en/news/communityday-january-2027-charcadet
     const communityDay = '2027-01-16T00:00:00Z';
     moves.push(
         {id: 617, name: 'Armor Cannon', type: 'Fire', power: 160, duration: 1500,
             damage_window_start: 1500, damage_window_end: 1500, energy_delta: -100,
-            previewFor: '936/Normal', previewField: 'elite_cm', since: communityDay},
+            previewFor: '936/Normal', previewField: 'elite_cm', event: 'communityday-january-2027-charcadet', since: communityDay},
         {id: 618, name: 'Bitter Blade', type: 'Fire', power: 75, duration: 2000,
             damage_window_start: 1800, damage_window_end: 2400, energy_delta: -33,
-            previewFor: '937/Normal', previewField: 'elite_cm', since: communityDay});
+            previewFor: '937/Normal', previewField: 'elite_cm', event: 'communityday-january-2027-charcadet', since: communityDay});
     const forms = [
         // https://www.pokemongo.com/en/news/winter-holiday-2026
-        {key: '362/Mega', since: '2026-12-21T20:00:00Z', move: 'Ice Beam+', power: 170},
+        {key: '362/Mega', event: 'winter-holiday-2026', since: '2026-12-21T20:00:00Z', move: 'Ice Beam+', power: 170},
         // https://www.pokemongo.com/en/news/froslass-super-mega-raid-day-2027
-        {key: '478/Mega', since: '2027-01-09T00:00:00Z', move: 'Weather Ball+', power: 125},
+        {key: '478/Mega', event: 'froslass-super-mega-raid-day-2027', since: '2027-01-09T00:00:00Z', move: 'Weather Ball+', power: 125},
         // https://www.pokemongo.com/en/news/gone-fishing-2027
-        {key: '746/Solo', since: '2027-01-18T20:00:00Z'},
+        {key: '746/Solo', event: 'gone-fishing-2027', since: '2027-01-18T20:00:00Z'},
         {key: '746/Normal', since: null}, // alias for Solo
         {key: '746/School', since: null}, // Trainer Battle transformation
-        {key: '772/Normal', since: tour},
-        ...types.map(type => ({key: '773/' + type, since: tour}))
+        {key: '772/Normal', event: 'type-null-and-silvally', since: tour},
+        ...types.map(type => ({key: '773/' + type, event: 'type-null-and-silvally', since: tour}))
     ];
     return {moves, forms};
 }
@@ -140,7 +141,7 @@ async function LoadBattleData() {
     return {origin:{kind:'fallback'}, data:Object.fromEntries(BATTLE_FILES.map((k,i) => [k,files[i]]))};
 }
 
-// Only a reviewed raid event can use the existing date, roster and Game Master
+// Only a reviewed raid event can use the official or fallback Game Master
 // release gate. Never promote from an announced patch or fallback feed.
 function ConfirmScheduledRaids(audit, origin, roster) {
     if (origin.kind !== 'master') return audit;
@@ -149,7 +150,8 @@ function ConfirmScheduledRaids(audit, origin, roster) {
         if (review.status !== 'scheduled') return review;
         const gate = forms.find(rule => rule.key === PokemonDataKey(review));
         const boss = roster.find(p => PokemonAuditRuleMatches(review, p));
-        if (gate?.move && Date.parse(origin.resources?.committedAt) >= Date.parse(gate.since)
+        if (gate?.move && (boss?._officialRelease === gate.event ||
+                Date.parse(origin.resources?.committedAt) >= Date.parse(gate.since))
                 && IsRaidBossReleased(boss) && boss.raid_tier === review.tier
                 && boss.super_max_released === true && boss.temp_cm?.includes(gate.move))
             return {...review, status:'verified'};

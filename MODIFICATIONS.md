@@ -489,3 +489,10 @@ The calculation formulas and upstream data sources are unchanged.
 - Verify scheduled releases against the main roster and Game Master on
   each refresh. Keep temporary bonuses out of the reviewed base powers.
 - Report staged definitions and test both data sources and ranking scopes.
+
+## December 19, 2026 — Official release checks
+
+- Verify reviewed scheduled debuts from official news and the Game Master
+  without waiting for a roster update. Keep DialgaDex as a fallback.
+- Hold changed announcements and postponements for review, report the
+  evidence in freshness checks, and keep raid tiers separate from moves.

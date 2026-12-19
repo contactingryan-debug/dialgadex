@@ -402,6 +402,8 @@ test('a scheduled Super Mega debut requires the released Game Master roster afte
         const tier = (origin, p) => ApplyPokemonAuditOverrides([structuredClone(scheduled)],
             ConfirmScheduledRaids(manifest,origin,[p]))[0].raid_tier;`);
     assert.equal(json('tier(after,scheduled)'),8);
+    assert.equal(json("tier({kind:'master'}, {...scheduled,_officialRelease:'froslass-super-mega-raid-day-2027'})"),8);
+    assert.equal(json("tier({kind:'master'}, {...scheduled,_officialRelease:'other'})"),4);
     assert.equal(json('tier({...after,kind:"fallback"},scheduled)'),4);
     assert.equal(json('tier({...after,resources:{committedAt:"2027-01-08T23:59:59Z"}},scheduled)'),4);
     for (const missing of ['released','super_max_released','temp_cm'])

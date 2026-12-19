@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {gzipSync, gunzipSync} from 'node:zlib';
 import {buildGameData, pack, unpack, verifyUpdate} from './game-data.mjs';
 import {checkPublished, readPublished, warnings} from './freshness-evidence.mjs';
-import {gmRepo, repository} from './freshness-inputs.mjs';
+import {releaseEvidence} from './game-releases.mjs';
+import {newsURL} from './freshness-news.mjs';
+import {digest, gmRepo, repository} from './freshness-inputs.mjs';
 import {feeds} from './freshness-model.mjs';
 
 const checked = '2026-12-19T12:00:00Z';
@@ -134,4 +136,24 @@ test('a concurrent import can resolve an old conflict without masking persistent
     assert.equal(calls,2);
     assert.deepEqual(next.conflicts,[]);
     assert.deepEqual((await readPublished(async () => pack(old),options)).conflicts,old.conflicts);
+});
+
+test('reviewed article changes and separate delay notices override fallback and survive index rotation', async () => {
+    const card = slug => '<a href="/news/'+slug+'"><pg-date-format timestamp="'+now+'"></pg-date-format></a>';
+    const reviews = [['test-day',/sample day/i,digest('Sample Day opens tomorrow')]];
+    const read = async (body,notice,prior) => releaseEvidence(async url => {
+        if (url === newsURL) return card('test-day') + card('notice');
+        return '<article><p>'+(url.endsWith('/notice') ? notice : body)+'</p></article>';
+    },now,prior,reviews);
+    const original = 'Sample Day opens tomorrow';
+    const matched = await read(original,'An unrelated event is postponed');
+    assert.equal(matched['test-day'].status,'matched');
+    const held = await read(original,'Sample Day has been postponed',matched);
+    assert.equal(held['test-day'].status,'held');
+    assert.deepEqual(await read(original,'Other news',held),held);
+    assert.equal((await read('Sample Day opens next month',''))['test-day'].status,'held');
+    const offline = async () => { throw Error('offline'); };
+    assert.equal((await releaseEvidence(offline,now,matched,reviews))['test-day'].status,'unavailable');
+    matched['test-day'].status = 'confirmed';
+    assert.deepEqual(await releaseEvidence(offline,now,matched,reviews),matched);
 });

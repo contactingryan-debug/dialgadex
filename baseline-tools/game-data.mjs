@@ -8,6 +8,7 @@ import {gzipSync, gunzipSync} from 'node:zlib';
 import vm from 'node:vm';
 import {digest, download, fileRevision, gmRepo, latest, loadInputs, repository} from './freshness-inputs.mjs';
 import {feeds, model, rules, validate} from './freshness-model.mjs';
+import {releaseEvidence} from './game-releases.mjs';
 import {mapGameMaster} from './game-master-map.mjs';
 
 const {validSnapshot, url} = vm.runInNewContext(
@@ -70,9 +71,10 @@ export async function buildGameData(previous, {token, get = download, revision =
         base = {manifest: previous.resources, data: previous.data};
     }
     if (base.manifest.repository !== repository) throw new Error('Unexpected roster origin');
+    const releases = await releaseEvidence(get, now, previous?.releases);
     const mapped = mapGameMaster(JSON.parse(bytes), base.data, rules, previous?.data,
-        Math.min(now, Date.parse(base.manifest.committedAt)));
-    const candidate = {schema:1, master:source(master), resources:source(base.manifest), ...mapped};
+        Math.min(now, Date.parse(base.manifest.committedAt)), {now, releases});
+    const candidate = {schema:1, master:source(master), resources:source(base.manifest), releases, ...mapped};
     verifyUpdate(candidate, previous, now);
     const packet = pack(candidate);
     const app = await model(candidate.data, rules, true);
