@@ -254,8 +254,8 @@ test('audit eligibility follows the exclusive Attacker and Mega leaderboard view
     assert.equal(json('GetPokemonAuditInfo(800,"Ultra",BuildPokemonAuditContext()).leaderboardIncluded'),false);
 });
 
-const regularSuperMaxMegas = [[15,'Mega'],[26,'Mega'],[26,'MegaY'],[71,'Mega'],[121,'Mega'],
-    [149,'Mega'],[227,'Mega'],[229,'Mega'],[310,'Mega'],[687,'Mega'],[870,'Mega']];
+const regularSuperMaxMegas = [[15,'Mega'],[26,'Mega'],[26,'MegaY'],[71,'Mega'],[80,'Mega'],[121,'Mega'],
+    [149,'Mega'],[227,'Mega'],[229,'Mega'],[302,'Mega'],[310,'Mega'],[687,'Mega'],[870,'Mega']];
 const researchMegas = [[652,'Mega'],[655,'Mega'],[658,'Mega']];
 
 function addReleasedMegas(evaluate, forms) {

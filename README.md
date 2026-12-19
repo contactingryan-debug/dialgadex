@@ -150,8 +150,8 @@ profile (15,000 HP). Narrow, sourced corrections replace stale Elite tags;
 current upstream five-star tags and unrelated raid profiles remain intact.
 
 Raid profiles follow verified raid appearances, independently of Super Max.
-Raichu X/Y, Victreebel, Starmie, Dragonite, Skarmory, Malamar, Falinks, Beedrill,
-Houndoom, and Manectric use the regular Mega profile (9,000 HP) shown during
+Raichu X/Y, Victreebel, Slowbro, Starmie, Dragonite, Skarmory, Malamar, Falinks, Beedrill,
+Houndoom, Sableye, and Manectric use the regular Mega profile (9,000 HP) shown during
 Mega Finale. Their separate `super_max_released` flag preserves current level-4
 attacker boosts, plus moves and full XL eligibility even if the upstream raid
 tag later changes to tier 4. Tags 8/9 remain a fallback for other forms.
