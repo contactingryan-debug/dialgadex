@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {gzipSync, gunzipSync} from 'node:zlib';
+import {buildGameData, pack, unpack, verifyUpdate} from './game-data.mjs';
+import {checkPublished, readPublished, warnings} from './freshness-evidence.mjs';
+import {gmRepo, repository} from './freshness-inputs.mjs';
+import {feeds} from './freshness-model.mjs';
+
+const checked = '2026-12-19T12:00:00Z';
+const date = '2026-12-18T00:00:00Z';
+const now = Date.parse(checked);
+function sample() {
+    const rows = (length, fn) => Array.from({length}, (_, i) => fn(i+1));
+    const move = id => ({id, name:'Move ' + id, type:'Normal', power:10, duration:1000, energy_delta:5});
+    const data = {
+        [feeds[0]]:rows(1450, id => ({id, name:'Form ' + id, form:'Normal', released:true})),
+        [feeds[1]]:[],
+        [feeds[2]]:rows(100, id => id === 1 ? {...move(id), name:'Hidden Power'} : move(id)),
+        [feeds[3]]:rows(260, id => ({...move(id+100), energy_delta:-50}))
+    };
+    return {schema:1, master:{repository:gmRepo, revision:'a'.repeat(40), committedAt:date},
+        resources:{repository, revision:'b'.repeat(40), committedAt:date}, data,
+        coverage:{normal:950, transformed:65, other:410, moves:330, plus:21, learnsets:0}, conflicts:[]};
+}
+
+test('identical inputs produce identical gzip bytes regardless of feed completion order', () => {
+    const payload = sample();
+    const packet = pack(payload);
+    const {digest, ...unpacked} = unpack(packet);
+    assert.match(digest, /^[a-f0-9]{64}$/);
+    assert.deepEqual(unpacked, payload);
+    payload.data = Object.fromEntries(Object.entries(payload.data).reverse());
+    assert.deepEqual(pack(payload),packet);
+});
+
+test('corrupt, incomplete, misattributed and duplicate packets fail before publication', () => {
+    const packet = pack(sample());
+    const changed = JSON.parse(gunzipSync(packet));
+    changed.data[feeds[2]][1].power++;
+    assert.throws(() => unpack(gzipSync(JSON.stringify(changed))), /Invalid battle snapshot/);
+    assert.throws(() => unpack(packet.subarray(0,80)));
+    for (const change of [
+        p => p.master.repository = 'other/repo',
+        p => p.resources.revision = 'main',
+        p => p.schema++,
+        p => p.conflicts = null,
+        p => delete p.data[feeds[1]],
+        p => p.coverage.other = 1,
+        p => p.data[feeds[0]][0].released = 'yes',
+        p => p.data[feeds[2]][1].duration = 0,
+        p => p.data[feeds[3]].push(p.data[feeds[3]][1])
+    ]) {
+        const p = sample();
+        change(p);
+        assert.throws(() => pack(p), /Invalid battle snapshot|duplicate/);
+    }
+});
+
+test('the update guard rejects clock errors, rollbacks, roster loss and shrinking coverage', () => {
+    const prior = sample();
+    verifyUpdate(sample(),prior,now);
+    for (const key of ['master','resources']) for (const bad of ['2026-12-17', '2026-12-21', 'bad']) {
+        const next = sample();
+        next[key].committedAt = bad;
+        assert.throws(() => verifyUpdate(next,prior,now), /source revision/);
+    }
+    const next = sample();
+    next.data[feeds[0]].length -= 40;
+    assert.throws(() => verifyUpdate(next,prior,now), /loss of data/);
+    for (const key of ['normal','other','transformed','moves','plus']) {
+        const incomplete = sample();
+        incomplete.coverage[key] *= .95;
+        assert.throws(() => verifyUpdate(incomplete,prior,now), /coverage/);
+    }
+});
+
+test('only a pinned Game Master can be downloaded and a failed first build cannot publish', async () => {
+    const prior = sample();
+    const options = {
+        revision:async () => prior.master,
+        get:async url => {
+            assert.equal(url, 'https://raw.githubusercontent.com/' + gmRepo + '/' + prior.master.revision + '/GAME_MASTER.json');
+            return Buffer.from('[]');
+        },
+        roster:async () => { throw new Error('Roster unavailable'); }, now
+    };
+    await assert.rejects(buildGameData(null,options), /Roster unavailable/);
+    await assert.rejects(buildGameData(prior,{...options, revision:async () => ({...prior.master,revision:'master'})}),
+        /Unexpected Game Master origin/);
+    await assert.rejects(buildGameData(prior,{...options,roster:async () => ({data:prior.data,manifest:prior.resources})}),
+        /Incomplete Game Master coverage/);
+    assert.deepEqual(prior,sample());
+});
+
+test('freshness checks use the verified published packet and flag a missing or behind primary', async () => {
+    const packet = await readPublished(async (url, headers) => {
+        assert.equal(headers,undefined);
+        assert.equal(url,'https://raw.githubusercontent.com/contactingryan-debug/dialgadex/leaderboard-data/game-data.json.gz');
+        return pack(sample());
+    });
+    const evidence = {ages:[], errors:[], master:{...packet.master,findings:[]},files:{}};
+    checkPublished(evidence, packet, packet.resources, checked);
+    assert.equal(evidence.published.digest,packet.digest);
+    assert.equal(evidence.published.data,undefined);
+    assert.deepEqual(warnings(evidence),[]);
+    evidence.master.revision = 'c'.repeat(40);
+    evidence.files[feeds[2]] = {committedAt:checked};
+    checkPublished(evidence, packet, {...packet.resources,revision:'d'.repeat(40)}, checked);
+    assert.match(warnings(evidence).join(' '),/latest Game Master.*newer DialgaDex/);
+    checkPublished(evidence, null, packet.resources, checked);
+    assert.match(evidence.errors[0],/DialgaDex fallback/);
+});
+
+test('the first push can finish publishing while the independent check starts', async () => {
+    const delays = [];
+    const options = {push:true, wait:ms => delays.push(ms)};
+    const packet = await readPublished(async url => {
+        assert.ok(url.includes('game-data.json.gz?check='));
+        if (!delays.length) throw new Error('First build in progress');
+        return pack(sample());
+    }, options);
+    assert.equal(packet.master.revision, sample().master.revision);
+    assert.deepEqual(delays,[30000]);
+    assert.equal(await readPublished(async () => Buffer.from('broken'), options), null);
+    assert.deepEqual(delays,[30000,30000,60000]);
+});

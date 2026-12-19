@@ -502,6 +502,8 @@
         "super-max-tooltip": "Seules les formes pouvant déjà débloquer le niveau 4 et le bonus XL maximal pour les types correspondants sont en compétition. Avec Non sortis, toutes les formes Méga/Primo/Ultra sont supposées admissibles."
     },
     "data-audit": {
+        "game-master-active": "Données de combat de Game Master · {date} · {revision} · Liste de DialgaDex du {roster}",
+        "data-fallback": "Données de secours de DialgaDex utilisées. La version vérifiée de Game Master est indisponible.",
         "raid-released": "Disponible en raids",
         "super-max-available": "Super Max disponible",
         "raid-unreleased": "Première apparition en raid à venir",
@@ -569,6 +571,7 @@
         "projected-stats": "Statistiques projetées ; valeurs finales de GO non confirmées",
         "game-data-placeholder": "Statistiques du Game Master ; capacités provisoires",
         "upstream-stats": "Données du dépôt source",
+        "held-stats": "Statistiques précédentes ou de secours conservées en attendant la concordance des données de Game Master",
         "scope-preview": "Pokémon non sortis inclus · Aperçu actif",
         "scope-future": "Pokémon non sortis inclus · Données source actuelles",
         "scope-current": "Pokémon sortis uniquement · Données actuelles",

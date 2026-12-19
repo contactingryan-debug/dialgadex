@@ -12,6 +12,9 @@ on:
       - 'data/**'
       - 'lib/jenks.js'
       - 'baseline-tools/refresh-leaderboards.mjs'
+      - 'baseline-tools/game-*.mjs'
+      - 'baseline-tools/freshness-inputs.mjs'
+      - 'baseline-tools/freshness-model.mjs'
       - '.github/workflows/leaderboards.yml'
 
 concurrency: raid-leaderboard-refresh
@@ -34,7 +37,7 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts
         working-directory: baseline-tools
-      - name: Load the last published pair if present
+      - name: Load the last verified data and boards if present
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/boards"
@@ -45,29 +48,37 @@ jobs:
             for mode in attacker mega; do
               git show "$previous:$mode.json.gz" > "$RUNNER_TEMP/boards/$mode.json.gz"
             done
+            if git cat-file -e "$previous:game-data.json.gz" 2>/dev/null; then
+              git show "$previous:game-data.json.gz" > "$RUNNER_TEMP/boards/game-data.json.gz"
+            fi
           fi
           echo "PREVIOUS=$previous" >> "$GITHUB_ENV"
+      - name: Build a verified Game Master snapshot
+        env:
+          FRESHNESS_GITHUB_TOKEN: ${{ github.token }}
+        run: node baseline-tools/game-data.mjs "$RUNNER_TEMP/boards"
       - name: Verify the calculator and replay both snapshots in Chrome
         env:
           CHROME_CHANNEL: chrome
         run: |
           set -euo pipefail
-          node --test baseline-tools/{raid-points,raid-tiers,raid-megas,release-filter,catch-xl}-check.mjs
+          node --test baseline-tools/{raid-points,raid-tiers,raid-megas,release-filter,catch-xl,plus-projections,game-data,game-master-map}-check.mjs
           python3 -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/server.log" 2>&1 &
           server=$!
           trap 'kill "$server"' EXIT
           curl --retry 5 --retry-connrefused --fail --silent http://127.0.0.1:8765/ -o /dev/null
+          FORK_URL=http://127.0.0.1:8765/ GAME_DATA_FILE="$RUNNER_TEMP/boards/game-data.json.gz" node baseline-tools/game-master-browser-check.mjs
           args=()
           if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then args+=(--force); fi
           node baseline-tools/refresh-leaderboards.mjs http://127.0.0.1:8765/ "$RUNNER_TEMP/boards" "${args[@]}"
-      - name: Publish only the two verified files in one fast-forward
+      - name: Publish verified data and both boards together in one fast-forward
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           export GIT_INDEX_FILE="$RUNNER_TEMP/boards.index"
           git read-tree --empty
-          for file in attacker.json.gz mega.json.gz; do
+          for file in game-data.json.gz attacker.json.gz mega.json.gz; do
             blob=$(git hash-object -w "$RUNNER_TEMP/boards/$file")
             git update-index --add --cacheinfo "100644,$blob,$file"
           done
@@ -75,7 +86,7 @@ jobs:
           parents=()
           if [[ -n "$PREVIOUS" ]]; then
             if [[ "$tree" == "$(git rev-parse "$PREVIOUS^{tree}")" ]]; then
-              echo "Both snapshots are current"
+              echo "Game data and both boards are current"
               exit 0
             fi
             parents+=(-p "$PREVIOUS")

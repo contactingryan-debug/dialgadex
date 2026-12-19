@@ -1,0 +1,111 @@
+// Build one deterministic, replayable battle dataset from two immutable revisions.
+// No raw Game Master, news HTML or credentials are included in the public bundle.
+import {readFileSync} from 'node:fs';
+import {readFile, writeFile, mkdir, rename} from 'node:fs/promises';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {gzipSync, gunzipSync} from 'node:zlib';
+import vm from 'node:vm';
+import {digest, download, fileRevision, gmRepo, latest, loadInputs, repository} from './freshness-inputs.mjs';
+import {feeds, model, rules, validate} from './freshness-model.mjs';
+import {mapGameMaster} from './game-master-map.mjs';
+
+const {validSnapshot, url} = vm.runInNewContext(
+    readFileSync(new URL('../scripts/dataload.js', import.meta.url),'utf8') +
+    '\n({validSnapshot:ValidGameSnapshot, url:GAME_DATA_URL});');
+const checksum = payload => digest(JSON.stringify(payload));
+const source = ({repository, revision, committedAt}) => ({repository, revision, committedAt});
+
+export function unpack(bytes) {
+    const {digest: hash, ...payload} = JSON.parse(gunzipSync(bytes, {maxOutputLength: 8 * 1024 * 1024}));
+    if (!validSnapshot(payload) || checksum(payload) !== hash) throw new Error('Invalid battle snapshot');
+    validate(payload.data);
+    return {...payload, digest:hash};
+}
+
+export async function publishedGameData(get = download) {
+    return unpack(await get(url));
+}
+
+export function pack(payload) {
+    // Feed downloads finish in arbitrary order. Keep identical inputs byte-identical.
+    const data = Object.fromEntries(feeds.map(file => [file, payload.data[file]]));
+    const ordered = {...payload, data};
+    const bytes = gzipSync(JSON.stringify({...ordered, digest:checksum(ordered)}), {level:9});
+    unpack(bytes);
+    return bytes;
+}
+
+export function verifyUpdate(candidate, prior, now = Date.now()) {
+    for (const key of ['master','resources']) {
+        const date = Date.parse(candidate[key].committedAt);
+        if (!Number.isFinite(date) || date > now + 300000 || (prior && date < Date.parse(prior[key].committedAt)))
+            throw new Error('Invalid or older source revision for ' + key);
+    }
+    if (!prior) return;
+    for (const file of [feeds[0], feeds[2], feeds[3]]) {
+        if (candidate.data[file].length < prior.data[file].length * .98)
+            throw new Error('Unexpected loss of data in ' + file);
+    }
+    for (const field of ['moves','normal','transformed','other','plus']) {
+        if (candidate.coverage[field] < prior.coverage[field] * .98)
+            throw new Error('Reduced Game Master coverage for ' + field);
+    }
+}
+
+export async function buildGameData(previous, {token, get = download, revision = fileRevision,
+        roster = async () => loadInputs(await latest(token)), now = Date.now()} = {}) {
+    const master = await revision('GAME_MASTER.json', null, token);
+    if (master.repository !== gmRepo || !/^[a-f0-9]{40}$/.test(master.revision))
+        throw new Error('Unexpected Game Master origin');
+    const bytes = await get('https://raw.githubusercontent.com/' + gmRepo + '/' + master.revision + '/GAME_MASTER.json');
+    let base;
+    try {
+        base = await roster();
+    } catch (error) {
+        if (!previous) throw error;
+        // The Game Master can advance during a DialgaDex outage. Keep the last
+        // verified roster and availability flags until upstream recovers.
+        console.warn('::warning::DialgaDex unavailable. Reusing the last verified roster.');
+        base = {manifest: previous.resources, data: previous.data};
+    }
+    if (base.manifest.repository !== repository) throw new Error('Unexpected roster origin');
+    const mapped = mapGameMaster(JSON.parse(bytes), base.data, rules, previous?.data);
+    const candidate = {schema:1, master:source(master), resources:source(base.manifest), ...mapped};
+    verifyUpdate(candidate, previous, now);
+    const packet = pack(candidate);
+    const app = await model(candidate.data);
+    if (app.counts.current.bosses < 100 || app.counts.current.transformations < 50 ||
+        app.counts.preview.bosses < app.counts.current.bosses) throw new Error('Incomplete calculation pools');
+    for (const [key, entry] of app.forms) {
+        const plus = entry.current?.plus;
+        if (!plus) continue;
+        const rule = rules['plus-move-projections.json'].assignments.find(r => r.id + '/' + r.form === key);
+        if (rule?.publishedPower && plus.power > rule.publishedPower)
+            throw new Error('Unreviewed Mega move increase in ' + key);
+    }
+    return packet;
+}
+
+async function main(directory) {
+    if (!directory) throw new Error('Supply an output directory');
+    await mkdir(directory,{recursive:true});
+    const file = join(directory,'game-data.json.gz');
+    let previous;
+    try { previous = unpack(await readFile(file)); }
+    catch (err) { if (err.code !== 'ENOENT') throw err; }
+    const bytes = await buildGameData(previous, {token:process.env.FRESHNESS_GITHUB_TOKEN});
+    const next = unpack(bytes);
+    console.log('Game Master', next.master.revision, 'roster', next.resources.revision,
+        'coverage', next.coverage, 'held for review', next.conflicts.length);
+    if (previous?.digest === next.digest) return;
+    await writeFile(file + '.tmp',bytes);
+    await rename(file + '.tmp',file);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    main(process.argv[2]).catch(error => {
+        console.error('Game data build failed. Existing published bundle is unchanged.',error.message);
+        process.exitCode = 1;
+    });
+}

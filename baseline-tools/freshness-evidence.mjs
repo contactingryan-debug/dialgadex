@@ -3,6 +3,7 @@ import {digest, download, fileRevision, gmRepo} from './freshness-inputs.mjs';
 import {feeds} from './freshness-model.mjs';
 import {articleFacts, compareNews, newsCards, newsURL} from './freshness-news.mjs';
 import {verifyMaster} from './freshness-master.mjs';
+import {publishedGameData} from './game-data.mjs';
 
 const day = 86400000;
 export const staleDays = 14;
@@ -34,7 +35,7 @@ export async function independent(app, ref, checked, {token, get = download, rev
         } catch { errors.push('File history unavailable for ' + file); }
     }
     if (dates.length === feeds.length) latest = dates.sort().at(-1);
-    ages.push(age(dates.length === feeds.length ? 'Game data' : 'Repository (fallback)', latest, checked));
+    ages.push(age(dates.length === feeds.length ? 'DialgaDex feeds' : 'DialgaDex repository (fallback)', latest, checked));
 
     let powers;
     try {
@@ -71,10 +72,38 @@ export async function independent(app, ref, checked, {token, get = download, rev
     return result;
 }
 
+export async function readPublished(get = download, {push = false, wait = pause} = {}) {
+    // The initial import and the check start together on a main push. Allow
+    // the first bundle to arrive without caching a 404 at the visitor URL.
+    for (const delay of push ? [0, 30000, 60000] : [0, 800]) {
+        if (delay) await wait(delay);
+        try { return await publishedGameData(url => get(push ? url + '?check=' + Date.now() : url)); }
+        catch { /* Report an incomplete check if every attempt fails. */ }
+    }
+    return null;
+}
+
+export function checkPublished(evidence, packet, resources, checked) {
+    if (!packet) {
+        evidence.errors.push('Unable to verify the published Game Master snapshot. Compared the DialgaDex fallback.');
+        return;
+    }
+    const {master, digest, coverage, conflicts} = packet;
+    evidence.published = {master, resources:packet.resources, digest, coverage, conflicts,
+        differentMaster: !!evidence.master && master.revision !== evidence.master.revision,
+        differentRoster: feeds.some(file => {
+            const change = evidence.files[file];
+            return change && Date.parse(change.committedAt) > Date.parse(packet.resources.committedAt);
+        }) && packet.resources.revision !== resources.revision};
+    evidence.ages.unshift(age('Published Game Master', master.committedAt, checked));
+}
+
 export function warnings(evidence) {
     const alerts = evidence.ages.filter(a => a.stale).map(a =>
         a.source + ' last updated ' + a.days + ' days ago (' + a.date.slice(0, 10) + '). Check for missing updates.');
     if (evidence.errors.length) alerts.push('Incomplete independent checks. See the report for unavailable sources.');
+    if (evidence.published?.differentMaster) alerts.push('The published snapshot differs from the latest Game Master. Check the refresh run.');
+    if (evidence.published?.differentRoster) alerts.push('A newer DialgaDex roster file is available. Check the refresh run.');
     const n = evidence.master?.findings.length;
     if (n) alerts.push(n === 1 ? 'One Game Master discrepancy needs review.' : n + ' Game Master discrepancies need review.');
     if (evidence.news?.checks.some(item => !['Matched', 'Await release evidence'].includes(item.status)))

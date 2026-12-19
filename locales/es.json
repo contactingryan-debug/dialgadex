@@ -502,6 +502,8 @@
         "super-max-tooltip": "Compiten solo las formas que ya pueden desbloquear el nivel 4 y el máximo bonus XL para tipos coincidentes. Con No lanzados, se supone que todas las formas Mega/Primigenia/Ultra cumplen los requisitos."
     },
     "data-audit": {
+        "game-master-active": "Datos de combate de Game Master · {date} · {revision} · Lista de DialgaDex del {roster}",
+        "data-fallback": "Se usan los datos de respaldo de DialgaDex. La versión verificada de Game Master no está disponible.",
         "raid-released": "Disponible en incursiones",
         "super-max-available": "Super Max disponible",
         "raid-unreleased": "Debut en incursiones pendiente",
@@ -569,6 +571,7 @@
         "projected-stats": "Estadísticas proyectadas; valores finales de GO sin confirmar",
         "game-data-placeholder": "Estadísticas del Game Master; movimientos provisionales",
         "upstream-stats": "Datos del repositorio original",
+        "held-stats": "Se conservan las estadísticas anteriores o de respaldo hasta que coincidan los registros de Game Master",
         "scope-preview": "Incluye no lanzados · Vista previa activa",
         "scope-future": "Incluye no lanzados · Datos originales actuales",
         "scope-current": "Solo lanzados · Datos actuales",

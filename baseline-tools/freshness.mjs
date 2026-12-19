@@ -5,7 +5,7 @@ import {baseline, latest, loadInputs, output, readManifest, ruleHashes} from './
 import {feeds, manifests, model} from './freshness-model.mjs';
 import {compare, impact, powerScenario, watch} from './freshness-diff.mjs';
 import {markdown} from './freshness-report.mjs';
-import {independent, warnings} from './freshness-evidence.mjs';
+import {independent, warnings, readPublished, checkPublished} from './freshness-evidence.mjs';
 
 async function main() {
     const {values} = parseArgs({options: {
@@ -21,8 +21,11 @@ async function main() {
     const to = offline ? readManifest(values.offline) : await latest(process.env.FRESHNESS_GITHUB_TOKEN);
     const prior = await loadInputs(from, {offline});
     const next = from.revision === to.revision && !offline ? prior : await loadInputs(to, {offline});
+    const live = values.independent ? await readPublished(undefined, {push:process.env.GITHUB_EVENT_NAME === 'push'}) : null;
+    const inputs = live?.data ?? next.data;
     const before = await model(prior.data);
-    const after = await model(next.data);
+    const after = await model(inputs);
+    const fallback = live ? await model(next.data) : after;
     const checked = new Date().toISOString();
     const changes = compare(before, after);
     const report = {
@@ -31,11 +34,14 @@ async function main() {
         changedRules: manifests.filter(f => from.sha256[f] !== ruleHashes[f] ||
             (offline && to.sha256[f] !== ruleHashes[f])),
         counts: {before: before.counts, after: after.counts},
-        ...changes, powerCorrections: after.powerCorrections, watch: watch(after, checked.slice(0, 10)),
+        ...changes, powerCorrections: after.powerCorrections, watch: watch(after, checked.slice(0, 10))
+            .filter(n => !fallback.powerCorrections.some(m => m.active && m.key === n.rule && !m.held)),
         rankings: {}, scenarios: [], bossNames: {}
     };
     if (values.independent) {
         report.evidence = await independent(after, next.manifest, checked, {token: process.env.FRESHNESS_GITHUB_TOKEN});
+        checkPublished(report.evidence, live, next.manifest, checked);
+        if (live) report.fallback = {...compare(before, fallback), powerCorrections:fallback.powerCorrections};
         report.warnings = warnings(report.evidence);
     }
     for (const scope of ['impact', 'preview']) {
@@ -44,12 +50,12 @@ async function main() {
         const name = future ? 'Preview' : 'Released';
         console.error('Calculating ' + name + ' Mega XL winners…');
         const a = await before.rank(future);
-        const b = report.changedFeeds.length ? await after.rank(future) : a;
+        const b = changes.forms.length || changes.moves.length ? await after.rank(future) : a;
         report.rankings[name] = impact(a, b);
         if (!future) for (const notice of report.watch.filter(n => n.power)) {
             const current = after.forms.get(notice.key)?.current;
             if (!current?.superMaxPool || current.plus?.status !== 'source') continue;
-            const trial = await model(powerScenario(next.data, notice));
+            const trial = await model(powerScenario(inputs, notice));
             const plus = trial.forms.get(notice.key).current.plus;
             if (plus?.power !== notice.power.published) throw new Error('Unconfirmed power scenario for ' + notice.rule);
             report.scenarios.push({move: notice.rule, ...notice.power, trialLevel4: plus.level4,

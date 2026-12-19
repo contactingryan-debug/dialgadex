@@ -1,4 +1,4 @@
-// Run against this checkout served on loopback. Publish only after BOTH files pass replay.
+// Run against this checkout served on loopback. Replay both boards with the exact candidate.
 import assert from 'node:assert/strict';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {gzipSync, gunzipSync} from 'node:zlib';
@@ -8,6 +8,8 @@ import {chromium} from 'playwright';
 const [base, directory, flag] = process.argv.slice(2);
 assert.equal(new URL(base).hostname, '127.0.0.1');
 await mkdir(directory, {recursive:true});
+const gameData = await readFile(join(directory, 'game-data.json.gz'));
+const candidate = JSON.parse(gunzipSync(gameData));
 const browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || undefined, chromiumSandbox:true});
 try {
     const page = await browser.newPage({locale:'en-US'});
@@ -16,11 +18,15 @@ try {
     let bytes;
     let served = 0;
     await page.route('**/leaderboard-data/*.json.gz', route => {
+        if (route.request().url().endsWith('/game-data.json.gz'))
+            return route.fulfill({status:200, body:gameData, headers:{'Access-Control-Allow-Origin':'*'}});
         served++;
         return route.fulfill({status:bytes ? 200 : 404, body:bytes || '', headers:{'Access-Control-Allow-Origin':'*'}});
     });
     await page.goto(new URL('?faq',base).href,{waitUntil:'domcontentloaded'});
     await page.locator('#faq').waitFor();
+    assert.equal(await page.evaluate(() => jb_data_origin?.kind === 'master' && jb_data_origin.digest),
+        candidate.digest, 'Leaderboard did not use the verified Game Master candidate');
     await page.evaluate(() => {
         window.starts = 0;
         window.Worker = class extends Worker {

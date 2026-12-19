@@ -47,11 +47,18 @@ function rankSummary(rows, names) {
     return [result, ...notes].join('\n');
 }
 
-function sourceSummary({ages, errors, master, news, threshold}, link) {
+function sourceSummary({ages, errors, master, news, threshold, published}, link) {
     const rows = ['## Independent checks', '',
-        'A warning appears after ' + threshold + ' full days without updates. Game data uses the newest change across the four files.', '',
+        'A warning appears after ' + threshold + ' full days without updates. DialgaDex age uses the newest change across its four files.', '',
         table(['Source', 'Updated (UTC)', 'Days old', 'Age check'],
             ages.map(a => [a.source, a.date.slice(0,10), a.days, a.stale ? 'Stale' : 'Within threshold']))];
+    if (published) {
+        const c = published.coverage;
+        rows.push('### Published battle data', '',
+            'Game Master ' + link(published.master) + ' with the DialgaDex roster at ' + link(published.resources) + '.', '',
+            (c.normal + c.transformed + c.other) + ' released forms, ' + c.moves + ' PvE moves and ' + c.plus + ' assigned +moves mapped.', '',
+            table(['Record', 'Held for review'], published.conflicts.map(c => [c.key, c.reason])));
+    }
     if (errors.length) rows.push('**Incomplete verification**', '', ...errors.map(e => '- ' + text(e)), '');
     if (master) {
         rows.push('### Game Master · ' + link(master), '',
@@ -90,9 +97,13 @@ export function markdown(report) {
     const effects = forms.filter(f => [...Object.keys(f.current), ...Object.keys(f.preview)].some(k => k !== 'tier') ||
         Math.max(f.source.raid_tier?.before || 0, f.source.raid_tier?.after || 0) >= 4);
     const lines = ['# PalkiaDex · What changed', '',
-        `${offline ? 'Offline replay' : 'Upstream check'} on ${checked}  `,
+        `${offline ? 'Offline replay' : 'Data check'} on ${checked}  `,
+        'DialgaDex baseline and latest roster  ',
         `${from.committedAt.slice(0,10)} ${link(from)} → ${to.committedAt.slice(0,10)} ${link(to)}`, '',
-        `${report.changedFeeds.length} of 4 feeds changed. ${forms.length} form records and ${moves.length} move definitions differ.`, '',
+        `${report.changedFeeds.length} of 4 feeds changed. ` +
+            (report.evidence?.published ? 'The published Game Master snapshot' : 'The DialgaDex input') +
+            ` differs from the baseline for ${forms.length} form${forms.length === 1 ? '' : 's'} and ` +
+            `${moves.length} move${moves.length === 1 ? '' : 's'}.`, '',
         'Both snapshots use the current checkout’s rules. Source flags and scheduled dates alone do not confirm a live release. No rules or release flags were edited.', ''];
     if (report.warnings?.length) lines.push(...report.warnings.map(w => '- **' + text(w) + '**'), '');
     if (report.changedRules.length) lines.push('**Review changed local rules** · ' + report.changedRules.join(', '), '');
@@ -105,9 +116,11 @@ export function markdown(report) {
             ['With preview', scope(counts.before.preview), scope(counts.after.preview)]
         ]),
         'Move power is shown before scaling and at Mega level 4 (L4). Attacker level is separate.', '',
-        ...(report.powerCorrections?.length ? [table(['Move', 'Upstream base', 'Site base', 'Mega L4', 'Correction'],
+        ...(report.powerCorrections?.length ? [table(['Move', 'Input base', 'Site base', 'Mega L4', 'Correction'],
             report.powerCorrections.map(m => [m.name, m.source ?? 'Missing', m.base ?? '—', m.level4 ?? '—',
-                m.active ? 'Applied' : 'Inactive']))] : []),
+                m.active ? 'Applied' : m.source === m.target ? 'Already matches' : 'Inactive']))] : []),
+        ...(report.fallback?.powerCorrections.length ? [table(['DialgaDex fallback', 'Input base', 'Site base', 'Mega L4'],
+            report.fallback.powerCorrections.map(m => [m.name, m.source ?? 'Missing', m.base ?? '—', m.level4 ?? '—']))] : []),
         table(['Form', 'Released results', 'Projection and preview'], effects.map(f =>
             [label(f), fields(f.current) || 'Unchanged', fields(f.preview) || 'Unchanged'])),
         '## Local corrections and release reviews', '',

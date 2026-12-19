@@ -217,6 +217,34 @@ level. Unreleased also applies the existing forecast +moves and +2 level
 rule, once; placeholder forms and boss-only Eternamax remain excluded. Expanded
 breakdowns show the effective attacker level and clickable move assumptions.
 
+### Battle data and fallback
+
+Every day at **6 AM and 6 PM Pacific**, the leaderboard job resolves a
+specific [Game Master revision](https://github.com/alexelgt/game_masters)
+and imports base stats, types, ordinary PvE move definitions and verified
+Mega +moves for matching Pokémon. It matches IDs, forms and move identities
+before changing the data. Conflicting stats keep the last verified values
+or the roster values on the first import. **Data Audit** shows the source,
+revision and any retained stats.
+
+The [DialgaDex resources](https://github.com/mgrann03/pokemon-resources)
+still supply the roster, names, release flags, raid profiles, legacy moves
+and announced records. Existing local reviews still apply. An extra regular
+move needs a matching entry in the Game Master and a reviewed
+`permanentLearnsets` entry in `data/audit-overrides.json` with `id`, `form`
+and `fm` or `cm`. A new template alone cannot release a Pokémon or grant a move.
+The importer ignores event bonuses and PvP templates. Reviewed +move powers
+stay capped at their permanent base on either source. The calculator applies
+the selected Mega level once.
+
+The site requests one compressed file, `game-data.json.gz`, from the
+`leaderboard-data` branch. It checks the source revisions, schema, coverage
+and SHA-256 digest. An unavailable, invalid or timed-out file, or missing
+browser support, switches the whole load to the four DialgaDex inputs.
+During a DialgaDex outage, the next import can still use a newer Game Master
+with the previous verified roster. A failed Game Master import leaves the
+last verified files in place.
+
 ### Saved raid leaderboards
 
 The default Attacker and Mega views load compressed matchup data from the
@@ -231,13 +259,22 @@ the same scoring code.
 daylight saving changes. GitHub may delay scheduled runs. Input changes trigger
 a rebuild. Changes to calculation scripts or data on main and manual runs
 force regeneration. Use Actions → Refresh raid leaderboards → Run workflow
-on main for a manual refresh. Both files must replay successfully before a
-single commit publishes them. A failed check leaves the previous pair intact.
+on main for a manual refresh. Both boards must replay against the candidate
+battle data before a single commit publishes all three files. A failed check
+leaves the previous files intact.
 The workflow uses the standard hosted Linux runner and does not publish Pages.
 
 To verify locally, install the baseline tools and Chromium as below. Serve
-the repository root on loopback and run
-`node baseline-tools/refresh-leaderboards.mjs http://127.0.0.1:8765/ baseline-tools/results/boards --force`.
+the repository root on port 8765 and run the following from the repository root.
+
+```sh
+npm --prefix baseline-tools run check:game-data
+boards=baseline-tools/results/boards
+node baseline-tools/game-data.mjs "$boards"
+FORK_URL=http://127.0.0.1:8765/ GAME_DATA_FILE="$boards/game-data.json.gz" node baseline-tools/game-master-browser-check.mjs
+node baseline-tools/refresh-leaderboards.mjs http://127.0.0.1:8765/ "$boards" --force
+```
+
 Repeat without `--force` to test reuse. Set `CHROME_CHANNEL=chrome` for installed
 Chrome. Run `python3 tools/update-assets.py` after changing calculator sources.
 
@@ -291,17 +328,17 @@ controls attacker eligibility independently of general raid eligibility. The
 audit distinguishes verified/announced raids, unverified upstream tags, and
 future projections. A tag on an unreleased form is not evidence of a real raid.
 
-Upstream resources remain live. Narrow corrections and source links live in
-[`data/audit-overrides.json`](data/audit-overrides.json), while raw upstream
-records remain inspectable. This pass adds the missing tier-5 tags for Armored
+Data Audit links to the input revisions. Narrow corrections and source links
+live in [`data/audit-overrides.json`](data/audit-overrides.json). The rules
+add the missing tier-5 tags for Armored
 Mewtwo, Solgaleo, and Lunala
 and updates Minior's Meteor/Green release flags. Core forms are excluded from
 raid calculations because their transformation is currently restricted to
 non-raid battles. Future placeholder learnsets are excluded in both release
 modes, while genuine released Splash/Struggle learnsets remain usable.
 
-Most availability and raid-tag updates arrive automatically from the live main
-resource feed. If a confirmed release still exists only in the announced feed,
+Most availability and raid-tag updates arrive during the twice-daily roster
+refresh. If a confirmed release still exists only in the announced feed,
 an explicitly verified release review can admit that complete upstream record
 to current calculations, independently of Data Preview. This currently covers
 the Super Mega debuts of Chandelure on October 31 and Clefable on November 28,
@@ -330,7 +367,10 @@ template, worker, locale, and correction-manifest content versions.
 is scheduled for **6:15 AM and 6:15 PM Pacific** and runs on relevant changes
 to `main`. You can also choose **Run workflow** on `main`. Open a run for the
 comparison summary or download its Markdown and JSON reports for 14 days.
-The check reviews both Mega XL pools independently of leaderboard refreshes.
+The check reads the published battle data and compares both Mega XL pools
+with the accepted baseline. It flags a missing snapshot, a different Game
+Master revision or newer roster data. It checks the fallback separately and
+labels a comparison based on the fallback when the snapshot is unavailable.
 It never edits game data, saved rankings or the accepted baseline.
 
 The job posts warnings in GitHub Actions and the report. It flags **14 full
@@ -477,8 +517,9 @@ access, so it leaves the system clipboard untouched.
 
 Results are written to `baseline-tools/results/baseline-results.json`.
 Matching settings and input-data hashes are required before numerical parity
-can pass. The engine comparison restores identical upstream records on the
-fork; local corrections and eligibility changes have separate audit checks.
+can pass. The engine comparison selects the DialgaDex fallback and restores
+identical upstream records on the fork. The refresh job tests the Game Master
+path, recovery from invalid data and replay of both boards separately.
 Empty, missing, and nonfinite counter results fail the check.
 The sites load live resource data, which can change independently of the code;
 the report identifies the particular input version tested.

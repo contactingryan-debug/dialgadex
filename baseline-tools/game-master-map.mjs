@@ -1,0 +1,205 @@
+// Import only the PvE fields of existing records. Availability, raid profiles,
+// display IDs, preview records and manually reviewed projections have separate owners.
+import {feeds, validate} from './freshness-model.mjs';
+
+const [roster, , fast, charged] = feeds;
+const formKey = p => p.id + '/' + p.form.toUpperCase();
+const normalize = s => s.replace('♀', 'FEMALE').replace('♂', 'MALE').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const types = 'Bug Dark Dragon Electric Fairy Fighting Fire Flying Ghost Grass Ground Ice Normal Poison Psychic Rock Steel Water'.split(' ');
+const transform = {MEGA:'Mega', MEGA_X:'Mega', MEGA_Y:'MegaY', MEGA_Z:'MegaZ', PRIMAL:'Mega'};
+const statKeys = ['baseAttack', 'baseDefense', 'baseStamina'];
+
+function gameType(value) {
+    const result = types.find(t => 'POKEMON_TYPE_' + t.toUpperCase() === value);
+    if (!result) throw new Error('Unknown Game Master type');
+    return result;
+}
+
+function put(map, key, entry) {
+    if (map.has(key)) throw new Error('Duplicate Game Master identity ' + key);
+    map.set(key, entry);
+}
+
+function index(records) {
+    if (!Array.isArray(records)) throw new Error('Missing Game Master records');
+    const pokemon = new Map(), moves = new Map(), specials = new Map();
+    const seen = new Set();
+    const add = (id, form, item) => {
+        const key = formKey({id, form});
+        if (!pokemon.has(key)) pokemon.set(key, []);
+        pokemon.get(key).push(item);
+    };
+    for (const record of records) {
+        const {templateId, pokemonSettings: p, moveSettings: move} = record.data;
+        if (typeof templateId !== 'string' || !templateId || (record.templateId && record.templateId !== templateId))
+            throw new Error('Malformed Game Master template');
+        const ordinary = /^V(\d+)_MOVE_(.+)$/.exec(templateId);
+        const special = /^VM_MOVE_TEMP_EVOLUTION_(MEGA(?:_[XYZ])?)_V(\d+)_POKEMON_(.+)$/.exec(templateId);
+        if (ordinary) {
+            if (!move || (move.movementId !== ordinary[2] && move.movementId !== Number(ordinary[1])))
+                throw new Error('Invalid PvE move identity ' + templateId);
+            put(moves, Number(ordinary[1]), {...move, code:ordinary[2]});
+        } else if (special) {
+            if (!move || 'VM_MOVE_' + move.movementId !== templateId)
+                throw new Error('Invalid Mega move identity ' + templateId);
+            put(specials, formKey({id:+special[2], form:transform[special[1]]}), move);
+        }
+        const match = /^V(\d+)_POKEMON_(.+)$/.exec(templateId);
+        if (!match || !p) continue;
+        if (!p.pokemonId || seen.has(templateId)) throw new Error('Invalid Pokémon template ' + templateId);
+        seen.add(templateId);
+        const id = +match[1], name = p.pokemonId;
+        // Nidoran uses gender-specific species IDs but a shared NIDORAN template name.
+        const species = name.replace(/^NIDORAN_(FEMALE|MALE)$/, 'NIDORAN');
+        if (match[2] !== (p.form || species)) throw new Error('Mismatched form identity ' + templateId);
+        const form = p.form?.startsWith(name + '_') ? p.form.slice(name.length + 1) : p.form || 'Normal';
+        add(id, form, {name, raw:p, stats:p.stats, primary:p.type, secondary:p.type2});
+        for (const evo of p.tempEvoOverrides || []) {
+            const mode = evo.tempEvoId?.replace(/^TEMP_EVOLUTION_/, '');
+            if (Object.hasOwn(transform, mode)) add(id, transform[mode], {
+                name, mode, raw:p, stats:evo.stats, primary:evo.typeOverride1, secondary:evo.typeOverride2,
+                special:evo.specialMove
+            });
+        }
+    }
+    return {pokemon, moves, specials};
+}
+
+function copyMove(m, g, isFast) {
+    const fields = {power:g.power ?? 0, duration:g.durationMs, energy_delta:g.energyDelta ?? 0,
+        damage_window_start:g.damageWindowStartMs ?? 0, damage_window_end:g.damageWindowEndMs ?? 0};
+    if (!Object.values(fields).every(Number.isSafeInteger) || fields.duration <= 0 || fields.duration > 60000
+        || fields.power < 0 || fields.power > 10000 || (m.power > 0 && !fields.power)
+        || Math.abs(fields.energy_delta) > 100 || (m.energy_delta !== 0 && !fields.energy_delta)
+        || (fields.energy_delta !== m.energy_delta && (isFast ? fields.energy_delta < 0 : fields.energy_delta > 0))
+        || fields.damage_window_start < 0 || fields.damage_window_end < 0
+        // Thunder Punch has historically had reversed windows in both inputs.
+        || (fields.damage_window_end < fields.damage_window_start
+            && (fields.damage_window_start !== m.damage_window_start || fields.damage_window_end !== m.damage_window_end)))
+        throw new Error('Invalid PvE move fields for ' + m.name);
+    const type = gameType(g.pokemonType);
+    // All Hidden Power variants share one PvE ID, but each has its own local type.
+    if (!m.name.startsWith('Hidden Power ')) m.type = type;
+    Object.assign(m, fields);
+}
+
+// Preserve legacy moves, special unlocks and availability windows. A new regular
+// move needs an explicit permanent review and agreement across every GM alias.
+function addReviewedMoves(p, entries, review, byName) {
+    let additions = 0;
+    for (const [field, pool] of [['fm','quickMoves'], ['cm','cinematicMoves']]) {
+        for (const name of review?.[field] || []) {
+            const movement = byName.get(field + '/' + name);
+            if (!movement || !p[field]?.length || p[field].includes(name) || p['elite_' + field]?.includes(name)) continue;
+            if (entries.every(e => e.raw[pool]?.includes(movement))) {
+                p[field] = [...p[field], name];
+                additions++;
+            }
+        }
+    }
+    return additions;
+}
+
+export function mapGameMaster(records, data, rules, previous) {
+    validate(data);
+    const gm = index(records);
+    const out = structuredClone(data);
+    const coverage = {normal:0, transformed:0, other:0, moves:0, plus:0, learnsets:0};
+    const conflicts = [];
+    const old = new Map((previous?.[roster] || []).map(p => [formKey(p), p]));
+    const oldMoves = new Map((previous?.[charged] || []).map(m => [m.name, m]));
+    const reviewed = rules['plus-move-projections.json'].assignments;
+    const learnsets = new Map((rules['audit-overrides.json'].permanentLearnsets || []).map(p => [formKey(p), p]));
+    const byName = new Map(), specialMoves = new Map(), ceilings = new Map();
+    const allIds = new Set(), matched = new Set();
+    for (const file of [fast, charged]) for (const m of out[file]) {
+        if (m.mega_temp) {
+            specialMoves.set(m.name, m);
+            const prior = oldMoves.get(m.name);
+            const fallback = prior?.mega_temp && prior.type === m.type ? prior.power : m.power;
+            const candidates = reviewed.filter(r => r.move === m.name && r.type === m.type && !r.hypothesis);
+            ceilings.set(m.name, candidates.length === 1 ? candidates[0].publishedPower ?? fallback : fallback);
+            continue;
+        }
+        allIds.add(m.id);
+        const g = gm.moves.get(m.id);
+        const name = m.name.startsWith('Hidden Power ') ? 'Hidden Power' : m.name.replace(/^Vise Grip$/, 'Vice Grip');
+        if (!g || normalize(g.code.replace(/_FAST$/, '')) !== normalize(name)) {
+            conflicts.push({key:m.name, reason:'No matching PvE move identity'});
+            continue;
+        }
+        copyMove(m, g, file === fast);
+        byName.set((file === fast ? 'fm/' : 'cm/') + m.name, g.movementId);
+        matched.add(m.id);
+    }
+    coverage.moves = matched.size;
+
+    let released = 0, found = 0, expectedPlus = 0;
+    const assigned = new Set();
+    for (const p of out[roster]) {
+        if (!p.released) continue;
+        released++;
+        const key = formKey(p), entries = gm.pokemon.get(key);
+        const species = p.name.replace(/^(Mega|Primal) /, '').replace(/ [XYZ]$/, '');
+        if (!entries || !entries.every(e => normalize(e.name) === normalize(species))) {
+            conflicts.push({key, field:'stats', reason:'No matching Game Master form'});
+            continue;
+        }
+        found++;
+        const variants = entries.map(e => {
+            const stats = statKeys.map(k => e.stats?.[k]);
+            if (!stats.every(n => Number.isSafeInteger(n) && n > 0 && n < 2000))
+                throw new Error('Invalid Game Master stats for ' + key);
+            const types = [gameType(e.primary)];
+            if (e.secondary) types.push(gameType(e.secondary));
+            return {stats, types};
+        });
+        if (new Set(variants.map(v => JSON.stringify(v))).size !== 1) {
+            const prior = old.get(key);
+            if (prior?.released && prior.name === p.name) {
+                p.stats = structuredClone(prior.stats);
+                p.types = [...prior.types];
+            }
+            conflicts.push({key, field:'stats', reason:'Conflicting Game Master stats or types'});
+            continue;
+        }
+        const first = variants[0];
+        p.stats = {...p.stats};
+        statKeys.forEach((k,i) => p.stats[k] = first.stats[i]);
+        p.types = first.types;
+        coverage[entries[0].mode ? 'transformed' : p.form === 'Normal' ? 'normal' : 'other']++;
+        coverage.learnsets += addReviewedMoves(p, entries, learnsets.get(key), byName);
+
+        for (const name of p.temp_cm || []) {
+            const m = specialMoves.get(name);
+            const g = gm.specials.get(key);
+            const rule = reviewed.find(r => formKey(r) === key && r.move === name && !r.hypothesis);
+            if (m && rule) expectedPlus++;
+            const parent = out[charged].find(x => x.name === rule?.baseMove && x.type === rule?.type);
+            const parentEffect = gm.moves.get(parent?.id)?.vfxName;
+            if (!m || !g || !rule || m.type !== rule.type || gameType(g.pokemonType) !== rule.type
+                || !entries.every(e => e.special === g.movementId) || !parentEffect || g.vfxName !== parentEffect) {
+                conflicts.push({key, reason:'Unverified Mega move assignment'});
+                continue;
+            }
+            if (assigned.has(name)) throw new Error('Ambiguous Mega move ' + name);
+            assigned.add(name);
+            copyMove(m, g, false);
+            coverage.plus++;
+        }
+    }
+    // Even when a mapping is missing, an unreviewed power increase is not
+    // evidence for a permanent change to a previously served +move.
+    for (const [name, m] of specialMoves) {
+        const limit = ceilings.get(name);
+        if (m.power > limit) {
+            m.power = limit;
+            conflicts.push({key:name, reason:'Higher Mega move power held for permanent review'});
+        }
+    }
+    if (!released || !allIds.size || matched.size < .98 * allIds.size
+        || found < .98 * released || coverage.plus < .98 * expectedPlus
+        || (specialMoves.size && !gm.specials.size))
+        throw new Error('Incomplete Game Master coverage');
+    return {data:out, coverage, conflicts};
+}

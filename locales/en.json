@@ -502,6 +502,8 @@
         "super-max-tooltip": "Only compete with forms that currently unlock level 4 and the full matching-type XL boost. With Unreleased on, all Mega/Primal/Ultra forms are assumed to qualify."
     },
     "data-audit": {
+        "game-master-active": "Battle data from Game Master · {date} · {revision} · DialgaDex roster from {roster}",
+        "data-fallback": "Using DialgaDex fallback data. The verified Game Master snapshot is unavailable.",
         "raid-released": "Released in raids",
         "super-max-available": "Super Max available",
         "raid-unreleased": "Raid debut unreleased",
@@ -569,6 +571,7 @@
         "projected-stats": "Projected stats; final GO values unconfirmed",
         "game-data-placeholder": "Game Master stats; placeholder moves",
         "upstream-stats": "Upstream resource dataset",
+        "held-stats": "Previous or fallback stats retained until Game Master records agree",
         "scope-preview": "Unreleased included · Data Preview on",
         "scope-future": "Unreleased included · Current source data",
         "scope-current": "Released only · Current data",

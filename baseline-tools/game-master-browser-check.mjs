@@ -1,0 +1,126 @@
+// Replay a candidate in isolated browser contexts. No fixture is served to real users.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {gzipSync, gunzipSync} from 'node:zlib';
+import {chromium} from 'playwright';
+
+const {FORK_URL, GAME_DATA_FILE, CHROME_CHANNEL} = process.env;
+if (!FORK_URL || !GAME_DATA_FILE) throw new Error('FORK_URL and GAME_DATA_FILE are required.');
+const start = new URL('?audit&q=36', FORK_URL);
+const primary = 'https://raw.githubusercontent.com/contactingryan-debug/dialgadex/leaderboard-data/game-data.json.gz';
+const feeds = ['pogo_pkm.min.json', 'pogo_pkm_manual_announced.json', 'pogo_fm.json', 'pogo_cm.json'];
+const backup = 'https://raw.githubusercontent.com/mgrann03/pokemon-resources/main/';
+const cdn = 'https://pokemon-resources.mgrann03.workers.dev/';
+const headers = {'Access-Control-Allow-Origin':'*'};
+const candidate = readFileSync(GAME_DATA_FILE);
+const {digest, ...payload} = JSON.parse(gunzipSync(candidate));
+const checksum = content => createHash('sha256').update(JSON.stringify(content)).digest('hex');
+assert.equal(digest, checksum(payload), 'Invalid candidate checksum');
+const pack = body => gzipSync(JSON.stringify({...body, digest:checksum(body)}));
+const ordinary = data => data['pogo_cm.json'].find(m => m.name === 'Moonblast');
+
+// Different ordinary powers prove which data reached the calculator. Both paths
+// must strip temporary power and keep an announced form out of released raids.
+function fixture(power) {
+    const data = structuredClone(payload.data);
+    ordinary(data).power = power;
+    data['pogo_cm.json'].find(m => m.name === 'Moonblast+').power = 192;
+    const form = p => p.id === 248 && p.form === 'Mega';
+    const boss = data['pogo_pkm.min.json'].find(form);
+    boss.released = false;
+    boss.raid_tier = 0; // Only the announced patch can make this a preview boss.
+    const announced = data['pogo_pkm_manual_announced.json'].filter(p => !form(p));
+    announced.push({...boss, released:true, raid_released:true, raid_tier:4});
+    data['pogo_pkm_manual_announced.json'] = announced;
+    return data;
+}
+const changed = {...payload, data:fixture(119)};
+const fallback = fixture(121);
+const cases = [
+    ['verified candidate', candidate, 'master', ordinary(payload.data).power],
+    ['changed primary', pack(changed), 'master', 119],
+    ['missing primary', null, 'fallback', 121],
+    ['GitHub offline', null, 'fallback', 121],
+    ['truncated gzip', candidate.subarray(0, 128), 'fallback', 121],
+    ['bad digest', gzipSync(JSON.stringify({...changed, digest})), 'fallback', 121],
+    ['unexpected repository', pack({...changed, master:{...payload.master, repository:'other/repository'}}), 'fallback', 121],
+    ['invalid provenance', pack({...changed, conflicts:null}), 'fallback', 121],
+    ['partial coverage', pack({...changed, coverage:{...changed.coverage, normal:1}}), 'fallback', 121],
+    ['incomplete data', pack({...changed, data:{...changed.data, 'pogo_fm.json':[]}}), 'fallback', 121],
+    ['timeout', null, 'fallback', 121]
+];
+
+const browser = await chromium.launch({channel:CHROME_CHANNEL || undefined, chromiumSandbox:true});
+try {
+    for (const [name, body, kind, power] of cases) {
+        const page = await browser.newPage({locale:'en-US', viewport:{width:360,height:780}, serviceWorkers:'block'});
+        const errors = [], requests = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.route('**/*', route => {
+            const url = new URL(route.request().url());
+            if (url.origin + url.pathname === primary) {
+                requests.push('master');
+                if (name === 'timeout') return; // Hold until the loader gives up.
+                if (name === 'GitHub offline') return route.abort();
+                return route.fulfill({headers, status:body ? 200 : 404, body:body || ''});
+            }
+            const file = url.pathname.split('/').at(-1);
+            if (feeds.includes(file)) {
+                requests.push(url.origin + url.pathname);
+                if (name === 'GitHub offline' && url.origin + url.pathname === backup + file) return route.abort();
+                return route.fulfill({headers, json:fallback[file]});
+            }
+            if (url.origin === start.origin) return route.continue();
+            return route.abort(); // No external assets or API calls are needed.
+        });
+        await page.goto(start.href, {waitUntil:'domcontentloaded'});
+        const status = page.locator('#audit-source');
+        await status.waitFor({state:'visible', timeout:15000});
+        const label = await status.innerText();
+        if (kind === 'master') {
+            assert.match(label, /Game Master/i, name);
+            assert.ok(label.includes(payload.master.revision.slice(0, 7)), name);
+            assert.ok(label.includes(payload.master.committedAt.slice(0, 10)), name);
+        } else assert.match(label, /DialgaDex fallback/i, name);
+        assert.equal(requests[0], 'master', name);
+        const expected = kind === 'master' ? [] : feeds.map(file => backup + file);
+        if (name === 'GitHub offline') expected.push(...feeds.map(file => cdn + file));
+        assert.deepEqual(requests.slice(1).sort(), expected.sort(), name);
+        const result = await page.evaluate(() => {
+            const form = p => p.id === 248 && p.form === 'Mega';
+            const eligible = future => IsPokemonCalculationEligible(GetCalculationPokemon(future).find(form), future);
+            const boss = future => GetRaidBosses(null, null, future).some(form);
+            const plus = FindChargedMove('Moonblast+');
+            const snapshot = GetRaidLeaderboardSnapshot();
+            const raw = jb_source_cm.find(m => m.name === 'Moonblast+');
+            SetIncludeUnreleased(true);
+            const preview = [eligible(true), boss(true), eligible(false), boss(false)];
+            SetIncludeUnreleased(false);
+            return {
+                kind:jb_data_origin.kind, power:FindChargedMove('Moonblast').power,
+                raw:raw.power, base:plus.power, effective:Math.round(ProcessPower(plus)),
+                worker:snapshot.chargedMoves.find(m => m.name === 'Moonblast+').power,
+                preview, current:[eligible(false), boss(false)],
+                overflow:document.documentElement.scrollWidth > innerWidth + 1
+            };
+        });
+        assert.equal(result.kind, kind, name);
+        assert.equal(result.power, power, name);
+        assert.equal(result.overflow, false, name);
+        assert.equal(result.worker, result.base, name);
+        assert.equal(result.base, Math.min(result.raw,160), name);
+        if (body !== candidate) {
+            assert.equal(result.raw, 192, name);
+            assert.equal(result.base, 160, name);
+            assert.equal(result.effective, 208, name);
+            assert.deepEqual(result.preview, [true,true,false,false], name);
+            assert.deepEqual(result.current, [false,false], name);
+        }
+        assert.deepEqual(errors, [], name);
+        await page.close();
+        console.log('Game data check passed:', name);
+    }
+} finally {
+    await browser.close();
+}

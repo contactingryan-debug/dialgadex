@@ -470,3 +470,14 @@ The calculation formulas and upstream data sources are unchanged.
 - Protect reviewed +move bases from higher event values before Mega scaling.
   Record official raid powers for Slowbro, Glalie and Froslass without
   changing release flags or the native scoring formulas.
+
+## December 19, 2026 — Game Master battle data
+
+- Import verified Game Master stats, types and PvE moves twice daily. Keep
+  DialgaDex roster and availability rules, reviewed base powers and the
+  existing Mega level calculation. Flag ambiguous matches for review.
+- Publish one verified battle dataset with the two replayed leaderboards.
+  Retain the previous files on failure and load DialgaDex in the browser
+  if the battle file is unavailable or invalid.
+- Show provenance in Data Audit and compare published data, the upstream
+  Game Master, the DialgaDex fallback and official news in the freshness report.

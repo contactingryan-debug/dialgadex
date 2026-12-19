@@ -6,7 +6,7 @@ const POGO_PNGS_PATH = "graphics/pogo-256/"
 const SHINY_POGO_PNGS_PATH = "graphics/pogo-shiny-256/"
 const ICONS_URL = CDN_URL + "graphics/pokemonicons-sheet.png";
 
-const LOADING_MAX_VAL = 8; // max number of files that need to be loaded
+const LOADING_MAX_VAL = 5; // four local files plus one complete battle dataset
 let loading_val = 0; // number of files loaded so far
 
 // jb json objects
@@ -17,79 +17,93 @@ const CATCH_XL_URL = 'data/catch-xl-profiles.json?v=ebb12b28669b';
 const PLUS_PREDICTIONS_URL = 'data/plus-move-projections.json?v=020149956aa7';
 const AUDIT_MANIFEST_URL = 'data/audit-overrides.json?v=6df0662216e0';
 
-/**
- * Load JSONs from resource repo
- */
-async function LoadJSONData() {
-    let jsonLoadReqs = [];
-    
-    jsonLoadReqs.push(FetchJSON("locales/pokedata/en.json", null,
-        (json) => {
-            jb_names = json.species;
-            IncreaseLoadingVal();
-        })
-    );
-    jsonLoadReqs.push(FetchJSONPokeData("pogo_pkm.min.json",
-        function(response) {
-            jb_source_pkm = structuredClone(response);
-            jb_pkm = response;
-            jb_max_id = jb_pkm.at(-1).id;
+// The refresh job publishes one complete, checked battle dataset beside both boards.
+const GAME_DATA_URL = 'https://raw.githubusercontent.com/contactingryan-debug/dialgadex/leaderboard-data/game-data.json.gz';
+const BATTLE_FILES = ['pogo_pkm.min.json', 'pogo_pkm_manual_announced.json', 'pogo_fm.json', 'pogo_cm.json'];
+let jb_data_origin = null;
 
-            // Only use active forms
-            jb_pkm = jb_pkm.filter((item) => {
-                return GetPokemonForms(item.id).includes(item.form);
-            });
-            IncreaseLoadingVal();
-        })
-    );
-    jsonLoadReqs.push(FetchJSONPokeData("pogo_fm.json",
-        function(response) { 
-            jb_fm = response; 
-            jb_fm.find(e => e.name=="Hidden Power").type = "None"; // Make non-specific Hidden Power typeless
-            IncreaseLoadingVal();
-        })
-    );
-    jsonLoadReqs.push(FetchJSONPokeData("pogo_cm.json",
-        function(response) { 
-            jb_source_cm = response;
-            IncreaseLoadingVal();
-        })
-    );
-    jsonLoadReqs.push(FetchJSONPokeData("pogo_pkm_manual_announced.json",
-        function(response) { 
-            jb_spec = response;
-            IncreaseLoadingVal();
-        })
-    );
-    jsonLoadReqs.push(FetchJSON(AUDIT_MANIFEST_URL, null, json => {
-        jb_audit_manifest = json;
-        IncreaseLoadingVal();
-    }));
-    jsonLoadReqs.push(FetchJSON(PLUS_PREDICTIONS_URL, null, json => {
-        jb_plus_predictions = json;
-        IncreaseLoadingVal();
-    }));
-    jsonLoadReqs.push(FetchJSON(CATCH_XL_URL, null, json => {
-        jb_catch_profiles = json;
-        IncreaseLoadingVal();
-    }));
+function ValidGameSnapshot(payload) {
+    const {master, resources, data, coverage, conflicts} = payload;
+    const pinned = (ref, repo) => ref?.repository === repo && /^[0-9a-f]{40}$/.test(ref.revision)
+        && typeof ref.committedAt === 'string' && Number.isFinite(Date.parse(ref.committedAt));
+    const minimum = {normal:800, transformed:50, other:300, moves:300, plus:15};
+    if (payload.schema !== 1 || !pinned(master, 'alexelgt/game_masters')
+            || !pinned(resources, 'mgrann03/pokemon-resources') || !data
+            || !BATTLE_FILES.every(file => Array.isArray(data[file]))
+            || !Object.keys(minimum).every(k => Number.isSafeInteger(coverage?.[k]) && coverage[k] >= minimum[k])
+            || !Array.isArray(conflicts) || !conflicts.every(c => typeof c?.key === 'string' && typeof c.reason === 'string'))
+        return false;
+    const [roster, preview, fast, charged] = BATTLE_FILES.map(file => data[file]);
+    const validId = entry => Number.isSafeInteger(entry.id) && entry.id > 0 && typeof entry.name === 'string' && entry.name.trim();
+    const validForm = p => validId(p) && typeof p.form === 'string' && p.form.trim();
+    const validMove = m => validId(m) && typeof m.type === 'string' &&
+        [m.power, m.duration, m.energy_delta].every(Number.isFinite) && m.power >= 0 && m.duration > 0;
+    return roster.length >= 1000 && fast.length >= 80 && charged.length >= 200
+        && fast.some(move => move.name === 'Hidden Power')
+        && roster.every(p => validForm(p) && p.id <= roster.at(-1).id && typeof p.released === 'boolean')
+        && preview.every(validForm) && fast.every(validMove) && charged.every(validMove);
+}
 
+async function ReadGameSnapshot() {
+    if (!globalThis.DecompressionStream || !globalThis.crypto?.subtle) return null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
     try {
-        await Promise.all(jsonLoadReqs);
+        const response = await fetch(GAME_DATA_URL, {signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer'});
+        if (!response.ok) return null;
+        const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+        const {digest, ...payload} = await new Response(stream).json();
+        if (!ValidGameSnapshot(payload)) return null;
+        const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(payload)));
+        const computed = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,'0')).join('');
+        if (digest !== computed) return null;
+        const {master, resources, coverage, conflicts, data} = payload;
+        return {origin:{kind:'master', master, resources, coverage, conflicts, digest}, data};
+    } catch {
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+async function LoadBattleData() {
+    const snapshot = await ReadGameSnapshot();
+    if (snapshot) return snapshot;
+    // Discard the entire failed candidate before requesting the fallback set.
+    const files = await Promise.all(BATTLE_FILES.map(file => FetchJSONPokeData(file)));
+    return {origin:{kind:'fallback'}, data:Object.fromEntries(BATTLE_FILES.map((k,i) => [k,files[i]]))};
+}
+
+async function LoadJSONData() {
+    const local = url => FetchJSON(url, null, IncreaseLoadingVal);
+    try {
+        const [battle, names, audit, predictions, catchProfiles] = await Promise.all([
+            LoadBattleData(), local('locales/pokedata/en.json'), local(AUDIT_MANIFEST_URL),
+            local(PLUS_PREDICTIONS_URL), local(CATCH_XL_URL)
+        ]);
+        jb_names = names.species;
+        jb_audit_manifest = audit;
+        jb_plus_predictions = predictions;
+        jb_catch_profiles = catchProfiles;
+        jb_data_origin = battle.origin;
+        const [roster, announced, fast, charged] = BATTLE_FILES.map(file => battle.data[file]);
+        jb_source_pkm = structuredClone(roster);
+        jb_max_id = roster.at(-1).id;
+        jb_pkm = roster.filter(p => GetPokemonForms(p.id).includes(p.form));
+        jb_spec = announced;
+        jb_fm = fast;
+        jb_fm.find(move => move.name === 'Hidden Power').type = 'None';
+        jb_source_cm = charged;
         jb_cm = ApplyChargedMoveCorrections(jb_source_cm, jb_audit_manifest, jb_plus_predictions.assignments);
         ApplyPokemonReleaseReviews(jb_pkm, jb_spec, jb_audit_manifest);
         ApplyPokemonAuditOverrides(jb_pkm, jb_audit_manifest);
-        $("#loading-bar").css("display", "none");
-        
-        if (settings_speculative) {
-            PatchSpeculative(settings_speculative);
-        }
+        if (settings_speculative) PatchSpeculative(settings_speculative);
         RefreshPlusMoveProjections(settings_include_unreleased);
-
+        IncreaseLoadingVal();
+        $("#loading-bar").css("display", "none");
         return true;
-    }
-    catch (err) {
-        console.error("Fatal error in JSON data load.");
+    } catch (err) {
+        console.error("Fatal error in JSON data load.", err);
         return false;
     }
 }

@@ -33,7 +33,7 @@ export async function download(url, headers) {
 }
 
 export async function latest(token) {
-    // Only fixed GitHub API lookups use the job's read-only token. Feed downloads stay anonymous.
+    // Only fixed GitHub API lookups use the job token. Feed downloads stay anonymous.
     const headers = token ? {Authorization: 'Bearer ' + token} : undefined;
     const commit = JSON.parse(await download('https://api.github.com/repos/' + repository + '/commits/main', headers));
     return {repository, revision: commit.sha, committedAt: commit.commit.committer.date};

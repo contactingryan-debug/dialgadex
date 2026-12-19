@@ -35,6 +35,10 @@ const cases = [
 
 async function measure(browser, url) {
   const page = await browser.newPage({ignoreHTTPSErrors: process.env.PLAYWRIGHT_IGNORE_HTTPS_ERRORS === '1'});
+  // Engine parity requires the same four inputs. The primary snapshot gets a
+  // separate replay and fallback test before the leaderboard job publishes it.
+  if (url === fork) await page.route('**/leaderboard-data/game-data.json.gz',
+    route => route.fulfill({status:404, headers:{'Access-Control-Allow-Origin':'*'}}));
   const diagnostics = [];
   page.on('pageerror', err => diagnostics.push(`JS: ${err.message}`));
   page.on('response', response => {

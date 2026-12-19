@@ -6,6 +6,24 @@ function AuditText(key, params = {}) {
     return FormatTranslation('data-audit.' + key, params);
 }
 
+function AuditDataSource() {
+    const origin = typeof jb_data_origin !== 'undefined' && jb_data_origin;
+    return origin?.kind === 'master' ? AuditText('game-master-active', {
+        date: origin.master.committedAt.slice(0,10), revision: origin.master.revision.slice(0,7),
+        roster: origin.resources.committedAt.slice(0,10)
+    }) : AuditText('data-fallback');
+}
+
+function AuditSourceLinks(info) {
+    const origin = typeof jb_data_origin !== 'undefined' && jb_data_origin;
+    const links = [];
+    if (origin?.kind === 'master')
+        links.push('https://github.com/alexelgt/game_masters/commit/' + origin.master.revision);
+    links.push('https://github.com/mgrann03/pokemon-resources/blob/' + (origin?.resources?.revision || 'main') + '/'
+        + (info.source ? 'pogo_pkm.min.json' : 'pogo_pkm_manual_announced.json'));
+    return links;
+}
+
 function AuditYesNo(value) {
     return AuditText(value === true ? 'yes' : value === false ? 'no' : 'unknown');
 }
@@ -124,6 +142,10 @@ function AuditRaidProfile(info) {
 function AuditStatSource(info) {
     if (info.projectedStats) return AuditText('projected-stats');
     if (info.statReview?.kind === 'game-data-placeholder') return AuditText('game-data-placeholder');
+    if (typeof jb_data_origin !== 'undefined' && jb_data_origin?.kind === 'master' && info.source?.released) {
+        const held = jb_data_origin.conflicts.some(c => c.key === info.key.toUpperCase() && c.field === 'stats');
+        return held ? AuditText('held-stats') : AuditText('game-master-link');
+    }
     return AuditText('upstream-stats');
 }
 
@@ -196,11 +218,10 @@ function BuildPokemonAuditDetails(info, context) {
     sources.append($('<span></span>').text(AuditText('sources') + ': '));
     const urls = new Set(notes.flatMap(note => note.sources || []));
     for (const url of info.plusMove?.rule.sources || []) urls.add(url);
-    urls.add('https://github.com/mgrann03/pokemon-resources/blob/main/'
-        + (info.source ? 'pogo_pkm.json' : 'pogo_pkm_manual_announced.json'));
+    for (const url of AuditSourceLinks(info)) urls.add(url);
     for (const url of urls) {
-        const label = url.includes('PokeMiners/') ? 'game-master-link' : url.includes('smogon/') ? 'main-series-link'
-            : url.includes('mgrann03/') ? 'upstream-link' : new URL(url).hostname === 'pokemongo.com' ? 'official-link' : 'release-link';
+        const label = url.includes('/game_masters/') ? 'game-master-link' : url.includes('smogon/') ? 'main-series-link'
+            : url.includes('mgrann03/') ? 'upstream-link' : /^(www\.)?pokemongo\.com$/.test(new URL(url).hostname) ? 'official-link' : 'release-link';
         sources.append($('<a target="_blank" rel="noopener noreferrer"></a>').attr('href', url).text(AuditText(label)));
     }
     container.append(sources);
@@ -256,7 +277,7 @@ function PokemonAuditCopyText(info, context) {
         `Scope: ${AuditText(context.preview ? 'scope-preview' : context.includeUnreleased ? 'scope-future' : 'scope-current')}`,
         ...[...info.corrections, ...info.restrictions, info.statReview, info.releaseReview].filter(Boolean)
             .flatMap(note => [note.reason || note.note, ...(note.sources || [])]),
-        'Source dataset: https://github.com/mgrann03/pokemon-resources',
+        AuditDataSource(), ...AuditSourceLinks(info),
         'Correction to review: '
     ].join('\n');
 }
@@ -338,6 +359,7 @@ function LoadDataAuditAndUpdateURL(query = '') {
 
 async function LoadDataAudit() {
     if (!await LoadPage('data-audit')) return;
+    $('#audit-source').text(AuditDataSource());
     const params = new URLSearchParams(location.search);
     SetIncludeUnreleased(params.has('unreleased'));
     dataAuditState = {query: params.get('q') || '',
