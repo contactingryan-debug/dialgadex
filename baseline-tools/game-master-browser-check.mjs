@@ -36,12 +36,21 @@ function fixture(power) {
     return data;
 }
 const changed = {...payload, data:fixture(119)};
+// A simulated later raid supersedes Slowbro's regular profile only in this
+// verified snapshot. The underlying roster and the fallback stay unchanged.
+const raid = {id:80,form:'Mega',name:'Mega Slowbro',key:'80/Mega',tier:8,status:'confirmed',
+    since:'2026-01-01T00:00:00Z',priorRaid:true,slug:'test-raid',
+    sources:['https://www.pokemongo.com/en/news/test-raid']};
+const promoted = {...changed, data:fixture(119),superMegaRaids:[raid]};
+promoted.data[feeds[0]].find(p=>p.id===80&&p.form==='Mega').raid_tier = 8;
 const fallback = fixture(121);
 // Replay an older backup that has never seen any of the staged definitions.
 for (const file of feeds.slice(2)) fallback[file] = fallback[file].filter(move => !move._unreleased);
 fallback[feeds[0]].find(p => p.id === 51 && p.form === 'Normal').stats.baseDefense = 134;
 const cases = [
     ['verified candidate', candidate, 'master', ordinary(payload.data).power],
+    ['confirmed raid', pack(promoted), 'master', 119],
+    ['invalid raid source', pack({...promoted,superMegaRaids:[{...raid,sources:['https://example.com/']}]}), 'fallback', 121],
     ['changed primary', pack(changed), 'master', 119],
     ['missing primary', null, 'fallback', 121],
     ['GitHub offline', null, 'fallback', 121],
@@ -90,6 +99,15 @@ try {
         const expected = kind === 'master' ? [] : feeds.map(file => backup + file);
         if (name === 'GitHub offline') expected.push(...feeds.map(file => cdn + file));
         assert.deepEqual(requests.slice(1).sort(), expected.sort(), name);
+        if (name === 'confirmed raid') {
+            const tiers = await page.evaluate(() => {
+                const slowbro = p => p.id === 80 && p.form === 'Mega';
+                return [GetRaidBosses().find(slowbro).raid_tier,
+                    GetRaidLeaderboardSnapshot().pokemon.find(slowbro).raid_tier,
+                    GetPokemonAuditInfo(80,'Mega',BuildPokemonAuditContext()).evidence];
+            });
+            assert.deepEqual(tiers,[8,8,'verified']);
+        }
         const result = await page.evaluate(stagedIds => {
             const form = p => p.id === 248 && p.form === 'Mega';
             const eligible = future => IsPokemonCalculationEligible(GetCalculationPokemon(future).find(form), future);

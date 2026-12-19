@@ -158,10 +158,23 @@ tag later changes to tier 4.
 
 For released Mega bosses, feed tiers 8 and 9 can indicate a Super Max unlock.
 The loader preserves that benefit unless explicitly disabled and defaults to
-regular Mega or Legendary Mega raids. Only a matching verified entry in
-`superMegaRaids` in `data/audit-overrides.json` retains a Super Mega tier.
-Confirm the raid appearance for the exact form, cite its event, and remove
-any older regular-raid correction for that form when updating its profile.
+regular Mega or Legendary Mega raids. The twice-daily refresh checks the
+English Pokémon GO news index for single-boss Super Mega Raid Day debuts.
+The event date, title, debut text and exact roster form must agree. The
+refresh keeps pending articles even after they leave the index. For local
+events it waits for the start in UTC−12, then requires both a post-start
+Game Master matching the form and special move and a post-start released
+roster with the matching tier. A preview or level unlock alone cannot qualify.
+
+Confirmed appearances travel with the checked battle snapshot and apply
+to the raid list, calculator and leaderboards. Unreadable news pauses new
+confirmations. Conflicting dates, postponements and ambiguous announcements
+appear in the freshness report and GitHub Actions warnings. To resolve a
+held case, review the official history and add the exact verified form,
+tier and source to `superMegaRaids` in `data/audit-overrides.json`.
+That review takes precedence on the next refresh. During a raw feed fallback
+the site relies on the local reviews until the verified snapshot returns.
+
 For a scheduled raid such as Mega Froslass, the importer verifies the
 official raid event and the matching Game Master special before enabling
 the reviewed tier. A verified Super Max move by itself never raises a tier.

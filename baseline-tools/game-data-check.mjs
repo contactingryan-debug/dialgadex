@@ -1,3 +1,7 @@
+// Run the discovery and confirmation regressions in the scheduled publication gate.
+import './super-mega-news-check.mjs';
+import './game-super-mega-confirm-check.mjs';
+import './game-raid-news-check.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gzipSync, gunzipSync} from 'node:zlib';

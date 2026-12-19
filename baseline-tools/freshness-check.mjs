@@ -403,3 +403,20 @@ test('a staged move can match the announcement and Game Master without being rel
     const facts = [{kind:'definition', name:'Splash', move:'Splash', power:50}];
     assert.equal(compareNews([{facts}], app, result.powers)[0].status, 'Await release evidence');
 });
+
+test('freshness reports distinguish scheduled, confirmed and held Super Mega raids', async () => {
+    const {counts} = await fixture().run();
+    const ref = readManifest(baseline);
+    const published = {master:ref, resources:ref, coverage:{normal:1,transformed:1,other:0,moves:4,plus:1},
+        conflicts:[{key:'80/Mega',field:'superMegaRaid',reason:'Conflicting dates'}],
+        superMegaRaids:['matched','confirmed','held'].map((status,i) => ({
+            id:78+i, name:'Mega Sample', form:'Mega', tier:8, status, since:'2027-01-01T12:00:00Z', slug:'event-'+i
+        }))};
+    const output = markdown({from:ref,to:ref,checked:'2027-01-02',forms:[],moves:[],changedRules:[],
+        changedFeeds:[],counts:{before:counts,after:counts},watch:[],rankings:{},scenarios:[],
+        evidence:{published,ages:[],errors:[],threshold:7}});
+    assert.match(output,/78\/Mega\) .*Awaiting game data.*event-0/);
+    assert.match(output,/79\/Mega\) .*Confirmed.*event-1/);
+    assert.match(output,/80\/Mega\) .*Needs review.*event-2/);
+    assert.match(output,/80\/Mega .*Conflicting dates/);
+});

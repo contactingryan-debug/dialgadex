@@ -24,6 +24,8 @@ function put(map, key, entry) {
     map.set(key, entry);
 }
 
+export {index as indexGameMaster};
+
 function index(records) {
     if (!Array.isArray(records)) throw new Error('Missing Game Master records');
     const legacy = legacyDugtrio(records);

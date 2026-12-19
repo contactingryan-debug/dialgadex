@@ -496,3 +496,9 @@ The calculation formulas and upstream data sources are unchanged.
   without waiting for a roster update. Keep DialgaDex as a fallback.
 - Hold changed announcements and postponements for review, report the
   evidence in freshness checks, and keep raid tiers separate from moves.
+
+## December 19, 2026 — Automatic Super Mega raid reviews
+
+- Discover individual Super Mega Raid Day debuts from official English news.
+- Require matching post-event roster and Game Master evidence before promotion.
+- Retain pending events in the battle snapshot and surface conflicts in freshness checks.

@@ -82,10 +82,21 @@ try {
             const boss = released.find(p => p.id === id && (id !== 905 || p.form === 'Incarnate'));
             if (!boss || boss.raid_tier !== 5 || GetRaidStats(boss).hp !== 15000) throw new Error('Missing current five-star profile: ' + id);
         }
+        const confirmed = (jb_data_origin?.superMegaRaids || []).filter(r => r.status === 'confirmed'
+            && jb_source_pkm.some(p => p.id === r.id && p.form === r.form && p.raid_tier === r.tier
+                && p.released && p.raid_released !== false));
+        const promoted = confirmed.map(PokemonDataKey);
         const preview = settings_speculative;
         for (const usePreview of [false,true]) {
             settings_speculative = usePreview; PatchSpeculative(usePreview);
-            const chandelure = GetRaidBosses(null,null,false).find(p => p.id === 609 && p.form === 'Mega');
+            const bosses = GetRaidBosses(null,null,false);
+            for (const review of confirmed) {
+                const key = PokemonDataKey(review);
+                const boss = bosses.find(p => PokemonDataKey(p) === key);
+                if (!boss || boss.raid_tier !== review.tier || GetRaidStats(boss).hp !== 25000)
+                    throw new Error('Confirmed Super Mega raid missing from the released pool: ' + key);
+            }
+            const chandelure = bosses.find(p => p.id === 609 && p.form === 'Mega');
             if (!chandelure?.released || chandelure.raid_tier !== 8 || GetRaidStats(chandelure).hp !== 25000)
                 throw new Error('Mega Chandelure is missing its released Super Mega profile.');
             if (!HasSuperMaxUnlocked(chandelure) || GetAttackerLevel(chandelure,50,false) !== 52)
@@ -98,8 +109,8 @@ try {
                 throw new Error('Mega Chandelure audit disagrees with released calculation eligibility.');
             for (const [id,form] of [[15,'Mega'],[26,'Mega'],[26,'MegaY'],[71,'Mega'],[80,'Mega'],[121,'Mega'],
                     [149,'Mega'],[227,'Mega'],[229,'Mega'],[302,'Mega'],[310,'Mega'],[687,'Mega'],[870,'Mega']]) {
-                const pokemon = GetRaidBosses().find(p=>p.id===id&&p.form===form);
-                if (!pokemon || pokemon.raid_tier !== 4 || GetRaidStats(pokemon).hp !== 9000)
+                const pokemon = bosses.find(p=>p.id===id&&p.form===form);
+                if (!promoted.includes(id+'/'+form) && (!pokemon || pokemon.raid_tier !== 4 || GetRaidStats(pokemon).hp !== 9000))
                     throw new Error('Missing regular Mega raid profile: '+id+'/'+form);
                 if (!HasSuperMaxUnlocked(pokemon) || GetAttackerLevel(pokemon,50,false) !== 52)
                     throw new Error('Moving a boss to regular Mega raids removed Super Max: '+id+'/'+form);
@@ -110,11 +121,12 @@ try {
                 const pokemon = GetCalculationPokemon(false).find(p=>p.id===id&&p.form==='Mega');
                 if (!pokemon?.released || !HasSuperMaxUnlocked(pokemon) || GetAttackerLevel(pokemon,50,false) !== 52)
                     throw new Error('A research Mega must remain a released Super Max attacker: '+id);
-                if (GetRaidBosses().some(p=>p.id===id&&p.form==='Mega')
+                const debuted = promoted.includes(id+'/Mega');
+                if (bosses.some(p=>p.id===id&&p.form==='Mega') !== debuted
                         || !GetRaidBosses(null,null,true).some(p=>p.id===id&&p.form==='Mega'))
-                    throw new Error('A research Mega raid debut must stay in the future boss pool: '+id);
+                    throw new Error('Research Mega raid availability disagrees with confirmed debuts: '+id);
                 const info = GetPokemonAuditInfo(id,'Mega',BuildPokemonAuditContext());
-                if (!info.attackerIncluded || info.bossIncluded || info.currentRaidReleased)
+                if (!info.attackerIncluded || info.bossIncluded !== debuted || info.currentRaidReleased !== debuted)
                     throw new Error('Research Mega audit disagrees with separate attacker and boss release status: '+id);
             }
         }
@@ -123,7 +135,7 @@ try {
         if (JSON.stringify(readRoster()) !== JSON.stringify(rendered))
             throw new Error('The global Unreleased setting changed the roster.');
         SetIncludeUnreleased(false);
-        return {released:rendered.filter(row=>row.availability==='released').length,
+        return {promoted, released:rendered.filter(row=>row.availability==='released').length,
             unreleased:rendered.filter(row=>row.availability==='unreleased').length};
     });
     for (const key of ['894/Normal','895/Normal','905/Incarnate'])
@@ -131,10 +143,13 @@ try {
     for (const id of [791,792])
         assert.equal(await page.locator(`.boss-tier-rosters[data-category="legendary"] .boss-release-roster[data-availability="released"] .boss-entry[data-id="${id}"]`).count(), 1);
     for (const key of ['15/Mega','26/Mega','26/MegaY','71/Mega','80/Mega','121/Mega','149/Mega','227/Mega','229/Mega','302/Mega','310/Mega','687/Mega','870/Mega'])
-        assert.equal(await page.locator(`.boss-tier-group[data-category="mega"] .boss-release-roster[data-availability="released"] .boss-entry[data-key="${key}"]`).count(),1);
+        assert.equal(await page.locator(`.boss-tier-group[data-category="mega"] .boss-release-roster[data-availability="released"] .boss-entry[data-key="${key}"]`).count(),report.promoted.includes(key) ? 0 : 1);
+    for (const key of report.promoted)
+        assert.equal(await page.locator(`.boss-tier-group[data-category="super-mega"] .boss-release-roster[data-availability="released"] .boss-entry[data-key="${key}"]`).count(),1);
     for (const id of [652,655,658]) {
-        assert.equal(await page.locator(`.boss-release-roster[data-availability="released"] .boss-entry[data-key="${id}/Mega"]`).count(),0);
-        assert.equal(await page.locator(`.boss-release-roster[data-availability="unreleased"] .boss-entry[data-key="${id}/Mega"]`).count(),1);
+        const debuted = report.promoted.includes(id+'/Mega');
+        assert.equal(await page.locator(`.boss-release-roster[data-availability="released"] .boss-entry[data-key="${id}/Mega"]`).count(),debuted ? 1 : 0);
+        assert.equal(await page.locator(`.boss-release-roster[data-availability="unreleased"] .boss-entry[data-key="${id}/Mega"]`).count(),debuted ? 0 : 1);
     }
     assert.equal(await page.locator('.boss-entry[data-key="800/Ultra"],.boss-entry[data-key="890/Eternamax"]').count(), 0);
     assert(!await page.locator('.boss-name .raid-species').evaluateAll(names=>names.some(name=>name.textContent.startsWith('Shadow '))),

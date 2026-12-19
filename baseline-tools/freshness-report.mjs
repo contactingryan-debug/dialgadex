@@ -62,6 +62,13 @@ function sourceSummary({ages, errors, master, news, threshold, published}, link)
             table(['Official announcement', 'Release evidence'], Object.entries(published.releases || {}).map(
                 ([slug, record]) => [slug, labels[record.status] || 'Unknown'])),
             table(['Record', 'Held for review'], published.conflicts.map(c => [c.key, c.reason])));
+        if (published.superMegaRaids?.length) {
+            const status = {confirmed:'Confirmed', matched:'Awaiting game data', held:'Needs review'};
+            rows.push('### Super Mega raid announcements', '',
+                table(['Form', 'Tier', 'Earliest confirmation (UTC)', 'Result', 'Official post'], published.superMegaRaids.map(r =>
+                    [(r.name || '') + ' (' + r.id + '/' + r.form + ')', r.tier, r.since, status[r.status] || 'Needs review',
+                        'https://www.pokemongo.com/en/news/' + r.slug])));
+        }
     }
     if (errors.length) rows.push('**Incomplete verification**', '', ...errors.map(e => '- ' + text(e)), '');
     if (master) {

@@ -9,6 +9,8 @@ import vm from 'node:vm';
 import {digest, download, fileRevision, gmRepo, latest, loadInputs, repository} from './freshness-inputs.mjs';
 import {feeds, model, rules, validate} from './freshness-model.mjs';
 import {releaseEvidence} from './game-releases.mjs';
+import {discoverRaids} from './game-raid-news.mjs';
+import {confirmSuperMegaRaids} from './game-super-mega-confirm.mjs';
 import {mapGameMaster} from './game-master-map.mjs';
 
 const {validSnapshot, url} = vm.runInNewContext(
@@ -71,13 +73,24 @@ export async function buildGameData(previous, {token, get = download, revision =
         base = {manifest: previous.resources, data: previous.data};
     }
     if (base.manifest.repository !== repository) throw new Error('Unexpected roster origin');
-    const releases = await releaseEvidence(get, now, previous?.releases);
-    const mapped = mapGameMaster(JSON.parse(bytes), base.data, rules, previous?.data,
+    // Both checks must see the same edition of each article, including outages.
+    const pages = new Map();
+    const readNews = url => {
+        if (!pages.has(url)) pages.set(url, get(url));
+        return pages.get(url);
+    };
+    const releases = await releaseEvidence(readNews, now, previous?.releases);
+    const records = JSON.parse(bytes);
+    const mapped = mapGameMaster(records, base.data, rules, previous?.data,
         Math.min(now, Date.parse(base.manifest.committedAt)), {now, releases});
-    const candidate = {schema:1, master:source(master), resources:source(base.manifest), releases, ...mapped};
+    const {superMegaRaids, complete} = await discoverRaids(readNews, now, previous,
+        base.data[feeds[0]], base.data[feeds[1]], mapped.conflicts, rules['audit-overrides.json'].superMegaRaids);
+    confirmSuperMegaRaids(mapped, records,
+        {superMegaRaids, complete, now, masterAt:Date.parse(master.committedAt)}, Date.parse(base.manifest.committedAt));
+    const candidate = {schema:1, master:source(master), resources:source(base.manifest), releases, superMegaRaids, ...mapped};
     verifyUpdate(candidate, previous, now);
     const packet = pack(candidate);
-    const app = await model(candidate.data, rules, true);
+    const app = await model(candidate.data, rules, candidate);
     if (app.counts.current.bosses < 100 || app.counts.current.transformations < 50 ||
         app.counts.preview.bosses < app.counts.current.bosses) throw new Error('Incomplete calculation pools');
     for (const [key, entry] of app.forms) {
@@ -101,6 +114,8 @@ async function main(directory) {
     const next = unpack(bytes);
     console.log('Game Master', next.master.revision, 'roster', next.resources.revision,
         'coverage', next.coverage, 'held for review', next.conflicts.length);
+    for (const c of next.conflicts) if (c.field === 'superMegaRaid')
+        console.warn('::warning::' + (c.key + ' ' + c.reason).replace(/[\r\n%]/g,' '));
     if (previous?.digest === next.digest) return;
     await writeFile(file + '.tmp',bytes);
     await rename(file + '.tmp',file);

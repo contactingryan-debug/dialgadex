@@ -89,6 +89,18 @@ function StageFallbackReleases(roster, announced, charged) {
     return retained.concat(moves.map(m => ({...m, _unreleased: true})));
 }
 
+// Only verified battle snapshots carry automatic reviews. Never interpret a
+// marker from a roster record, announcement patch or fallback as raid evidence.
+function ValidRaidAnnouncement(event) {
+    return Number.isSafeInteger(event?.id) && event.id > 0 && /^Mega[YZ]?$/.test(event.form)
+        && event.key === event.id + '/' + event.form && typeof event.name === 'string'
+        && [8,9].includes(event.tier) && ['matched','confirmed','held'].includes(event.status)
+        && typeof event.priorRaid === 'boolean' && Number.isFinite(Date.parse(event.since))
+        && typeof event.slug === 'string' && /^[a-z0-9_-]{1,128}$/.test(event.slug)
+        && Array.isArray(event.sources) && event.sources.length === 1
+        && event.sources[0] === 'https://www.pokemongo.com/en/news/' + event.slug;
+}
+
 function ValidGameSnapshot(payload) {
     const {master, resources, data, coverage, conflicts} = payload;
     const pinned = (ref, repo) => ref?.repository === repo && /^[0-9a-f]{40}$/.test(ref.revision)
@@ -100,6 +112,8 @@ function ValidGameSnapshot(payload) {
             || !Object.keys(minimum).every(k => Number.isSafeInteger(coverage?.[k]) && coverage[k] >= minimum[k])
             || !Array.isArray(conflicts) || !conflicts.every(c => typeof c?.key === 'string' && typeof c.reason === 'string'))
         return false;
+    if (payload.superMegaRaids !== undefined && (!Array.isArray(payload.superMegaRaids)
+            || !payload.superMegaRaids.every(ValidRaidAnnouncement))) return false;
     const [roster, preview, fast, charged] = BATTLE_FILES.map(file => data[file]);
     const validId = entry => Number.isSafeInteger(entry.id) && entry.id > 0 && typeof entry.name === 'string' && entry.name.trim();
     const validForm = p => validId(p) && typeof p.form === 'string' && p.form.trim();
@@ -124,8 +138,8 @@ async function ReadGameSnapshot() {
         const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(payload)));
         const computed = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,'0')).join('');
         if (digest !== computed) return null;
-        const {master, resources, coverage, conflicts, data} = payload;
-        return {origin:{kind:'master', master, resources, coverage, conflicts, digest}, data};
+        const {master, resources, coverage, conflicts, superMegaRaids, data} = payload;
+        return {origin:{kind:'master', master, resources, coverage, conflicts, superMegaRaids, digest}, data};
     } catch {
         return null;
     } finally {
@@ -157,7 +171,32 @@ function ConfirmScheduledRaids(audit, origin, roster) {
             return {...review, status:'verified'};
         return review;
     });
-    return {...audit, superMegaRaids};
+    const automatic = origin.superMegaRaids || [];
+    for (const event of automatic) {
+        if (!ValidRaidAnnouncement(event) || event.status !== 'confirmed'
+                || automatic.some(other => other !== event && other.key === event.key && other.status === 'confirmed')
+                || ![origin.master,origin.resources].every(ref => Date.parse(ref?.committedAt) >= Date.parse(event.since)))
+            continue;
+        const boss = roster.find(p => PokemonAuditRuleMatches(event,p));
+        if (IsRaidBossReleased(boss) && boss.name === event.name && boss.raid_tier === event.tier
+                && boss.super_max_released !== false)
+            superMegaRaids.push({...event, status:'verified'});
+    }
+    // Retire only the previous regular profile or research-only exclusion for
+    // this exact confirmed form. Keep its level, moves and other corrections.
+    const corrections = (audit.corrections || []).filter(rule =>
+        !((rule.when?.raid_tier === 8 && rule.values.raid_tier === 4) || rule.values.raid_released === false)
+        || !superMegaRaids.some(r => r.status === 'verified' && PokemonAuditRuleMatches(rule,r)));
+    // A debut is still a preview if a release flag arrives ahead of the event
+    // or the matching game data. Do not hide an existing regular raid.
+    for (const event of automatic) {
+        if (event.status === 'confirmed' || event.priorRaid !== false || superMegaRaids.some(r => r.status === 'verified'
+                && PokemonAuditRuleMatches(r,event))) continue;
+        corrections.push({id:event.id, form:event.form, key:'pending-super-mega-' + event.slug,
+            values:{raid_released:false}, sources:event.sources,
+            reason:'Awaiting confirmation of the Super Mega raid debut.'});
+    }
+    return {...audit, corrections, superMegaRaids};
 }
 
 async function LoadJSONData() {
