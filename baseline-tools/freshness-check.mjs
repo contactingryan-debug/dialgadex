@@ -191,3 +191,16 @@ test('unchanged inputs produce an empty comparison and clearly distinguish skipp
     assert.match(output, /0 of 4 feeds changed/);
     assert.match(output, /Skipped/);
 });
+
+test('a retained win can lose its bonus even if another boss takes its place', async () => {
+    const app = await fixture().run();
+    const ref = readManifest(baseline);
+    const build = {key, name: 'Sample', rank: 2, tier: 'A', score: 55, wins: ['a', 'b']};
+    const rows = impact([{...build, bonus: ['a']}], [{...build, bonus: ['b']}]);
+    const output = markdown({from: ref, to: ref, checked: '2026-12-19', offline: true,
+        changedRules: [], changedFeeds: [], forms: [], moves: [], counts: {before: app.counts, after: app.counts},
+        watch: [], rankings: {Released: rows}, scenarios: [], bossNames: {a: 'First', b: 'Second'}});
+    assert.match(output, /fell below 95% against First/);
+    assert.match(output, /reached 95% against Second/);
+    assert.doesNotMatch(output, /1 bonuses/);
+});

@@ -49,9 +49,12 @@ async function main() {
         }
     }
     const groups = [...Object.values(report.rankings), ...report.scenarios.map(s => s.changes)];
-    for (const row of groups.flat()) for (const key of [...row.gained, ...row.lost]) {
-        const form = after.forms.get(key) || before.forms.get(key);
-        report.bossNames[key] = (form?.source || form?.announced)?.name || key;
+    for (const row of groups.flat()) {
+        const keys = [...row.gained, ...row.lost, ...(row.before?.bonus || []), ...(row.after?.bonus || [])];
+        for (const key of keys) {
+            const form = after.forms.get(key) || before.forms.get(key);
+            report.bossNames[key] = (form?.source || form?.announced)?.name || key;
+        }
     }
     const summary = markdown(report);
     mkdirSync(output, {recursive: true});

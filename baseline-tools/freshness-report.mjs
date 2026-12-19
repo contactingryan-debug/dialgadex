@@ -24,11 +24,25 @@ function fields(changes) {
 
 function rankSummary(rows, names) {
     const notable = rows.filter(r => r.gained.length || r.lost.length || r.before?.tier !== r.after?.tier ||
-        r.before?.bonus.length !== r.after?.bonus.length);
-    const describe = r => r ? `#${r.rank} · ${r.tier} · ${r.score} pts · ${r.wins.length} won · ${r.bonus.length} bonuses` : 'Unranked';
+        r.before?.bonus.some(key => !r.after?.bonus.includes(key)) ||
+        r.after?.bonus.some(key => !r.before?.bonus.includes(key)));
+    const describe = r => {
+        if (!r) return 'Unranked';
+        const label = r.bonus.length === 1 ? 'bonus' : 'bonuses';
+        return `#${r.rank} · ${r.tier} · ${r.score} pts · ${r.wins.length} won · ${r.bonus.length} ${label}`;
+    };
     const bosses = keys => keys.map(k => names[k] + ' (' + k + ')').join(', ') || '—';
-    return table(['Build', 'Before', 'After', 'Gained', 'Lost'], notable.map(row =>
+    const result = table(['Build', 'Before', 'After', 'Wins gained', 'Wins lost'], notable.map(row =>
         [row.name, describe(row.before), describe(row.after), bosses(row.gained), bosses(row.lost)]));
+    const notes = [];
+    for (const {name, before, after} of notable) {
+        if (!before || !after) continue;
+        const gained = after.bonus.filter(k => before.wins.includes(k) && !before.bonus.includes(k));
+        const lost = before.bonus.filter(k => after.wins.includes(k) && !after.bonus.includes(k));
+        if (gained.length) notes.push(text(name + ' kept the win and reached 95% against ' + bosses(gained) + '.'));
+        if (lost.length) notes.push(text(name + ' kept the win but fell below 95% against ' + bosses(lost) + '.'));
+    }
+    return [result, ...notes].join('\n');
 }
 
 export function markdown(report) {
