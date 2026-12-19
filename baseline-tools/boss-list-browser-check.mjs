@@ -143,19 +143,14 @@ try {
     const popup=page.locator('#boss-name-popup');
     const image=popup.locator('.boss-popup-image');
     assert.equal(await image.count(),0,'Previews should load when a boss is selected.');
-    const featured=panel('super-mega').locator('[data-availability="released"]');
-    const inlineImages=featured.locator('.boss-inline-image');
-    assert.equal(await inlineImages.count(),await featured.locator('.boss-entry').count());
-    assert.equal(await page.locator('.boss-inline-image').count(),await inlineImages.count());
-    const mewtwoX=featured.locator('.boss-entry[data-key="150/Mega"]');
-    const inlineMewtwo=mewtwoX.locator('.boss-inline-image');
-    await inlineMewtwo.waitFor({timeout:25000});
-    assert.match(await inlineMewtwo.getAttribute('src'),/\/graphics\/ani\/mewtwo-megax\.gif$/);
-    assert.equal(await mewtwoX.locator('.boss-sprite').isVisible(),false);
+    assert.equal(await page.locator('.boss-roster img').count(),0,'Only the popup should load individual previews.');
+    const mewtwoX=panel('super-mega').locator('.boss-entry[data-key="150/Mega"]');
+    await mewtwoX.locator('.boss-sprite').waitFor({state:'visible'});
     await mewtwoX.hover();
-    await popup.waitFor({state:'visible'});
+    await image.waitFor({state:'visible',timeout:25000});
     assert.equal(await popup.textContent(),'Mewtwo (X)');
-    assert.equal(await image.count(),0,'Hovering an inline preview should only show its name.');
+    assert.match(await image.getAttribute('src'),/\/graphics\/ani\/mewtwo-megax\.gif$/);
+    assert(await mewtwoX.locator('.boss-sprite').isVisible(),'The preview must leave the static sprite in place.');
     await page.mouse.move(0,0);
     await popup.waitFor({state:'hidden'});
     await tab('legendary-mega').click();
@@ -168,8 +163,6 @@ try {
     assert(await tab('five-star').evaluate(tab=>tab===document.activeElement));
     assert.deepEqual(await panel('five-star').locator('.boss-subsection-heading h3').allTextContents(),
         ['Legendary','Sub-Legendary','Mythical']);
-    assert(await panel('five-star').locator('.boss-sprite').evaluateAll(sprites =>
-        sprites.every(sprite => sprite.getBoundingClientRect().width === 40)), 'Five-star sprites should stay compact.');
     await page.keyboard.press('End');
     await selected('mega');
     await page.keyboard.press('Home');
@@ -212,6 +205,22 @@ try {
     await popup.waitFor({state:'hidden'});
     await page.unroute(missingAnimation);
 
+    async function superMegaRow(columns) {
+        const row = await panel('super-mega').locator('.boss-roster').evaluateAll(rosters => {
+            const largest = rosters.sort((a, b) => b.childElementCount - a.childElementCount)[0];
+            const entries = [...largest.querySelectorAll('.boss-entry')];
+            const top = entries[0].getBoundingClientRect().top;
+            return entries.filter(entry => entry.getBoundingClientRect().top === top).map(entry => {
+                const {left, height} = entry.getBoundingClientRect();
+                const spriteWidth = entry.querySelector('.boss-sprite').getBoundingClientRect().width;
+                return {left, height, spriteWidth};
+            });
+        });
+        assert.equal(row.length,columns);
+        assert(row.every((cell, i) => cell.spriteWidth > 40 && (!i || cell.left > row[i-1].left)));
+        return row;
+    }
+
     await tab('super-mega').click();
     for (const width of [1100,900,800,601,600,390,375,320]) {
         await page.setViewportSize({width,height:900});
@@ -220,20 +229,6 @@ try {
                 .every((rect,i,rects)=>rect.bottom===rects[0].bottom&&rect.left>=0&&rect.right<=innerWidth
                     &&(!i || Math.abs(rect.left - rects[i-1].right) <= 1)
                     &&rect.width>=44&&rect.height>=44),
-            superMegaGrid:[...document.querySelectorAll('#boss-tier-super-mega .boss-roster')].every(roster => {
-                const cells = [...roster.querySelectorAll('.boss-entry')].map(entry => entry.getBoundingClientRect());
-                const columns = innerWidth <= 600 ? 4 : 6;
-                return cells.every((cell, i) => i % columns
-                    ? cell.top === cells[i-1].top && cell.left > cells[i-1].left
-                    : cell.left === cells[0].left && (!i || cell.top >= cells[i-1].bottom));
-            }),
-            staticSprites:[...document.querySelectorAll('#boss-tier-super-mega [data-availability="unreleased"] .boss-entry')]
-                .every(entry => {
-                    const cell = entry.getBoundingClientRect();
-                    const sprite = entry.querySelector('.boss-sprite').getBoundingClientRect();
-                    return !entry.querySelector('img') && sprite.width > 40
-                        && sprite.width <= cell.width + 1 && sprite.height <= cell.height + 1;
-                }),
             fullWidth:[...document.querySelectorAll('.boss-tier-group:not([hidden]) .boss-tier-rosters')].every(group => {
                 const bounds = group.getBoundingClientRect();
                 const [first, second] = [...group.children].map(roster => roster.getBoundingClientRect());
@@ -245,23 +240,35 @@ try {
             namesHidden:[...document.querySelectorAll('.boss-entry > .boss-name')]
                 .every(name=>getComputedStyle(name).display==='none'),
             accessible:[...document.querySelectorAll('.boss-entry')].every(link=>link.getAttribute('aria-label')),
-            sharedRows:[...document.querySelectorAll('.boss-tier-group:not([hidden]) .boss-roster')].filter(roster=>roster.children.length>1)
-                .every(roster=>{const [a,b]=[...roster.querySelectorAll('.boss-entry')].map(link=>link.getBoundingClientRect());
-                    return Math.abs(a.top-b.top)<1&&b.left>a.left;}),
-            wraps:[...document.querySelectorAll('.boss-roster')].every(roster=>{
-                const bounds=roster.getBoundingClientRect();
-                return [...roster.querySelectorAll('.boss-entry')].every(link=>{
-                    const rect=link.getBoundingClientRect();
-                    return rect.left>=bounds.left-1 && rect.right<=bounds.right+1;
-                });
-            })}));
+        }));
         assert.equal(layout.overflow, false, `Page overflow at ${width}px.`);
         assert(layout.tabsFit, `The egg tabs must meet edge to edge at ${width}px.`);
-        assert(layout.superMegaGrid, `Both Super Mega rosters should wrap into the same columns at ${width}px.`);
-        assert(layout.staticSprites, `Unreleased Super Mega sprites must stay static and fit their larger cells at ${width}px.`);
         assert(layout.fullWidth, `Availability groups must stack and use the full width at ${width}px.`);
         assert(layout.namesHidden&&layout.accessible,`Names should be hidden visually and remain accessible at ${width}px.`);
-        assert(layout.sharedRows&&layout.wraps,`Sprites should share rows and wrap at ${width}px.`);
+        const columns = width <= 600 ? 4 : 6;
+        const reference = await superMegaRow(columns);
+        for (const key of ['legendary-mega','five-star','mega','super-mega']) {
+            await tab(key).click();
+            const aligned = await panel(key).evaluate((tier, reference) => {
+                return [...tier.querySelectorAll('.boss-roster')].every(roster => {
+                    const bounds = roster.getBoundingClientRect();
+                    const entries = [...roster.querySelectorAll('.boss-entry')];
+                    return entries.every((entry, i) => {
+                        const cell = entry.getBoundingClientRect();
+                        const icon = entry.querySelector('.boss-sprite').getBoundingClientRect();
+                        const col = i % reference.length;
+                        const expected = reference[col];
+                        const previous = entries[i-1]?.getBoundingClientRect();
+                        return (!previous || (col ? cell.top === previous.top : cell.top >= previous.bottom))
+                            && cell.left === expected.left && cell.height === expected.height
+                            && cell.left >= bounds.left - 1 && cell.right <= bounds.right + 1
+                            && !entry.querySelector('img') && icon.width === expected.spriteWidth
+                            && icon.width <= cell.width + 1 && icon.height <= cell.height + 1;
+                    });
+                });
+            },reference);
+            assert(aligned,`${key} should match the ${columns}-column static sprite grid at ${width}px.`);
+        }
         const floette=page.locator('.boss-entry[data-key="670/Mega"]');
         await floette.hover();
         await popup.waitFor({state:'visible'});
@@ -277,6 +284,10 @@ try {
     await tab('five-star').click();
     await page.locator('.boss-entry[data-key="905/Incarnate"]').focus();
     await page.keyboard.press('Tab');
+    await page.waitForFunction(() => {
+        const bounds = document.activeElement.getBoundingClientRect();
+        return bounds.top >= 0 && bounds.bottom <= innerHeight;
+    });
     await page.locator('#boss-name-popup').waitFor({state:'visible'});
     assert.equal(await page.locator('#boss-name-popup').textContent(),
         await page.evaluate(()=>document.activeElement.getAttribute('aria-label')));
@@ -318,7 +329,7 @@ try {
     deepLink.search = '?bosses&tier=mega&lang=es';
     await touch.goto(deepLink.toString(),{waitUntil:'domcontentloaded'});
     await selected('mega',touch);
-    assert.equal(await touch.locator('.boss-inline-image').count(),0);
+    assert.equal(await touch.locator('.boss-roster img').count(),0);
     await tab('five-star',touch).tap();
     await selected('five-star',touch);
     assert.equal(await panel('five-star',touch).locator('.boss-hp').textContent(),'15.000 PS');
@@ -347,5 +358,5 @@ try {
     assert.equal(new URL(touch.url()).searchParams.get('f'),'Incarnate');
     await touch.close();
     assert.deepEqual(errors, []);
-    console.log('Raid Bosses tabs, Super Mega grids, compact tiers, name previews and navigation:', report);
+    console.log('Raid Bosses tabs, static sprite grids, name previews and navigation:', report);
 } finally { await browser.close(); }
