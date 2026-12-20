@@ -1,8 +1,33 @@
 <div class="card boss-list-card">
     <h1 class="boss-list-page-title" data-i18n="boss-list.title">Raid Bosses</h1>
     <div id="boss-tier-tabs" role="tablist"></div>
+    <div id="boss-jump-bar" hidden>
+        <img alt="" width="26" height="26">
+        <strong></strong>
+        <span></span>
+        <select id="boss-jump"></select>
+    </div>
     <div id="boss-list-groups"></div>
     <p class="boss-list-note" data-i18n="boss-list.note">Released means previously available, not currently in rotation. Unreleased shows additional boss forms allowed by the Unreleased filter; incomplete movesets are excluded.</p>
     <p class="boss-art-credit"><a href="https://github.com/PokeMiners/pogo_assets/tree/db10df75d6f6f92018d9786af0aecc238fecc4ef/Images/Raids" target="_blank" rel="noopener">PokeMiners</a> · <a href="https://serebii.net/pokemongo/raidbattles.shtml" target="_blank" rel="noopener">Serebii</a></p>
 </div>
 <div id="boss-name-popup" role="tooltip" hidden></div>
+<section id="boss-preview" aria-labelledby="boss-preview-name" hidden>
+    <div class="boss-preview-info">
+        <div id="boss-preview-art" aria-hidden="true"></div>
+        <div aria-live="polite" aria-atomic="true">
+            <h2 id="boss-preview-name"></h2>
+            <p id="boss-weaknesses"></p>
+        </div>
+        <button id="boss-preview-close" type="button">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+    </div>
+    <div class="boss-preview-actions">
+        <a id="boss-view-dex">Pokédex</a>
+        <a id="boss-view-counters">
+            <span data-i18n="boss-list.counters">View counters</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+        </a>
+    </div>
+</section>

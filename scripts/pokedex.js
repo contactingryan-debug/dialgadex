@@ -152,10 +152,22 @@ async function LoadPokedexData(pokedex_mon) {
     // sets global variables
     current_pkm_obj = pkm_obj;
 
-    UpdateStats(pkm_obj, pokedex_mon);
+    const stats = UpdateStats(pkm_obj, pokedex_mon);
     LoadPokedexEffectiveness(pkm_obj);
     ResetPokedexCounters();
-    LoadPokedexCounters();
+    const counters = LoadPokedexCounters();
+    // Attack tiers above the counters can still move the target as results arrive.
+    if (location.hash === '#counters') {
+        const page = pageRequest, request = pokedexCounterRequest;
+        await Promise.all([stats, counters]);
+        if (page !== pageRequest || request !== pokedexCounterRequest || location.hash !== '#counters') return;
+        const section = document.getElementById('counters');
+        if (section.offsetWidth) {
+            section.tabIndex = -1;
+            section.focus({preventScroll:true});
+            section.scrollIntoView({block:'start', behavior:'instant'});
+        }
+    }
 }
 
 /**
@@ -265,7 +277,7 @@ async function UpdateStats(pkm_obj, pokedex_mon) {
         $("[data-vis-nonhundo]").css("display", "none");
     }
     
-    LoadPokedexMoveTable(pkm_obj, stats, max_stats);
+    return LoadPokedexMoveTable(pkm_obj, stats, max_stats);
 }
 
 /**
@@ -581,6 +593,7 @@ function ShowCountersPopup(hover_element, show, counter = null) {
  * of all movesets. This percentage is then displayed on the CP section.
  */
 async function LoadPokedexMoveTable(pkm_obj, stats, max_stats = null) {
+    const page = pageRequest;
     const usable = GetPokemonDataQuality(pkm_obj).usable && !pkm_obj._raidRestriction;
     $('#pokedex-move-table').toggle(!!usable);
     $('#pokedex-move-note').prop('hidden', !!usable).text(AuditText(pkm_obj._raidRestriction
@@ -664,6 +677,7 @@ async function LoadPokedexMoveTable(pkm_obj, stats, max_stats = null) {
     // is appended in a different frame
     for (let fm of all_fms) {
         await tryYieldToMain();
+        if (page !== pageRequest || pkm_obj !== current_pkm_obj) return;
 
         const fm_is_elite = elite_fms.includes(fm);
 
@@ -790,19 +804,21 @@ async function LoadPokedexMoveTable(pkm_obj, stats, max_stats = null) {
     }
 
     SortPokedexTable(6,7);
-    BuildTypeTiers(attackTiers);
+    return BuildTypeTiers(attackTiers);
 }
 
 /**
  * Builds the tier ranking elements based on the lookups
  */
 async function BuildTypeTiers(attackTiers) {
+    const page = pageRequest, boss = current_pkm_obj;
     let has_reset_tiers = false;
 
     // Iterate in a predictable order for consistency
     for (const type of POKEMON_TYPES) {
         if (attackTiers.hasOwnProperty(type)) {
             const attackTier = await attackTiers[type];
+            if (page !== pageRequest || boss !== current_pkm_obj) return;
 
             if (attackTier.pure!="F"||
              (attackTier.shadow&&attackTier.shadow!="F")) {

@@ -135,9 +135,12 @@ Koraidon and Miraidon count once under Legendary. Empty sections remain visible.
 
 Bosses are grouped into full-width Released and Unreleased rows.
 Every tier shows large static sprites, four per row on phones and six on
-wider screens. Only groups with eligible bosses appear. Hover or focus a
-sprite to preview the boss, its name and form. On touch, tap once for the
-preview and again to open that boss form's Pokémon page.
+wider screens. Tap a Released or Unreleased heading to fold or expand its
+roster. On phones, the tier strip becomes a section picker as you scroll.
+Hover or focus a sprite to preview its name and form. On touch, tap a sprite
+to see its weaknesses and open the Pokédex or jump directly to Raid Counters.
+Tap another sprite to compare forms, or tap the selected sprite again to
+open its Pokémon page. Back returns to the selected form and scroll position.
 Links retain accessible names and normal new-tab behavior. The page uses the same
 supported, usable boss pool as the rankings.
 The Unreleased group shows forms absent from the current pool. Release status
