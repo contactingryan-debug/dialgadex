@@ -164,7 +164,7 @@ try {
     await mewtwoX.hover();
     await image.waitFor({state:'visible',timeout:25000});
     assert.equal(await popup.textContent(),'Mewtwo (X)');
-    assert.match(await image.getAttribute('src'),/\/graphics\/ani\/mewtwo-megax\.gif$/);
+    assert.match(await image.getAttribute('src'),/\/black-white\/animated\/10043\.gif$/);
     assert(await mewtwoX.locator('.boss-sprite').isVisible(),'The preview must leave the static sprite in place.');
     await page.mouse.move(0,0);
     await popup.waitFor({state:'hidden'});
@@ -194,12 +194,12 @@ try {
     await selected('five-star');
     await page.locator('.boss-entry[data-key="150/Normal"]').hover();
     await image.waitFor({state:'visible',timeout:20000});
-    assert.match(await image.getAttribute('src'),/\/graphics\/ani\/mewtwo\.gif$/);
+    assert.match(await image.getAttribute('src'),/\/black-white\/animated\/150\.gif$/);
     const mewtwoImage=await image.boundingBox();
     const mewtwoName=await popup.locator('.boss-name').boundingBox();
-    const bodyCenter=mewtwoImage.x + mewtwoImage.width * .28;
+    const frameCenter=mewtwoImage.x + mewtwoImage.width / 2;
     const nameCenter=mewtwoName.x + mewtwoName.width / 2;
-    assert(Math.abs(bodyCenter-nameCenter)<1,'Mewtwo’s body should line up with its name.');
+    assert(Math.abs(frameCenter-nameCenter)<1,'Mewtwo’s sprite should line up with its name.');
     await page.mouse.move(0,0);
     await popup.waitFor({state:'hidden'});
 
@@ -207,7 +207,7 @@ try {
     await selected('mega');
     await page.locator('.boss-entry[data-key="6/Mega"]').hover();
     await image.waitFor({state:'visible',timeout:20000});
-    assert.match(await image.getAttribute('src'),/\/graphics\/ani\/charizard-megax\.gif$/);
+    assert.match(await image.getAttribute('src'),/\/black-white\/animated\/10034\.gif$/);
     const imageBox=await image.boundingBox();
     const nameBox=await popup.locator('.boss-name').boundingBox();
     assert(imageBox.y+imageBox.height<=nameBox.y,'The animation should sit above the name.');
@@ -215,11 +215,11 @@ try {
     await popup.waitFor({state:'hidden'});
     assert.equal(await image.count(),0);
 
-    const missingAnimation='**/graphics/ani/charizard-megay.gif';
+    const missingAnimation='**/black-white/animated/10035.gif';
     await page.route(missingAnimation,route=>route.fulfill({status:404}));
     await page.locator('.boss-entry[data-key="6/MegaY"]').hover();
     await image.waitFor({state:'visible',timeout:20000});
-    assert.match(await image.getAttribute('src'),/\/graphics\/pogo-256\/charizard-megay\.png$/);
+    assert.match(await image.getAttribute('src'),/\/black-white\/10035\.png$/);
     await page.mouse.move(0,0);
     await popup.waitFor({state:'hidden'});
     await page.unroute(missingAnimation);

@@ -307,6 +307,7 @@
         "damage": "§Boss\nDamage"
     },
     "terms": {
+        "shiny-sprite": "Couleurs chromatiques de {pokemon}",
         "type": "Type",
         "attacking-type": "Type Attaquant",
         "defending-type": "Type Défenseur",

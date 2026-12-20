@@ -130,27 +130,8 @@ function PositionBossListPopup() {
 }
 
 function BuildBossPopupImage(id, form) {
-    const name = GetPokemonImgSrcName(id, form);
-    const sources = [
-        JB_URL + GIFS_PATH + name + '.gif',
-        CDN_URL + GIFS_PATH + name + '.gif',
-        JB_URL + POGO_PNGS_PATH + name + '.png',
-        CDN_URL + POGO_PNGS_PATH + name + '.png',
-    ];
-    // Use the Pokémon GO still from PokeMiners until the shared feed has this form's GIF.
-    if (name === 'chandelure-mega') sources.splice(2, 0, 'imgs/pokemon/chandelure-mega.png');
-    let sourceIndex = 0;
-    const image = $('<img class="boss-popup-image" alt="" hidden>')
-        .one('load', function() {
-            this.hidden = false;
-            PositionBossListPopup();
-        })
-        .on('error', function() {
-            const next = sources[++sourceIndex];
-            if (next) this.src = next;
-            else $(this).remove();
-        });
-    return image.attr('src', sources[0]);
+    return BuildPokemonSprite(id, form, false, '', PositionBossListPopup, PositionBossListPopup)
+        .addClass('boss-popup-image');
 }
 
 function ShowBossListPopup(entry) {
@@ -327,10 +308,8 @@ function BuildBossRosters(group, optional) {
                 'data-key': PokemonDataKey(pokemon), 'data-id': pokemon.id, 'data-form': pokemon.form,
                 'aria-label': name.text(),
             });
-            const coords = GetPokemonIconCoords(pokemon.id, pokemon.form);
-            const sprite = $('<span class="pokemon-icon boss-sprite" aria-hidden="true"></span>')
-                .css({'background-image': 'url(' + ICONS_URL + ')',
-                    'background-position': coords.x + 'px ' + coords.y + 'px'});
+            const sprite = $('<span class="pokemon-icon boss-sprite" aria-hidden="true"></span>');
+            SetPokemonIcon(sprite, pokemon.id, pokemon.form);
             link.append(sprite, name);
             roster.append($('<li></li>').append(link));
         }

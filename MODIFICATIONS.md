@@ -519,3 +519,13 @@ The calculation formulas and upstream data sources are unchanged.
 - Show release status, timing and evidence in Data Audit and copied details.
 - Keep the 6 AM and 6 PM Pacific refreshes. Check every 30 minutes for extra
   refreshes from two hours before through 36 hours after a debut.
+
+## December 19, 2026 — Pokémon sprites
+
+- Share form-specific Black & White artwork across the Pokédex, counter
+  results and raid previews. Support keyboard shiny toggles and reduced motion.
+- Keep exact costume artwork for three GO forms. Correct the icons for
+  Mega Meowstic, Poké Ball Vivillon, female Basculegion, Eternamax Eternatus
+  and Roaming Gimmighoul.
+- Check every supported form and test missing images, shiny colors and
+  motion changes in the browser.

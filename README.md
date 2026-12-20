@@ -81,6 +81,30 @@ Affinity on, each row uses raid bosses that have that type; with it off, each
 row uses the same single-type target as the individual Counters page. Winners,
 movesets, and scores follow the corresponding individual view, including ties.
 
+## Pokémon artwork
+
+The Pokédex, raid previews and counters use front sprites from the
+[PokéAPI Black & White collection](https://github.com/PokeAPI/sprites/tree/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites/pokemon/versions/generation-v/black-white).
+Select a Pokédex sprite to toggle shiny colors. Reduced motion uses stills.
+Search, lists and raid grids keep compact, static icons.
+
+The [form map](scripts/pokemon-sprites.js) uses the same species and form keys
+as the battle data. It covers 1,388 forms with 1,381 distinct animations.
+The two tea stamps are underneath the Pokémon. Artisan Poltchageist and
+Masterpiece Sinistcha share their standard front views. Apex Lugia and Ho-Oh
+share the regular artwork and keep their Apex labels. Flying Pikachu, Captain
+Pikachu and Armored Mewtwo use their own GO stills and pixel icons.
+
+For shiny Pangoro, Honedge, Malamar and the three weather forms of Castform,
+the stills preserve the correct colors. Check these exceptions when updating
+the sprite revision. A missing animation falls back to the corresponding pixel
+still, then GO artwork. If shiny artwork fails, the toggle returns to regular
+colors. The form name remains available when all images fail.
+
+Run `npm run check:boss-list` and `FORK_URL=http://localhost:8000/ npm run check:boss-list-browser`
+from `baseline-tools` to check the map, interactions and failure cases.
+See [About](templates/about.html) for artist credits.
+
 ## Raid attacker leaderboard
 
 **Raid Leaderboard** is the home page. Open it with the PalkiaDex logo, the

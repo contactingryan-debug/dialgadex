@@ -247,8 +247,6 @@ function GetPokemonContainer(pokemon_id, is_selected, form = "Normal") {
         pokemon_name = TranslatedSpeciesName(pokemon_id);
     }
     
-    const img_src_name = GetPokemonImgSrcName(pokemon_id, form);
-    let img_src = JB_URL + GIFS_PATH + img_src_name + ".gif";
     const form_text = GetFormText(pokemon_id, form);
 
     // container div
@@ -262,23 +260,8 @@ function GetPokemonContainer(pokemon_id, is_selected, form = "Normal") {
         pokemon_container_div.append(form_text_div);
     }
 
-    // shiny img
-    const shiny_img =
-        $("<div class=shiny-img-div><img src=imgs/shiny.png alt=''></img></div>");
-    pokemon_container_div.append(shiny_img);
-
-    // img container div
-    let img_container_div = $("<div class=img-container></div>");
-    if (is_selected)
-        img_container_div.addClass('container-selected');
-    img_container_div.append(
-            $("<img class=loading src=imgs/loading.gif alt='Loading wheel'></img>"));
-    img_container_div.append($("<img class=pokemon-img "
-            + "onload ='HideLoading(this)' onerror='TryNextSrc(this)'"
-            + " onclick='SwapShiny(this)' src='"
-            + img_src + "' alt='"
-            + pokemon_name + (form_text.length > 0 ? " " + form_text : "") + "'></img>"));
-    pokemon_container_div.append(img_container_div);
+    const label = [pokemon_name, form_text].filter(Boolean).join(' ');
+    pokemon_container_div.append(BuildPokemonSpriteButton(pokemon_id, form, label, is_selected));
 
     // pokemon name p
     const pokemon_name_p= $(`<a href='?p=${pokemon_id}&f=${form}' class='pokemon-name pokefont unselectable'">#${pokemon_id} ${pokemon_name}</a>`);

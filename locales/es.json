@@ -307,6 +307,7 @@
         "damage": "§Fortalezas\nde Oponentes"
     },
     "terms": {
+        "shiny-sprite": "Colores variocolor de {pokemon}",
         "type": "Tipo",
         "attacking-type": "Tipo Atacante",
         "defending-type": "Tipo Defensor",

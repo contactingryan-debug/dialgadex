@@ -18,7 +18,7 @@ const pages = [
     {id: 'move-data', template_path: 'templates/moves.html', binder: BindMoveData},
     {id: 'type-matrix', template_path: 'templates/typechart.html', binder: BuildTypeChart},
     {id: 'faq', template_path: 'templates/faq.html?v=c187c38d5185'},
-    {id: 'about', template_path: 'templates/about.html?v=47d3e4f1a898'}
+    {id: 'about', template_path: 'templates/about.html?v=0d6622a53d5a'}
 ];
 
 /**
@@ -520,10 +520,7 @@ function InitializePokemonSearch() {
                 $(item).append(idTD);
                 
                 // Add Icon
-                const coords = GetPokemonIconCoords(data.value.id, data.value.form);
-                $(item).append("<td class=pokemon-icon style='background-image:url("
-                    + ICONS_URL + ");background-position:" + coords.x + "px "
-                    + coords.y + "px'></td>");
+                $(item).append(SetPokemonIcon($('<td class="pokemon-icon"></td>'), data.value.id, data.value.form));
 
                 // Add Name
                 const nameTD = $("<td class='poke-search-name'></td>");

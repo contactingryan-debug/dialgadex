@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+
+const base = process.env.FORK_URL;
+if (!base) throw new Error('FORK_URL is required.');
+const options = {headless:true};
+if (process.env.PLAYWRIGHT_PROXY) {
+    const proxy = new URL(process.env.PLAYWRIGHT_PROXY);
+    options.proxy = {server:proxy.origin, bypass:'<-loopback>,127.0.0.1,localhost'};
+}
+const browser = await chromium.launch(options);
+try {
+    const page = await browser.newPage({viewport:{width:1100,height:900}, locale:'en-US',
+        reducedMotion:'no-preference', ignoreHTTPSErrors:process.env.PLAYWRIGHT_IGNORE_HTTPS_ERRORS === '1'});
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const selected = page.locator('.img-container.container-selected');
+    const art = async (end, parent = selected) => {
+        await parent.locator('img.pokemon-img:not([hidden])[src$="' + end + '"]').waitFor({state:'visible'});
+        assert.equal(await parent.locator('.loading').count(), 0);
+    };
+    const go = async search => {
+        const start = new URL(base);
+        start.search = search;
+        await page.goto(start.href, {waitUntil:'domcontentloaded'});
+        await selected.waitFor({timeout:120000});
+    };
+    await go('?p=6&f=Mega');
+    await art('/black-white/animated/10034.gif');
+    assert.match(await selected.getAttribute('aria-label'), /Mega Charizard X/);
+    await selected.press('Space');
+    await art('/black-white/animated/shiny/10034.gif');
+    assert.equal(await selected.getAttribute('aria-pressed'), 'true');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await art('/black-white/shiny/10034.png');
+    assert.equal(await selected.locator('.shiny-marker').count(), 1);
+    assert.equal(await page.locator('.pokemon-sprite[src$=".gif"]').count(), 0);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await art('/black-white/animated/shiny/10034.gif');
+    assert.equal(await selected.locator('.shiny-marker').count(), 1);
+    await selected.press('Enter');
+    await art('/black-white/animated/10034.gif');
+    await page.locator('.counter-art .pokemon-sprite').first().waitFor({timeout:120000});
+    await page.locator('.counter-art .loading').first().waitFor({state:'detached'});
+    assert(await page.locator('#counters-grid > div').evaluateAll(cells => cells.every(cell => {
+        const image = cell.querySelector('.pokemon-sprite')?.getBoundingClientRect();
+        const rating = cell.querySelector('.counter-ratings').getBoundingClientRect();
+        return image && rating.bottom <= image.top + 1 && image.width <= cell.clientWidth + 1;
+    })), 'Counter art must fit below each rating table.');
+
+    // Simulate failures on both mirrors. Never show normal colors with the shiny marker.
+    const fail = route => route.fulfill({status:404});
+    await page.route('**/black-white/animated/shiny/10034.gif', fail);
+    await selected.click();
+    await art('/black-white/shiny/10034.png');
+    await selected.click();
+    await art('/black-white/animated/10034.gif');
+    // Use different forms so a decoded image in memory cannot bypass the failure routes.
+    const normal = page.locator('#main-container .img-container');
+    await page.route('**/black-white/animated/shiny/6.gif', fail);
+    await page.route('**/black-white/shiny/6.png', fail);
+    await normal.click();
+    await art('/pogo-shiny-256/charizard.png', normal);
+    const y = page.locator('.img-container[aria-label$="Mega Charizard Y"]');
+    await page.route('**/black-white/animated/shiny/10035.gif', fail);
+    await page.route('**/black-white/shiny/10035.png', fail);
+    await page.route('**/pogo-shiny-256/charizard-megay.png', fail);
+    await y.click();
+    await art('/black-white/animated/10035.gif', y);
+    assert.equal(await y.getAttribute('aria-pressed'), 'false');
+    assert.equal(await y.locator('.shiny-marker').count(), 0);
+    await selected.evaluate(button => { button.click(); button.click(); });
+    await art('/black-white/animated/10034.gif');
+    assert.equal(await selected.locator('.pokemon-img').count(), 1);
+
+    // Even a total outage must terminate with an identifiable form.
+    await page.route('**/black-white/animated/10044.gif', fail);
+    await page.route('**/black-white/10044.png', fail);
+    await page.route('**/pogo-256/mewtwo-megay.png', fail);
+    await go('?p=150&f=MegaY');
+    await page.locator('.container-selected:disabled').waitFor();
+    assert.equal(await selected.textContent(), 'Mega Mewtwo Y');
+    assert.equal(await selected.locator('img').count(), 0);
+
+    await go('?p=150&f=A');
+    await art('/pogo-256/mewtwo-a.png');
+    await selected.click();
+    await art('/pogo-shiny-256/mewtwo-a.png');
+    await page.locator('#poke-search-box').fill('Mewtwo');
+    await page.waitForFunction(() => [...document.querySelectorAll('.pokemon-icon')].some(icon =>
+        getComputedStyle(icon).backgroundImage.includes('Mewtwo-GO-Armor.png')));
+
+    await page.setViewportSize({width:375,height:812});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await go('?p=25&f=Horizons');
+    await art('/pogo-256/pikachu-horizons.png');
+    await art('/pogo-256/pikachu-flying01.png', page.locator('.img-container[aria-label$="Pikachu Flying"]'));
+    assert.equal(await page.locator('.pokemon-sprite[src$=".gif"]').count(), 0);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+
+    await page.route('**/graphics/pokemonicons-sheet.png', fail);
+    await page.goto(new URL('?bosses', base).href, {waitUntil:'domcontentloaded'});
+    await page.locator('.icon-sheet-unavailable .boss-entry[data-key="150/Mega"] > .boss-name').waitFor();
+    assert.deepEqual(errors, []);
+    console.log('Pokédex, counters, costumes, motion changes, shiny toggles and unavailable artwork passed.');
+} finally {
+    await browser.close();
+}

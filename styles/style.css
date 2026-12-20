@@ -893,6 +893,7 @@ input.plus {
 }
 
 .pokemon-icon {
+    image-rendering: pixelated;
     width: 40px;
     height: 30px;
     display: inline-block;
@@ -929,7 +930,13 @@ sup.lvl {
     align-items: center;
 }
 
-.img-container {
+button.img-container {
+    position: relative;
+    box-shadow: none;
+    background: transparent;
+    border-radius: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
     display: flex;
     width: 120px;
     height: 120px;
@@ -939,27 +946,44 @@ sup.lvl {
     border: 1px hidden var(--col-outline);
 }
 
-.container-selected { 
+button.img-container.container-selected {
     border: 1px solid var(--col-outline);
 }
 
+button.img-container:focus-visible {
+    outline: 2px solid var(--col-text);
+    outline-offset: 2px;
+}
+
+.pokemon-sprite[hidden] {
+    display: none;
+}
+
+.pokemon-sprite.pixel-art {
+    image-rendering: pixelated;
+}
+
 .pokemon-img {
-    cursor: pointer;
-    display: none;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
 }
 
-.shiny-img-div {
-    position: relative;
-    left: 100px;
-    width: 0px;
-    height: 0px;
+.pokemon-form + .img-container {
+    padding-top: 18px;
 }
 
-.shiny-img-div img {
-    display: none;
+.shiny-marker {
     position: absolute;
+    top: 0;
+    right: 0;
     width: 20px;
-    z-index: -1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .img-container .loading, .counter-art .loading {
+        display: none;
+    }
 }
 
 .pokemon-form {
@@ -1185,8 +1209,21 @@ sup.lvl {
 }
 
 #counters-grid > div {
-    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 130px;
     min-width: 0;
+}
+
+.counter-art {
+    overflow-wrap: anywhere;
+}
+
+.counter-art .pokemon-sprite {
+    max-width: 100%;
+    max-height: 96px;
+    object-fit: contain;
 }
 
 #counters-grid img {
@@ -1196,28 +1233,7 @@ sup.lvl {
     margin: 0;
 }
 
-#counters .align-base {
-    height: 100%;
-    min-height: 130px;
-    display: flex;
-    flex-flow: column nowrap;
-    justify-content: space-between;
-    align-items: stretch;
-}
-
-#counters .align-base > * {
-    flex: 0;
-}
-
-#counters .align-base > .fill-space {
-    flex-basis: 100%;
-    flex-grow: 1;
-}
-
 .counter-ratings {
-    position: absolute;
-    top: 0;
-    left: 0;
     width: 100%;
     z-index: 1;
     font-size: 90%;
