@@ -48,6 +48,13 @@ try {
     await page.evaluate(() => LoadPokedexAndUpdateURL(GetPokeDexMon(150, 'Normal')));
     await panel.locator('.shadow-text').first().waitFor({timeout:120000});
     await compare(false);
+    for (const selector of ['#counters-grid', '.matchup-grid', '#additional-containers']) {
+        const grid = page.locator(selector).first();
+        assert(await grid.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        const first = grid.locator(':scope > *').first();
+        assert(Math.abs((await first.boundingBox()).width / (await grid.boundingBox()).width - .25) < .01);
+    }
+    assert.equal(await page.locator('#containers-father .img-container:visible').count(), 3);
     await page.evaluate(() => LoadPokedexAndUpdateURL(GetPokeDexMon(10, 'Normal')));
     await page.waitForFunction(() => current_pkm_obj.id === 10 && document.querySelector('#best-against').hidden
         && document.querySelector('.counters-rat-row'));

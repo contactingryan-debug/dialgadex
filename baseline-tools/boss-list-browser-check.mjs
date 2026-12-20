@@ -432,7 +432,9 @@ try {
     assert.equal(counterURL.searchParams.get('f'),'MegaY');
     assert.equal(counterURL.searchParams.get('p'),'150');
     const countersTop=(await touch.locator('#counters').boundingBox()).y;
-    assert(countersTop>=65 && countersTop<105,'Counters should sit just below the navigation bar.');
+    const selectedForm=await touch.locator('#pokedex .img-container').boundingBox();
+    assert(selectedForm.y>=64 && selectedForm.y+selectedForm.height<=countersTop && countersTop<300,
+        'Show the selected form above the focused counters when arriving from Raid Bosses.');
     await touch.goBack();
     await selected('super-mega',touch);
     await preview.waitFor();

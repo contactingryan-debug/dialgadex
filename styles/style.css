@@ -1052,32 +1052,17 @@ button.img-container:focus-visible {
 }
 
 #additional-containers {
-    margin: 0 auto;
     display: flex;
-    justify-content: safe center;
-    align-items: stretch;
-    overflow-x: auto;
-    position: relative;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem;
 }
-
-.scroll-portal {
-    position: sticky;
-    flex-basis: 0%;
-    z-index: 2;
-    flex-shrink: 0;
-    margin: 0;
-}
-.scroll-portal-left {
-    background: linear-gradient(to right, var(--col-bg) 0%, rgba(70, 130, 180, 0.5) 50%, transparent 100%);
-    left: 0;
-}
-.scroll-portal-right {
-    background: linear-gradient(to right, transparent 0%, rgba(70, 130, 180, 0.5) 50%, var(--col-bg) 100%);
-    right: 0;
-}
-#additional-containers > div:not(.scroll-portal) {
-    margin: 30px 15px 0px 15px;
-    scroll-margin: 0;
+#additional-containers:not(:empty) { margin-top: 1.5rem; }
+#additional-containers > div { width: 8rem; }
+#additional-containers .pokemon-name {
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }
 
 #not-released { display: none; }
@@ -1192,7 +1177,7 @@ button.img-container:focus-visible {
 /*
  * PokeDex Counters
  */
-#counters { scroll-margin-top: calc(var(--header-height) + .6rem); }
+#pokedex, #counters { scroll-margin-top: calc(var(--header-height) + .6rem); }
 
 #counters .card-body {
     background-color: var(--col-alt-bg);

@@ -65,13 +65,6 @@ async function LoadPokedex(pokedex_mon) {
             additional.append(GetPokemonContainer(pokedex_mon.pokemon_id, false, form));
     }
 
-    // Reset horizontal navigation without scrolling the page down to the tray.
-    additional.scrollLeft(0);
-    if (additional[0].scrollWidth > additional[0].clientWidth) {
-        additional.prepend("<div class='scroll-portal scroll-portal-left'></div>");
-        additional.append("<div class='scroll-portal scroll-portal-right'></div>");
-    }
-
     LoadPokedexData(pokedex_mon);
 
     // Prevent Link
@@ -135,7 +128,7 @@ async function LoadPokedexData(pokedex_mon) {
         if (section.offsetWidth) {
             section.tabIndex = -1;
             section.focus({preventScroll:true});
-            section.scrollIntoView({block:'start', behavior:'instant'});
+            document.getElementById('pokedex').scrollIntoView({block:'start', behavior:'instant'});
         }
     }
 }

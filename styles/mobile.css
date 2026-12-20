@@ -323,7 +323,16 @@ dialog.card .card-body {
         width: 100%;
     }
 
-    #previous-containers > *:nth-child(1), #next-containers > *:nth-child(2) {
+    #containers-father .pokemon-containers { flex: 1 1 0; min-width: 0; }
+    #containers-father .pokemon-containers > div { width: 100%; min-width: 0; }
+    #containers-father .img-container { max-width: 100%; }
+    #containers-father .pokemon-name {
+        box-sizing: border-box;
+        max-width: calc(100% - 4px);
+        font-size: clamp(13px, 4vw, 16px);
+        overflow-wrap: anywhere;
+    }
+    #previous-containers > :not(:last-child), #next-containers > :not(:first-child) {
         display: none;
     }
 
@@ -443,12 +452,21 @@ dialog.card .card-body {
         filter: brightness(0) invert(1);
     }
     
+    #counters-table { width: 98%; }
     #counters-grid {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-    #counters-grid > *:nth-child(10) {
-        display: none;
+    #counters-grid > div { min-height: 110px; }
+    #counters-grid .counter-ratings { font-size: 12px; }
+
+    #additional-containers { column-gap: 0; }
+    #additional-containers > div { width: 25%; box-sizing: border-box; padding: 0 3px; }
+    #additional-containers .img-container {
+        width: 100%;
+        height: 96px;
     }
+    #additional-containers .pokemon-name { font-size: 13px; text-wrap: balance; }
+    #additional-containers .pokemon-form p { max-width: calc(25vw - 15px); }
 }
 
 @media screen and (max-width:400px) { 

@@ -103,29 +103,6 @@
     /* 
      * Pokedex Images
      */
-    #additional-containers::-webkit-scrollbar-track
-    {
-        -webkit-box-shadow: inset 0 0 6px rgba(0,0,0,0.3);
-        background-color: var(--col-alt-bg);
-        margin: 0 2%;
-    }
-
-    #additional-containers::-webkit-scrollbar
-    {
-        background-color: var(--col-alt-bg);
-        height: 10px;
-    }
-
-    #additional-containers::-webkit-scrollbar-thumb
-    {
-        background-color: var(--col-bg);
-        border: 2px solid var(--col-outline);
-    }
-
-    .scroll-portal {
-        flex-basis: 2%;
-    }
-
     .shiny-marker, .search-icon {
         filter: invert(1);
     }

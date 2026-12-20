@@ -149,3 +149,13 @@
 .matchup-grid .counter-art { display: grid; place-items: center; height: 80px; width: 100%; }
 .matchup-grid .pokemon-sprite { max-height: 80px; }
 .matchup-grid strong { margin-top: auto; padding-top: .25rem; }
+@media (max-width:600px) {
+    .matchup-grid { column-gap: 0; }
+    .matchup-grid a {
+        width: 25%;
+        font-size: .75rem;
+        overflow-wrap: anywhere;
+    }
+    .matchup-grid strong { font-size: clamp(10px, 3vw, 12px); }
+    .matchup-grid .counter-art { grid-template-columns: minmax(0, 1fr); }
+}
