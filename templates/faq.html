@@ -34,13 +34,6 @@
             Ground-type, he has strong competition from Fighting- and Fire-types when facing Steel-type
             raid bosses. These "counter" rankings are one of the best ways to cross-reference all the
             different ranking lists in one place.</p>
-        <p>To access the "counter" rankings, open <a href="?strongest">Type Rankings</a> in the footer
-            and select a type at the top of the page. From there, click on the highlighted "Attackers" button in the header to
-            toggle from "Strongest X-type Attackers" to "Strongest X-type Counters."</p>
-        <p class="sidenote">(Can't remember what types your Pokémon is good against? Use the Type Chart to
-            quickly find out! Clicking on any of the attacking types (left side of the table) will bring you
-            to that type's ranking. Clicking on any of the defending types (top of the table) will bring you 
-            to that type's "counters" ranking.)</p>
         <h3>What should I use to compare two Pokémon's rankings?</h3>
         <p>While the exact eDPS for each Pokémon is the most accurate point of comparison, it can be a little
             misleading. eDPS is a stand-in for real world results, and it implies more precision than it
@@ -285,8 +278,7 @@
         <h3>How do I preview announced-but-unimplemented changes?</h3>
         <p>In the site settings (accessible via the header), <b>Data Preview</b> includes upcoming
             changes and projections for future forms. A projection is not confirmation of final
-            Pokémon GO stats or raid availability. Open <a href="?audit">Data Audit</a> to inspect
-            release flags, stat provenance, corrections, and the selected calculation scope.</p>
+            Pokémon GO stats or raid availability.</p>
         <p>By default this setting is enabled so that upcoming releases can easily be previewed and shared.
             You can disable these changes in order to show only the currently-available data.</p>
         <p>Rankings use current source data while <b>Unreleased</b> is off. Turn it on to
@@ -305,8 +297,7 @@
             levels stay as entered, and incomplete moves still exclude a form from rankings.</p>
         <h3>How are predicted +moves included?</h3>
         <p><b>Unreleased</b> enables the saved form-specific +move assignments.
-            <b>P</b> marks a projection. Click a move for its base power and assumptions, or
-            select <b>Projected +moves</b> in <a href="?audit&amp;data=plus">Data Audit</a>.
+            <b>P</b> marks a projection. Click a move for its base power and assumptions.
             Source and published powers take priority. Unknown base power uses
             <code>round_to_5(147.391 − 0.125502 × base GO Attack + 16.80809 × duration_seconds)</code>,
             with 100 energy and the ordinary move's type and timing assumed.</p>
@@ -344,8 +335,7 @@
             use their special three-type catch bonuses. Standard profiles need High Level (2)
             or higher, with the transformation active at catch time.</p>
         <p>Ultra Necrozma’s Dragon/Psychic boost is a labeled assumption. Its level rules remain
-            unconfirmed, and incomplete moves still exclude it from rankings. Inspect the catch
-            mappings and boost profiles in <a href="?audit&amp;data=xl">Data Audit</a>.
+            unconfirmed, and incomplete moves still exclude it from rankings.
             P marks projected eligibility; no exact extra XL count is assumed.</p>
         <h3>How are raid groups weighted?</h3>
         <p>The leaderboard gives each raid group equal weight. Genesect, Deoxys, and Arceus
@@ -354,7 +344,7 @@
             Points are averaged within a shared group. Additional regular, Shadow, or Super formats
             share the form's allocation; separate Shadow profiles and their history are deferred.</p>
         <h3>How do I report an incorrect flag or stat?</h3>
-        <p>Open <b>Data details</b> on a Pokémon page, or find it in <a href="?audit">Data Audit</a>.
+        <p>In Data Audit, expand the Pokémon’s entry.
             <b>Copy details</b> includes the page link, source and effective flags, moves, stats,
             ranking eligibility, group, and weight. Paste those details with the correction to review.
             Released means historically available; a raid tag by itself does not prove raid history.</p>

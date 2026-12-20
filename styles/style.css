@@ -198,15 +198,6 @@ sup { vertical-align: top; }
     color: var(--col-text-lowkey);
     display: none;
 }
-#reference-links {
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 0 1.25em;
-    font-size: 0.875rem;
-}
-#reference-links a {
-    padding: 0.75em 0;
-}
 #footer-links {
     width: min-content;
     gap: 0.5em;
@@ -1432,7 +1423,7 @@ button.img-container:focus-visible {
     line-height: 1.5em;
 }
 
-th.vertical a.type-text {
+th.vertical .type-text {
     padding: 0.5em 0.25em;
     display: block;
     text-align: left;
@@ -1451,7 +1442,7 @@ th.vertical a.type-text {
     width: 7ch;
     background-color: var(--col-header);
 }
-#type-matrix-table tr > td:nth-child(1) a.type-text { 
+#type-matrix-table tr > td:nth-child(1) .type-text {
     display: block;
     padding: 0.25em 0.5em;
     text-align: right;

@@ -17,7 +17,7 @@ const pages = [
     {id: 'data-audit', template_path: 'templates/data-audit.html?v=0f94bd0f83b1', binder: BindDataAudit},
     {id: 'move-data', template_path: 'templates/moves.html', binder: BindMoveData},
     {id: 'type-matrix', template_path: 'templates/typechart.html', binder: BuildTypeChart},
-    {id: 'faq', template_path: 'templates/faq.html?v=be4d3627b87d'},
+    {id: 'faq', template_path: 'templates/faq.html?v=d9aea58e4212'},
     {id: 'about', template_path: 'templates/about.html?v=0d6622a53d5a'}
 ];
 
@@ -88,28 +88,6 @@ function BindNavigation() {
  * Binds links in footer nav
  */
 function BindFooter() {
-    $('#data-audit-link').click(function(event) {
-        event.preventDefault();
-        LoadDataAuditAndUpdateURL();
-    });
-    // Link to Rankings Lists
-    $("#rankings-link").click(function(e) {
-        LoadStrongestAndUpdateURL("Any");
-        e.preventDefault();
-        return false;
-    });
-    // Link to Move Data Lists
-    $("#moves-link").click(function(e) {
-        LoadMovesAndUpdateURL("Any");
-        e.preventDefault();
-        return false;
-    });
-    // Link to Type Chart
-    $("#typechart-link").click(function(e) {
-        LoadTypeChartAndUpdateURL();
-        e.preventDefault();
-        return false;
-    });
     // Link to FAQ
     $("#faq-link").click(function(e) {
         LoadFAQAndUpdateURL();
@@ -131,7 +109,7 @@ function BuildTypeChart() {
     // Build headers
     for (const def_type of POKEMON_TYPES) {
         const th_defending = $(`<th class="vertical"></th>`);
-        th_defending.append(GetTypeLink(def_type, true));
+        th_defending.append(GetTypeLabel(def_type));
         $("#type-matrix-topaxis").append(th_defending);
     }
 
@@ -140,7 +118,7 @@ function BuildTypeChart() {
         // Header (attacking type axis)
         const tr_attacking = $("<tr></tr>");
         const td_header = $("<td></td>");
-        td_header.append(GetTypeLink(att_type, false));
+        td_header.append(GetTypeLabel(att_type));
         tr_attacking.append(td_header);
 
         const att_effects = POKEMON_TYPES_EFFECT.get(att_type);

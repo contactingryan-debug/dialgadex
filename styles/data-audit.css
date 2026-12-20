@@ -3,7 +3,7 @@
 .audit-intro, .audit-controls { padding: .85rem 1rem; }
 .audit-intro p, .audit-controls p { margin: .35rem 0 .65rem; }
 .audit-controls { border-top: 1px solid var(--col-outline); }
-.audit-note, .audit-sources, .audit-all-link { font-size: .8rem; color: var(--col-text-midkey); }
+.audit-note, .audit-sources { font-size: .8rem; color: var(--col-text-midkey); }
 .audit-filters { display: flex; flex-wrap: wrap; gap: .65rem 1rem; margin: .65rem 0; }
 .audit-search, .audit-filters label { display: grid; gap: .3rem; font-size: .8rem; min-width: 0; }
 .audit-search input, .audit-filters select { box-sizing: border-box; width: 100%; max-width: 100%; min-height: 40px; padding: .4rem .55rem; border: 1px solid var(--col-outline); border-radius: 3px; color: var(--col-text); background: var(--col-row-bg); font: inherit; font-size: 16px; }
@@ -31,8 +31,7 @@
 .audit-pokemon-details { border: 1px solid var(--col-outline); border-radius: 4px; }
 .audit-pokemon-details > summary { cursor: pointer; min-height: 40px; padding: .45rem .75rem; box-sizing: border-box; font-size: .9rem; }
 #pokemon-data-details { margin: .8rem auto; max-width: 900px; }
-.audit-all-link { display: inline-block; padding: .5rem 0; }
-.audit-intro a, .audit-actions a, .audit-sources a, .audit-all-link { text-decoration: underline; text-underline-offset: 3px; color: var(--col-text); }
+.audit-intro a, .audit-actions a, .audit-sources a { text-decoration: underline; text-underline-offset: 3px; color: var(--col-text); }
 #audit-more { margin: 1rem; }
 #audit-count, #audit-empty { font-size: .85rem; }
 #audit-empty { padding: 1rem; }

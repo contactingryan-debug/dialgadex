@@ -223,7 +223,7 @@ try {
     await openFilters();
     await page.locator('#raid-legendaries').uncheck();
     assert.deepEqual(await page.evaluate(()=>raidLeaderboardResult.rows.map(r=>[r.key,r.score])),stableScores);
-    await page.locator('#data-audit-link').click();
+    await page.evaluate(()=>LoadDataAuditAndUpdateURL());
     await page.waitForFunction(()=>document.querySelector('#data-audit')?.checkVisibility());
     assert(await page.evaluate(()=>GetPokemonAuditInfo(127,'Mega',BuildPokemonAuditContext()).leaderboardIncluded));
     assert(!await page.evaluate(()=>GetPokemonAuditInfo(127,'Normal',BuildPokemonAuditContext()).leaderboardIncluded));

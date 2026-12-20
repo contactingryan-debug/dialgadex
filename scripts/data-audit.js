@@ -353,9 +353,7 @@ function RenderPokemonDataDetails(id, form) {
             : !info.quality.usable ? ' · ' + AuditText(info.quality.code)
             : info.projectedStats || info.projectedLevel || info.plusMove?.move?._plus_projection ? ' · ' + AuditText('projected') : '')));
     details.append(BuildPokemonAuditDetails(info, context));
-    const audit = $('<a class="audit-all-link"></a>').attr('href', '?audit&q=' + id).text(AuditText('open-audit'));
-    audit.on('click', event => { event.preventDefault(); LoadDataAuditAndUpdateURL(String(id)); });
-    target.append(details, audit);
+    target.append(details);
 }
 
 function BindDataAudit() {

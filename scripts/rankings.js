@@ -908,30 +908,6 @@ function throttle(func, timeFrame) {
     };
 }
 
-/**
- * Builds a formatted anchor element to link back to a type ranking list
- */
-function GetTypeLink(type, versus) {
-    const anchor = $(`<a class='type-text bg-${type}' href='?strongest&t=${type}${(versus ? "&v" : "")}'>${GetTranslation("pokedata.types."+type)}</a>`);
-    anchor.on("click", function (e) {
-        e.preventDefault();
-        LoadStrongestAndUpdateURL(type, versus);
-    });
-
-    return anchor;
-}
-
-/**
- * Builds a formatted anchor element to link back to a type ranking list
- */
-function GetTypeLinkImg(type, versus) {
-    const anchor = $(`<a href='?strongest&t=${type}${(versus ? "&v" : "")}'></a>`);
-    anchor.on("click", function (e) {
-        e.preventDefault();
-        LoadStrongestAndUpdateURL(type, versus);
-    });
-    const img = $(`<img src='imgs/types/${type.toLowerCase()}.gif' alt=${type}></img>`);
-    anchor.append(img);
-
-    return anchor;
+function GetTypeLabel(type) {
+    return $('<span class="type-text"></span>').addClass('bg-' + type).text(GetTranslation("pokedata.types." + type));
 }

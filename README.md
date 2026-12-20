@@ -109,7 +109,7 @@ See [About](templates/about.html) for artist credits.
 ## Raid attacker leaderboard
 
 **Raid Leaderboard** is the home page. Open it with the PalkiaDex logo, the
-navigation menu, or
+**Leaderboard** tab, or
 [`?leaderboard`](https://contactingryan-debug.github.io/dialgadex/?leaderboard).
 It defaults to released non-Mega/Primal/Ultra attackers, including Shadows,
 fusions, and Crowned forms, against released tier 4+ bosses using native eDPS.
@@ -422,11 +422,11 @@ count or an estimate of team attack boosts.
 
 ## Data audit and corrections
 
-Open **Data Audit** from navigation, the leaderboard, or
-[`?audit`](https://contactingryan-debug.github.io/dialgadex/?audit). Search by
+**Data Audit** (`?audit`), **Type Rankings** (`?strongest`), **Move Data**
+(`?moves`), and **Type Chart** (`?typechart`) remain available by direct URL.
+In Data Audit, search by
 Pokémon, form, or number, and filter availability, raid tags, incomplete data,
-projections, local corrections, or unsupported source forms. Pokémon pages have
-an expandable **Data details** panel. **Copy details** includes source/effective
+projections, local corrections, or unsupported source forms. Expand an audit entry for details. **Copy details** includes source/effective
 flags, moves, stats and provenance, ranking inclusion reasons, group, weight,
 and a direct page link. Clipboard failures offer selectable text.
 
