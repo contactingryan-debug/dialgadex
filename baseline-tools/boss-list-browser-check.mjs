@@ -328,9 +328,14 @@ try {
     await selected('five-star');
     assert.equal(new URL(page.url()).searchParams.get('tier'),'five-star');
     assert.equal(await page.locator('.boss-entry').count(), report.released + report.unreleased);
-    await page.locator('#header-left').click();
+    const sections = page.locator('.raid-page-links');
+    assert.deepEqual(await sections.locator(':scope > *').allInnerTexts(),
+        ['Leaderboard','Raid Bosses','Max Battles','GO Battle League']);
+    assert.equal(await sections.locator('[aria-disabled="true"]:not(a)').count(), 2);
+    assert.equal(await sections.locator('[aria-current="page"]').innerText(), 'Raid Bosses');
+    await page.locator('#section-leaderboard').click();
     await page.waitForFunction(() => document.querySelector('#raid-leaderboard')?.checkVisibility());
-    assert.equal(await page.locator('#raid-boss-list').innerText(), 'Raid Bosses');
+    assert.equal(await sections.locator('[aria-current="page"]').innerText(), 'Leaderboard');
     await page.locator('#raid-boss-list').click();
     await selected('super-mega');
     assert(new URL(page.url()).searchParams.has('bosses'));

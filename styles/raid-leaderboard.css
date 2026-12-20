@@ -1,4 +1,5 @@
 .raid-page-links {
+    margin-bottom:.8rem;
     display:grid; grid-template-columns:repeat(4,1fr); gap:1px;
     background:var(--col-outline); border:1px solid var(--col-outline);
     border-radius:var(--card-radius, var(--border-radius)); overflow:hidden;
@@ -14,24 +15,19 @@
 }
 .raid-page-links [aria-current] svg, .raid-page-links a svg { fill:var(--col-accent); }
 .raid-page-links [aria-disabled] { color:var(--col-text-midkey); }
-.raid-page-links small { font-size:.68rem; font-weight:400; }
 @media (max-width:850px) {
     .raid-page-links { grid-template-columns:repeat(2,1fr); }
     .raid-page-links > * { flex-wrap:wrap; gap:.15rem .35rem; font-size:.78rem; }
-    .raid-page-links small { width:100%; text-align:center; }
 }
 #raid-tier-toggle:not([hidden]) {
-    display:flex; align-items:center; justify-content:center; gap:.4rem;
-    width:100%; min-height:44px; cursor:pointer; font:inherit; font-size:.85rem;
+    display:flex; align-items:center; justify-content:center;
+    width:100%; min-height:44px; cursor:pointer;
     color:var(--col-text); background:var(--col-alt-bg); border:0;
     border-top:1px solid var(--col-outline); border-radius:0 0 var(--card-radius, var(--border-radius)) var(--card-radius, var(--border-radius));
 }
-#raid-tier-toggle::after {
-    content:""; width:8px; height:8px; margin:-4px 0 0 .25rem;
-    border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg);
-}
-#raid-tier-toggle[aria-expanded="true"]::after { transform:rotate(225deg); margin-top:4px; }
-#raid-tier-toggle:hover { text-decoration:underline; }
+#raid-tier-toggle svg { width:24px; height:14px; fill:var(--col-accent); }
+#raid-tier-toggle[aria-expanded="true"] svg { transform:rotate(180deg); }
+#raid-tier-toggle:hover svg, #raid-tier-toggle:focus-visible svg { fill:currentColor; }
 #raid-tier-toggle:focus-visible, .raid-page-links a:focus-visible { outline:2px solid var(--col-text); outline-offset:-3px; }
 .raid-card { --raid-tier-width:32px; --raid-sprite-scale:1; --raid-row-height:38px; --raid-priority-sprite-scale:1.475; --raid-priority-row-height:51px; margin-top:.8rem; }
 .raid-card h1 { margin: 0; }

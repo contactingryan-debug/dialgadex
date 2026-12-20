@@ -12,7 +12,7 @@ let pageRequest = 0;
 const pages = [
     {id: 'pokedex-page', template_path: 'templates/pokedex.html?v=4e7321b67978', binder: BindPokeDex},
     {id: 'strongest', template_path: 'templates/rankings.html?v=889850049abc', binder: BindRankings},
-    {id: 'raid-leaderboard', template_path: 'templates/raid-leaderboard.html?v=02e9b875beb5', binder: BindRaidLeaderboard},
+    {id: 'raid-leaderboard', template_path: 'templates/raid-leaderboard.html?v=b55656045607', binder: BindRaidLeaderboard},
     {id: 'boss-list', template_path: 'templates/boss-list.html?v=31de3b554c03', binder: BindBossList},
     {id: 'data-audit', template_path: 'templates/data-audit.html?v=0f94bd0f83b1', binder: BindDataAudit},
     {id: 'move-data', template_path: 'templates/moves.html', binder: BindMoveData},
@@ -73,7 +73,7 @@ function BindAll() {
  * Binds links in top menu nav
  */
 function BindMenu() {
-    $('#boss-list-link').click(function(event) {
+    $('#boss-list-link, #raid-boss-list').click(function(event) {
         event.preventDefault();
         LoadBossListAndUpdateURL();
         CloseMenu();
@@ -83,7 +83,7 @@ function BindMenu() {
         LoadDataAuditAndUpdateURL();
         CloseMenu();
     });
-    $('#raid-leaderboard-link, #header-left').click(function(event) {
+    $('#raid-leaderboard-link, #section-leaderboard, #header-left').click(function(event) {
         event.preventDefault();
         LoadRaidLeaderboardAndUpdateURL();
         CloseMenu();
@@ -402,6 +402,10 @@ async function LoadPage(pageName) {
         if (request !== pageRequest) return false;
         $('#' + page.id).css('display', 'revert');
     }
+
+    $('.raid-page-links a').attr('aria-current', function() {
+        return this.getAttribute('aria-controls') === pageName ? 'page' : null;
+    });
 
     // If we're loading any page, show the footer
     $("#footer").css("display", (!!pageName ? "revert" : "none"));

@@ -164,15 +164,11 @@ function BindRaidLeaderboard() {
         UpdateRaidLeaderboardURL();
         RefreshRaidLeaderboardScores();
     });
-    $('#raid-tier-toggle').on('click', function() {
+    $('#raid-tier-toggle').attr('aria-label', RaidLeaderboardText('lower')).on('click', function() {
         const lower = document.getElementById('raid-lower-tiers');
         lower.hidden = !lower.hidden;
         this.setAttribute('aria-expanded', String(!lower.hidden));
         QueueRaidLeaderboardTierLabels();
-    });
-    $('#raid-boss-list').on('click', function(event) {
-        event.preventDefault();
-        LoadBossListAndUpdateURL();
     });
 }
 
@@ -429,9 +425,7 @@ function RenderRaidLeaderboard() {
         });
         group.append(entry);
     }
-    const lowerCount = lower.find('.raid-entry').length;
-    $('#raid-lower-count').text('(' + lowerCount + ')');
-    $('#raid-tier-toggle').prop('hidden', !lowerCount).attr('aria-expanded', 'false');
+    $('#raid-tier-toggle').prop('hidden', !lower.children().length).attr('aria-expanded', 'false');
     $('#raid-empty').prop('hidden', rows.length > 0);
     QueueRaidLeaderboardTierLabels();
 }

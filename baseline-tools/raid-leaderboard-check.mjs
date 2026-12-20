@@ -57,7 +57,9 @@ try {
     assert(new URL(page.url()).searchParams.has('leaderboard'),'The root URL must open the raid leaderboard.');
     assert(await page.locator('.raid-entry').count() > 10);
     assert.equal(await page.locator('.raid-entry').count(),await page.evaluate(()=>raidLeaderboardResult.rows.length));
-    const toggle=page.locator('#raid-tier-toggle');
+    const toggle=page.getByRole('button',{name:'Lower tiers',exact:true});
+    assert.equal((await toggle.innerText()).trim(),'');
+    assert(await toggle.locator('svg').isVisible());
     const tiers=()=>page.locator('.raid-tier-group:visible').evaluateAll(groups=>groups.map(g=>g.dataset.tier));
     assert.deepEqual(await tiers(),['S','A','B','C']);
     assert.equal(await toggle.getAttribute('aria-expanded'),'false');
