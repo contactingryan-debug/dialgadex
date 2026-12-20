@@ -36,7 +36,7 @@ try {
     }
     async function checkTierBands() {
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-        const valid=await page.locator('.raid-tier-group').evaluateAll(groups=>groups.every((group,index)=>{
+        const valid=await page.locator('.raid-tier-group:visible').evaluateAll(groups=>groups.every((group,index)=>{
             const tier=group.dataset.tier,band=group.querySelector('.raid-tier-band'),label=band.querySelector('.raid-tier-letter');
             const entries=[...group.querySelectorAll('.raid-entry')];
             const bounds=band.getBoundingClientRect(),first=entries[0].getBoundingClientRect(),last=entries.at(-1).getBoundingClientRect();
@@ -57,7 +57,18 @@ try {
     assert(new URL(page.url()).searchParams.has('leaderboard'),'The root URL must open the raid leaderboard.');
     assert(await page.locator('.raid-entry').count() > 10);
     assert.equal(await page.locator('.raid-entry').count(),await page.evaluate(()=>raidLeaderboardResult.rows.length));
-    assert.equal(await page.locator('#raid-more').count(),0);
+    const toggle=page.locator('#raid-tier-toggle');
+    const tiers=()=>page.locator('.raid-tier-group:visible').evaluateAll(groups=>groups.map(g=>g.dataset.tier));
+    assert.deepEqual(await tiers(),['S','A','B','C']);
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+    await toggle.tap();
+    assert.deepEqual(await tiers(),['S','A','B','C','D','F']);
+    await checkTierBands();
+    await toggle.press('Space');
+    assert.deepEqual(await tiers(),['S','A','B','C']);
+    await toggle.press('Enter');
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+    await page.evaluate(()=>window.scrollTo(0,0));
     assert.equal(await page.locator('#raid-loading').isVisible(),false);
     assert.equal(await page.locator('#raid-intro-text').count(),0);
     await page.evaluate(async()=>{const sheet=new Image();sheet.src=ICONS_URL;await sheet.decode();});
@@ -239,7 +250,8 @@ try {
     await fits();
     await page.setViewportSize({width:900,height:900});
     await fits();
-    await page.locator('#raid-rankings-back').click();
+    await page.locator('#menu-icon > img').click();
+    await page.locator('#rankings-link').click();
     await page.waitForFunction(() => document.querySelector('#strongest')?.checkVisibility());
     assert.equal(await page.locator('#strongest-raid-link').count(),0);
     await page.locator('#header-left').click();
@@ -282,7 +294,8 @@ try {
     for(const width of [1100,390,320]){
         await page.setViewportSize({width,height:740});await fits();
     }
-    await page.locator('#raid-rankings-back').click();
+    await page.locator('#menu-icon > img').click();
+    await page.locator('#rankings-link').click();
     await page.waitForFunction(() => document.querySelector('#strongest')?.checkVisibility());
     assert.equal((await page.locator('#filter-settings [data-i18n="filters.species.mega"]').textContent()).trim(),'Mega');
     assert.equal(await page.evaluate(() => GetSearchParms('Any',false).unreleased),true);
@@ -318,7 +331,8 @@ try {
     await desktop.mouse.move(0,0);
     await desktop.waitForFunction(()=>!document.querySelector('#raid-filter-drawer').open);
     assert.equal(await desktop.locator('#raid-filters').isVisible(),false,'Moving away must close the popup.');
-    await desktop.locator('#raid-rankings-back').click();
+    await desktop.locator('#menu-icon > img').hover();
+    await desktop.locator('#rankings-link').click();
     await desktop.waitForFunction(()=>document.querySelector('#strongest')?.checkVisibility());
     const typeFont=await desktop.locator('#filter-settings [data-i18n="filters.species.unreleased"]').evaluate(el=>{
         const css=getComputedStyle(el);return [css.fontFamily,css.fontSize,css.fontWeight];
@@ -327,7 +341,8 @@ try {
     assert.equal(await desktop.locator('#strongest-raid-link').count(),0);
     await desktop.locator('#header-left').click();
     await desktop.waitForFunction(()=>document.querySelector('#raid-leaderboard')?.checkVisibility());
-    const left=await desktop.locator('#raid-rankings-back').boundingBox();
+    assert.equal(await desktop.locator('.raid-page-links [aria-disabled="true"]').count(),2);
+    const left=await desktop.locator('.raid-page-links [aria-current="page"]').boundingBox();
     const right=await desktop.locator('#raid-boss-list').boundingBox();assert(right.x>left.x+left.width);
     await desktop.locator('#raid-boss-list').click();
     await desktop.locator('.boss-tier-group').first().waitFor();

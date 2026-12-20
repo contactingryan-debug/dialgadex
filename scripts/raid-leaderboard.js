@@ -164,9 +164,11 @@ function BindRaidLeaderboard() {
         UpdateRaidLeaderboardURL();
         RefreshRaidLeaderboardScores();
     });
-    $('#raid-rankings-back').on('click', function(event) {
-        event.preventDefault();
-        LoadStrongestAndUpdateURL('Any');
+    $('#raid-tier-toggle').on('click', function() {
+        const lower = document.getElementById('raid-lower-tiers');
+        lower.hidden = !lower.hidden;
+        this.setAttribute('aria-expanded', String(!lower.hidden));
+        QueueRaidLeaderboardTierLabels();
     });
     $('#raid-boss-list').on('click', function(event) {
         event.preventDefault();
@@ -389,7 +391,8 @@ function RenderRaidLeaderboard() {
         return true;
     });
     rows.sort((a, b) => b.points - a.points || a.key.localeCompare(b.key));
-    $('#raid-list').empty();
+    const top = $('#raid-top-tiers').empty();
+    const lower = $('#raid-lower-tiers').empty().prop('hidden', true);
     let group, previousTier;
     for (const [index, row] of rows.entries()) {
         const tier = raidLeaderboardTiers.get(row.key) || 'F';
@@ -398,7 +401,7 @@ function RenderRaidLeaderboard() {
                 .attr({'data-tier':tier, 'aria-label':RaidLeaderboardText('tier') + ' ' + tier});
             group.append($('<div class="raid-tier-band tier-label" aria-hidden="true"></div>')
                 .addClass('tier-' + tier).append($('<span class="raid-tier-letter"></span>').text(tier)));
-            $('#raid-list').append(group);
+            (tier === 'D' || tier === 'F' ? lower : top).append(group);
             previousTier = tier;
         }
         const entry = $('<details class="raid-entry"></details>').attr('data-key', row.key)
@@ -426,6 +429,9 @@ function RenderRaidLeaderboard() {
         });
         group.append(entry);
     }
+    const lowerCount = lower.find('.raid-entry').length;
+    $('#raid-lower-count').text('(' + lowerCount + ')');
+    $('#raid-tier-toggle').prop('hidden', !lowerCount).attr('aria-expanded', 'false');
     $('#raid-empty').prop('hidden', rows.length > 0);
     QueueRaidLeaderboardTierLabels();
 }

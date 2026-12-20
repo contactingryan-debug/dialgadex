@@ -61,6 +61,11 @@ try {
         assert.equal(await page.locator('#raid-shadows').isVisible(),false,'Shadow controls must remain hidden in the Mega view.');
     }
     await ready(true);
+    assert.equal(await page.locator('#raid-lower-tiers').isVisible(),false);
+    assert.equal(await page.locator('#raid-top-tiers [data-tier="D"], #raid-top-tiers [data-tier="F"]').count(),0);
+    await page.locator('#raid-tier-toggle').tap();
+    assert(await page.locator('#raid-lower-tiers .raid-entry:visible').count()>0);
+    await page.evaluate(()=>window.scrollTo(0,0));
     assert.equal(await page.locator('#raid-super-max').isChecked(),true,'Super Max starts enabled.');
     assert(await page.evaluate(()=>raidLeaderboardResult.superMaxOnly
         &&raidLeaderboardResult.rows.every(r=>r.superMaxUnlocked)));

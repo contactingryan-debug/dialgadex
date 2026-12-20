@@ -425,6 +425,11 @@
         }
     },
     "raid-leaderboard": {
+        "board": "Classement",
+        "max": "Combats Max",
+        "gbl": "Ligue Combat GO",
+        "planned": "Prévu",
+        "lower": "Rangs inférieurs",
         "updated": "Dernière mise à jour le {date}",
         "nav": "Classement des raids",
         "title": "Classement des attaquants de raid",

@@ -330,7 +330,7 @@ try {
     assert.equal(await page.locator('.boss-entry').count(), report.released + report.unreleased);
     await page.locator('#header-left').click();
     await page.waitForFunction(() => document.querySelector('#raid-leaderboard')?.checkVisibility());
-    assert.equal(await page.locator('#raid-boss-list').textContent(), 'Raid Bosses →');
+    assert.equal(await page.locator('#raid-boss-list').innerText(), 'Raid Bosses');
     await page.locator('#raid-boss-list').click();
     await selected('super-mega');
     assert(new URL(page.url()).searchParams.has('bosses'));

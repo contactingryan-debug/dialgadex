@@ -425,6 +425,11 @@
         }
     },
     "raid-leaderboard": {
+        "board": "Leaderboard",
+        "max": "Max Battles",
+        "gbl": "GO Battle League",
+        "planned": "Planned",
+        "lower": "Lower tiers",
         "updated": "Last updated {date}",
         "nav": "Raid Leaderboard",
         "title": "Raid Attacker Leaderboard",
