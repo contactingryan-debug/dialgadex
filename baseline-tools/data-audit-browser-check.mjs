@@ -73,14 +73,18 @@ try {
     assert.match(await ultra.innerText(),/Placeholder moves/);
     assert.match(await ultra.innerText(),/337 \/ 196 \/ 200/);
     assert.match(await ultra.innerText(),/359 \/ 209 \/ 213/);
-    await ultra.locator('.audit-actions a').click();
-    await page.waitForFunction(()=>document.querySelector('#pokemon-data-details')?.checkVisibility());
-    await page.locator('.audit-pokemon-details > summary').click();
-    assert.equal(await page.locator('#counters').isVisible(),false);
-    assert.equal(await page.locator('#pokedex-move-table').isVisible(),false);
-    await page.locator('#pokemon-data-details .audit-copy').click();
-    await page.locator('#pokemon-data-details .audit-copy-status').filter({hasText:'Copied'}).waitFor();
+    await ultra.locator('.audit-copy').click();
+    await ultra.locator('.audit-copy-status').filter({hasText:'Copied'}).waitFor();
     assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/Placeholder moves/);
+    async function checkExcludedForm(entry,form) {
+        await entry.locator('.audit-actions a').click();
+        await page.locator('#pokedex-page').waitFor();
+        await page.waitForFunction(form=>current_pkm_obj?.form===form,form);
+        assert.equal(await page.locator('#pokemon-data-details, #pokedex-move-table, #pokedex-move-note').count(),0);
+        assert.equal(await page.locator('#counters').isVisible(),false);
+        assert.equal(await page.locator('#best-against').isVisible(),false);
+    }
+    await checkExcludedForm(ultra,'Ultra');
     await fits();
     await page.goBack();
     await ultra.waitFor();
@@ -143,11 +147,7 @@ try {
         return {regular:rows.includes('890/Normal'),eternamax:rows.includes('890/Eternamax')};
     });
     assert.deepEqual(allowed,{regular:true,eternamax:false});
-    await eternamax.locator('.audit-actions a').click();
-    await page.locator('#pokedex-move-note').waitFor();
-    assert.match(await page.locator('#pokedex-move-note').innerText(),/Max Battle boss only/);
-    assert.equal(await page.locator('#pokedex-move-table').isVisible(),false);
-    assert.equal(await page.locator('#counters').isVisible(),false);
+    await checkExcludedForm(eternamax,'Eternamax');
     await page.setViewportSize({width:320,height:740});await fits();
     assert.deepEqual(errors,[]);
     console.log('Audit data, clipboard, filters, projections, exclusions, navigation and mobile fit:',JSON.stringify(pool));

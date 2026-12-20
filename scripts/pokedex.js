@@ -1,4 +1,3 @@
-let atk_dist, def_dist, hp_dist, cp_dist;
 let pokedexCounterRequest = 0;
 
 /**
@@ -25,14 +24,6 @@ async function LoadPokedex(pokedex_mon) {
         FormatTranslation("meta.pokedex.description", {
             name: pokemon_name
         }));
-
-    // sets level input value
-    $("#input-lvl").val(pokedex_mon.level);
-
-    // sets ivs inputs values
-    $("#input-atk").val(pokedex_mon.ivs.atk);
-    $("#input-def").val(pokedex_mon.ivs.def);
-    $("#input-hp").val(pokedex_mon.ivs.hp);
 
     // empties the search box
     $("#poke-search-box").val("");
@@ -128,38 +119,22 @@ function UpdatePokedexURL(pokedex_mon) {
  * Loads one pokemon data for the Pokemon GO section.
  */
 async function LoadPokedexData(pokedex_mon) {
-    let pkm_obj = jb_pkm.find(entry =>
+    const pokemon = jb_pkm.find(entry =>
         entry.id == pokedex_mon.pokemon_id && entry.form == pokedex_mon.form);
-    let released = true && pkm_obj;
+    current_pkm_obj = pokemon;
+    $('#best-against').prop('hidden', true).find('.card-body').empty();
+    $('#not-released').toggle(!pokemon);
+    $('#released').toggle(!!pokemon);
+    if (!pokemon) return;
 
-    // if this pokemon is not released in pokemon go yet...
-    if (!released) {
-        RenderPokemonDataDetails(pokedex_mon.pokemon_id, pokedex_mon.form);
-        $("#not-released").css("display", "revert");
-        $("#released").css("display", "none");
-        //if ($("#footer").css("display") != "none")
-        //    $("#footer").css("display", "none");
-        return;
-    }
-
-    // if this pokemon is released in pokemon go...
-
-    $("#not-released").css("display", "none");
-    $("#released").css("display", "revert");
-    //if ($("#footer").css("display") == "none")
-    //    $("#footer").css("display", "revert");
-
-    // sets global variables
-    current_pkm_obj = pkm_obj;
-
-    const stats = UpdateStats(pkm_obj, pokedex_mon);
-    LoadPokedexEffectiveness(pkm_obj);
     ResetPokedexCounters();
     const counters = LoadPokedexCounters();
-    // Attack tiers above the counters can still move the target as results arrive.
+    if (IsPokemonCalculationEligible(pokemon, GetIncludeUnreleased()))
+        LoadBestAgainst(pokemon);
+
     if (location.hash === '#counters') {
         const page = pageRequest, request = pokedexCounterRequest;
-        await Promise.all([stats, counters]);
+        await counters;
         if (page !== pageRequest || request !== pokedexCounterRequest || location.hash !== '#counters') return;
         const section = document.getElementById('counters');
         if (section.offsetWidth) {
@@ -200,134 +175,60 @@ function GetPokeDexMon(pokemon_id, form = "def", level = null, ivs = null) {
     };
 }
 
-/**
- * Draws stat bars to specified elements
- */
-function DrawStats(statArr, elemIDs) {
-    elemIDs.forEach((id, index)=> {
-        $(id).html(statArr[index]);
-    });
-}
-
-/**
- * Loads the section containing the base stats of the selected pokemon.
- * 
- * The bar indicator is based on the base stat number, as compared to a Gaussian
- * distribution for all high-stat mons.
- */
-function GetPokedexBaseStatBars(stats) {
-    GetStatDistributions();
-
-    return [
-        GetBarHTML(Clamp(CalcZScore(stats.baseAttack, atk_dist), -3, 3) + 3, stats.baseAttack, 6, 6),
-        GetBarHTML(Clamp(CalcZScore(stats.baseDefense, def_dist), -3, 3) + 3, stats.baseDefense, 6, 6),
-        GetBarHTML(Clamp(CalcZScore(stats.baseStamina, hp_dist), -3, 3) + 3, stats.baseStamina, 6, 6)
-    ];
-}
-
-/**
- * Loads the section containing the effective stats of the selected pokemon.
- */
-function GetPokedexStatBars(stats) {
-    GetStatDistributions();
-
-    const cp = GetPokemonCP(stats);
-    const cp_zscore = Clamp(CalcZScore(cp, cp_dist), -2.8, 3);
-    let cp_tier;
-    if (cp_zscore >= 1)
-        cp_tier = "S".repeat(Math.floor(cp_zscore));
-    else
-        cp_tier = String.fromCharCode("A".charCodeAt(0) - Math.floor(cp_zscore));    
-
-    return [
-        GetBarHTML(Clamp(CalcZScore(stats.atk, atk_dist), -2.8, 3) + 3, FormatDecimal(stats.atk,1,1,1), 6, 6),
-        GetBarHTML(Clamp(CalcZScore(stats.def, def_dist), -2.8, 3) + 3, FormatDecimal(stats.def,1,1,1), 6, 6),
-        GetBarHTML(Clamp(CalcZScore(stats.hp, hp_dist), -2.8, 3) + 3, FormatDecimal(stats.hp,1,10,10).slice(0,-9), 6, 6),
-        GetBarHTML(cp_zscore + 3, cp + " " + GetTranslation("terms.cp", "CP"), 6, 6, "tier-" + cp_tier)
-    ];
-}
-
-/**
- * Recalculates stats and movesets (for the stat calculator)
- */
-async function UpdateStats(pkm_obj, pokedex_mon) {
-    RenderPokemonDataDetails(pokedex_mon.pokemon_id, pokedex_mon.form);
-    const stats = GetPokemonStats(pkm_obj, pokedex_mon.level, pokedex_mon.ivs);
-    const max_stats = GetPokemonStats(pkm_obj, pokedex_mon.level);
-    const max_stats_50 = GetPokemonStats(pkm_obj, 50);
-
-    DrawStats(GetPokedexBaseStatBars(stats), 
-        ["#base-stat-atk", "#base-stat-def", "#base-stat-hp"]);
-    DrawStats(GetPokedexStatBars(max_stats_50), 
-        ["#max-stat-atk", "#max-stat-def", "#max-stat-hp", "#max-cp"]);
-    DrawStats(GetPokedexStatBars(max_stats), 
-        ["#hundo-stat-atk", "#hundo-stat-def", "#hundo-stat-hp", "#hundo-cp"]);
-    DrawStats(GetPokedexStatBars(stats), 
-        ["#eff-stat-atk", "#eff-stat-def", "#eff-stat-hp", "#eff-cp"]);
-    $("#eff-iv-compare").html(
-        FormatDecimal(100*(pokedex_mon.ivs.atk+pokedex_mon.ivs.def+pokedex_mon.ivs.hp)/45, 3, 2, 2)
-        + GetTranslation("dex.stats.percent-perfect-ivs","% of Perfect IVs"));
-    $("#eff-stat-compare").html(
-        FormatDecimal(100*(stats.atk*stats.def*stats.hp)/(max_stats.atk*max_stats.def*max_stats.hp), 3, 2, 2)
-        + GetTranslation("dex.stats.percent-perfect-product","% of Perfect Stat Product"));
-    if (pokedex_mon.ivs.atk!=15||pokedex_mon.ivs.def!=15||pokedex_mon.ivs.hp!=15) {
-        $("[data-vis-nonhundo]").css("display", "revert");
-    }
-    else {
-        $("[data-vis-nonhundo]").css("display", "none");
-    }
-    
-    return LoadPokedexMoveTable(pkm_obj, stats, max_stats);
-}
-
-/**
- * Loads table in the Pokemon GO section sorting the pokemon types according to
- * their effectiveness against the selected pokemon. Note that types that are
- * neutral towards the selected pokemon aren't displayed.
- */
-function LoadPokedexEffectiveness(pkm_obj) {
-    const types = pkm_obj.types;
-    const full_effectiveness = GetTypesEffectivenessAgainstTypes(types);
-
-    let effectiveness_0244 = [];
-    let effectiveness_0391 = [];
-    let effectiveness_0625 = [];
-    let effectiveness_160 = [];
-    let effectiveness_256 = [];
-
-    for (let attacker_type of POKEMON_TYPES) {
-        let mult = GetEffectivenessMultOfType(full_effectiveness, attacker_type);
-
-        if (Math.abs(mult - 0.244) < 0.001)
-            effectiveness_0244.push(attacker_type);
-        else if (Math.abs(mult - 0.391) < 0.001)
-            effectiveness_0391.push(attacker_type);
-        else if (Math.abs(mult - 0.625) < 0.001)
-            effectiveness_0625.push(attacker_type);
-        else if (Math.abs(mult - 1.60) < 0.001)
-            effectiveness_160.push(attacker_type);
-        else if (Math.abs(mult - 2.56) < 0.001)
-            effectiveness_256.push(attacker_type);
-    }
-
-    //$("#effectiveness-title").html("Type effectiveness against <b>" + pkm_obj.name + "</b>");
-
-    const all_effectivenesses = {
-        "0244": effectiveness_0244,
-        "0391": effectiveness_0391,
-        "0625": effectiveness_0625,
-        "160": effectiveness_160,
-        "256": effectiveness_256
-    };
-
-    for (const [key, arr] of Object.entries(all_effectivenesses)) {
-        $("#effectiveness-"+key).empty();
-        for (const type of arr) {
-            $("#effectiveness-"+key).append(GetTypeLink(type, false));
+// Use the same scoring pool and build boundaries as the two raid leaderboards.
+async function LoadBestAgainst(pokemon) {
+    const request = raidLeaderboardRequest;
+    const section = $('#best-against').prop('hidden', false);
+    const body = section.find('.card-body').text(RaidLeaderboardText('preparing'));
+    try {
+        const mega = IsMegaPrimalUltraForm(pokemon);
+        if (mega && !GetIncludeUnreleased() && GetRaidLeaderboardSuperMaxOnly() && !HasSuperMaxUnlocked(pokemon)) {
+            section.prop('hidden', true);
+            return;
         }
+        const snapshot = GetRaidLeaderboardSnapshot(mega);
+        const matrix = await LoadRaidMatrix(snapshot, request);
+        if (!matrix || request !== raidLeaderboardRequest) return;
+        const result = ScoreRaidMatrix(matrix, {
+            scoring: mega ? 'mega-xl' : 'elite',
+            superMaxOnly: GetRaidLeaderboardSuperMaxOnly(),
+        });
+        const rows = result.rows.filter(row => row.id === pokemon.id && row.form === pokemon.form && row.points > 0);
+        body.empty();
+        section.prop('hidden', !rows.length);
+        for (const row of rows) {
+            if (rows.length > 1 || row.shadow || GetRaidLeaderboardHiddenPowerType(row)) {
+                body.append($('<div class="matchup-build"></div>').append(RaidLeaderboardName(row), ' · L' + row.level));
+            }
+            const grid = $('<div class="matchup-grid"></div>');
+            for (const matchup of RankedRaidMatchups(row)) {
+                const boss = matrix.bosses[matchup.bossIndex];
+                const params = new URLSearchParams({p: boss.id, f: boss.form});
+                if (currentLocale !== 'en') params.set('lang', currentLocale);
+                const link = $('<a></a>').attr('href', '?' + params + '#counters');
+                link.on('click', event => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
+                    event.preventDefault();
+                    history.pushState({}, '', link.attr('href'));
+                    CheckURLAndAct();
+                });
+                const art = $('<span class="counter-art"></span>');
+                art.append(BuildPokemonSprite(boss.id, boss.form, false, '', () => {}, () => art.remove()));
+                grid.append(link.append(art, RaidLeaderboardName(boss),
+                    $('<strong></strong>').text(RaidLeaderboardText('points-title', {
+                        points: RaidLeaderboardNumber(matchup.weightedPoints, 2),
+                    }))));
+            }
+            body.append(grid);
+        }
+    } catch (error) {
+        if (request !== raidLeaderboardRequest || error.name === 'AbortError') return;
+        body.text(RaidLeaderboardText('error') + ' ').append(
+            $('<button type="button"></button>').text(RaidLeaderboardText('retry'))
+                .one('click', () => LoadBestAgainst(pokemon)));
+        console.error('Pokédex matchups:', error);
     }
 }
-
 
 /**
  * Resets the pokemon go counters section for the current selected pokemon.
@@ -359,11 +260,7 @@ async function LoadPokedexCounters() {
     // Move filters for display
     MoveFilterPopup("#counters-filters");
     const moves = GetPokemonMoves(current_pkm_obj, "Type-Match");
-    if (moves.length != 6)
-        return;
-
-    // array of counters pokemon and movesets found so far
-    if (moves[0].length > 0 && moves[1].length > 0) { // has non-elite moves
+    if (moves.length === 6 && moves[0].length > 0 && moves[1].length > 0) { // has non-elite moves
         let search_params = GetSearchParms("Any", false);
         search_params.real_damage = true;
         const xlOnly=$('#counters-xl-only').is(':checked');
@@ -573,368 +470,6 @@ function ShowCountersPopup(hover_element, show, counter = null) {
 }
 
 /**
- * Loads the table in the Pokemon Go section including information about
- * the possible move combinations and their ratings.
- * 
- * If the argument 'max_stats' is received, also calculates the average rating
- * percentage of the specific stats against the max stats (15/15/15 ivs)
- * of all movesets. This percentage is then displayed on the CP section.
- */
-async function LoadPokedexMoveTable(pkm_obj, stats, max_stats = null) {
-    const page = pageRequest;
-    const usable = GetPokemonDataQuality(pkm_obj).usable && !pkm_obj._raidRestriction;
-    $('#pokedex-move-table').toggle(!!usable);
-    $('#pokedex-move-note').prop('hidden', !!usable).text(AuditText(pkm_obj._raidRestriction
-        ? pkm_obj._raidRestrictionCode || 'raid-restricted' : GetPokemonDataQuality(pkm_obj).code));
-    if (!usable) {
-        $('#pokedex-move-table tbody').empty();
-        $('#attack-tiers').hide();
-        return;
-    }
-    // sets movesets title
-    //$("#movesets-title").html("<b>" + pkm_obj.name + "'s movesets</b>");
-
-    // whether can be shadow
-    const can_be_shadow = pkm_obj.shadow;
-
-    // types
-    const types = pkm_obj.types;
-
-    const atk = stats.atk;
-    const def = stats.def;
-    const hp = Math.floor(stats.hp);
-    if (max_stats && max_stats.hp) max_stats.hp = Math.floor(max_stats.hp);
-
-    // cache attack tiers
-    const attackTiers = {};
-
-    // shadow stats
-    const atk_sh = atk * Math.fround(1.2); // 6/5, from GM
-    const def_sh = def * Math.fround(0.8333333); // 5/6, from GM
-
-    // removes previous table rows and hides tiers
-    $("#pokedex-move-table tbody tr").remove();
-    $("#attack-tiers").css("display", "none");
-    $("#attack-tier-results .dex-layout-content").empty();
-    $("#attack-tier-results-shadow .dex-layout-content").empty();
-
-    const moves = GetPokemonMoves(pkm_obj, "Type-Match");
-    if (moves.length != 6)
-        return;
-
-    const fms = moves[0];
-    const cms = moves[1];
-    const elite_fms = moves[2];
-    const elite_cms = moves[3];
-    const pure_only_cms = moves[4];
-    const shadow_only_cms = moves[5];
-
-    const all_fms = fms.concat(elite_fms);
-    let all_cms = cms.concat(elite_cms).concat(pure_only_cms)
-    if (can_be_shadow) all_cms = all_cms.concat(shadow_only_cms);
-
-    // variables used to calculate average rating percentages against max stats
-    let rat_pcts_vs_max = 0;
-    let rat_sh_pcts_vs_max = 0;
-    let num_movesets = 0;
-
-    let fm_mult = 1, cm_mult = 1, enemy_def = 180, y = estimated_y_numerator;
-    let enemy_params = {};
-
-    if (settings_type_affinity) {
-        enemy_params = GetTypeAffinity("Any", false, GetIncludeUnreleased());
-        enemy_def = enemy_params.stats.def;
-
-        const effectiveness = GetTypesEffectivenessAgainstTypes(types);
-        y = AvgYAgainst(enemy_params.enemy_ys[0], effectiveness);
-    }
-
-    /**
-     * Lookup the tier ranking for this mon for the given type (only once each)
-     */
-    async function GetPokemonTypeTier(type) {
-        if (!!attackTiers[type]) {
-            return;
-        }
-
-        attackTiers[type] = GetTypeTier(type, pkm_obj);
-    }
-
-    // appends new table rows asynchronously (so that Mew loads fast)
-    // each chunk of moves combinations with a specific fast move
-    // is appended in a different frame
-    for (let fm of all_fms) {
-        await tryYieldToMain();
-        if (page !== pageRequest || pkm_obj !== current_pkm_obj) return;
-
-        const fm_is_elite = elite_fms.includes(fm);
-
-        // gets the fast move object
-        const fm_obj = jb_fm.find(entry => entry.name == fm);
-        if (!fm_obj) continue;
-
-        const fm_type = fm_obj.type;
-        GetPokemonTypeTier(fm_type);
-        if (fm_obj.name == "Hidden Power") {
-            for (let t of POKEMON_TYPES) {
-                if (!["Normal", "Fairy"].includes(t)) {
-                    GetPokemonTypeTier(t);
-                }
-            }
-        }
-        if (settings_type_affinity) fm_mult = GetEffectivenessMultOfType(enemy_params.weakness, fm_obj.type);
-
-        for (let cm of all_cms) {
-            const cm_is_elite = elite_cms.includes(cm);
-
-            // gets the charged move object
-            const cm_obj = FindChargedMove(cm);
-            if (!cm_obj)
-                continue;
-
-            const cm_type = cm_obj.type;
-            GetPokemonTypeTier(cm_type);
-
-            if (settings_type_affinity) cm_mult = GetEffectivenessMultOfType(enemy_params.weakness, cm_obj.type);
-
-            // calculates the data
-
-            const dps = GetDPS(types, atk, def, hp, fm_obj, cm_obj,
-                fm_mult, cm_mult, enemy_def, y);
-            const dps_sh = GetDPS(types, atk_sh, def_sh, hp, fm_obj, cm_obj,
-                fm_mult, cm_mult, enemy_def, y);
-            const tdo = GetTDO(dps, hp, def, y);
-            const tdo_sh = GetTDO(dps_sh, hp, def_sh, y);
-            const rat = GetEDPS(dps, tdo, pkm_obj, enemy_params);
-            const rat_sh = GetEDPS(dps_sh, tdo_sh, pkm_obj, enemy_params);
-
-            // calculates average rating percentages against max stats
-            if (max_stats) {
-                const max_dps = GetDPS(types, max_stats.atk, max_stats.def, max_stats.hp, fm_obj, cm_obj,
-                    fm_mult, cm_mult, enemy_def, y);
-                const max_tdo = GetTDO(max_dps, max_stats.hp, max_stats.def, y);
-                const max_rat = GetEDPS(max_dps, max_tdo, pkm_obj, enemy_params);
-
-                rat_pcts_vs_max += rat / max_rat;
-                rat_sh_pcts_vs_max += rat_sh / max_rat;
-            } else {
-                rat_sh_pcts_vs_max += rat_sh / rat;
-            }
-            num_movesets++;
-
-            // creates one row
-            const tr = $("<tr></tr>");
-            const td_fm = $("<td></td>");
-            td_fm.append(GetMoveLink(fm, fm_type, fm_is_elite));
-            const td_cm = $("<td></td>");
-            td_cm.append(GetMoveLink(cm, cm_type, cm_is_elite));
-            const td_dps = $("<td>" + FormatDecimal(dps,2,3,3) + "</td>");
-            const td_dps_sh = $("<td>"
-                + ((can_be_shadow) ? FormatDecimal(dps_sh,2,3,3) : "-")
-                + "</td>");
-            const td_tdo = $("<td>" + FormatDecimal(tdo,3,1,1) + "</td>");
-            const td_tdo_sh = $("<td>"
-                + ((can_be_shadow) ? FormatDecimal(tdo_sh,3,1,1) : "-")
-                + "</td>");
-            const td_rat = $("<td>" + FormatDecimal(rat,2,3,3) + "</td>");
-            const td_rat_sh = $("<td>"
-                + ((can_be_shadow) ? FormatDecimal(rat_sh,2,3,3) : "-")
-                + "</td>");
-
-            if (shadow_only_cms.includes(cm)) {
-                td_dps.text("-");
-                td_tdo.text("-");
-                td_rat.text("-");
-            }
-            else if (pure_only_cms.includes(cm)) {
-                td_dps_sh.text("-");
-                td_tdo_sh.text("-");
-                td_rat_sh.text("-");
-            }
-
-            tr.append(td_fm);
-            tr.append(td_cm);
-            tr.append(td_dps);
-            tr.append(td_dps_sh);
-            tr.append(td_tdo);
-            tr.append(td_tdo_sh);
-            tr.append(td_rat);
-            tr.append(td_rat_sh);
-
-            $("#pokedex-move-table tbody").append(tr);
-        }
-    }
-
-    // if necessary, calculates average rating percentage of specific stats
-    // against max stats of all movesets and displays it on the CP section
-    if (max_stats) {
-        let avg_rat_pct_vs_max = 100 * rat_pcts_vs_max / num_movesets;
-        let pct_str = FormatDecimal(avg_rat_pct_vs_max, 3, 2, 2) + "%";
-        if (isNaN(avg_rat_pct_vs_max))
-            pct_str = "??";
-        $("#rat-pct-val").html(pct_str);
-        $("#rat-pct-metric").text(GetTranslation("terms."+settings_metric, settings_metric));
-    }
-
-    // if can be shadow, calculates average rating percentage of shadow stats
-    // against max stats of all movesets and displays it on the CP section
-    if (can_be_shadow) {
-        let avg_rat_sh_pct_vs_max = 100 * rat_sh_pcts_vs_max / num_movesets;
-        let pct_str = FormatDecimal(avg_rat_sh_pct_vs_max, 3, 2, 2) + "%";
-        if (isNaN(avg_rat_sh_pct_vs_max))
-            pct_str = "??";
-        $("#sh-rat-pct-vs-max").css("display", "");
-        $("#sh-rat-pct-val").html(pct_str);
-        $("#sh-rat-pct-metric").text(GetTranslation("terms."+settings_metric, settings_metric));
-    }
-    else {
-        $("#sh-rat-pct-vs-max").css("display", "none");
-    }
-
-    SortPokedexTable(6,7);
-    return BuildTypeTiers(attackTiers);
-}
-
-/**
- * Builds the tier ranking elements based on the lookups
- */
-async function BuildTypeTiers(attackTiers) {
-    const page = pageRequest, boss = current_pkm_obj;
-    let has_reset_tiers = false;
-
-    // Iterate in a predictable order for consistency
-    for (const type of POKEMON_TYPES) {
-        if (attackTiers.hasOwnProperty(type)) {
-            const attackTier = await attackTiers[type];
-            if (page !== pageRequest || boss !== current_pkm_obj) return;
-
-            if (attackTier.pure!="F"||
-             (attackTier.shadow&&attackTier.shadow!="F")) {
-                if (!has_reset_tiers) {
-                    $("#attack-tiers").css("display", "");
-                    $("#attack-tier-results .dex-layout-content").empty();
-                    $("#attack-tier-results-shadow .dex-layout-content").empty();
-                    $("#attack-tier-shadow-header").css("display", "none");
-                    $("#attack-tier-results-shadow").css("display", "none");
-                    $("#attack-tier-results").css("flex-basis", "100%");
-                    $("#attack-tier-results").addClass("rounded-bottom");
-                    has_reset_tiers = true;
-                }
-
-                if (attackTier.pure != "F")
-                    $("#dex-tier-"+(attackTier.pure == "MRay" ? "S" : attackTier.pure[0])).append(GetTypeLink(type));
-                if (attackTier.shadow && attackTier.shadow != "F") {
-                    $("#dex-tier-"+(attackTier.shadow == "MRay" ? "S" : attackTier.shadow[0])+"-shadow").append(GetTypeLink(type));
-                    $("#attack-tier-shadow-header").css("display", "");
-                    $("#attack-tier-results-shadow").css("display", "");
-                    $("#attack-tier-results").css("flex-basis", "50%");
-                    $("#attack-tier-results").removeClass("rounded-bottom");
-                }
-            }
-        }
-    }
-
-    if (!has_reset_tiers)
-        $("#attack-tiers").css("display", "none");
-}
-
-/**
- * Sorts the pokemon go moves combinations table rows according to the
- * values from a specific column.
- */
-function SortPokedexTable(column_i, sec_column_j) {
-    let table = $("#pokedex-move-table")[0];
-
-    // updates downside triangles
-    let triangles = $(".th-triangle");
-    for (triangle of triangles)
-        triangle.remove();
-
-    cells = table.tHead.rows[0].cells;
-    for (let cell_i = 0; cell_i < cells.length; cell_i++) {
-        let cell = $(cells[cell_i]);
-        if (cell_i == column_i) {
-            let triangle = $("<span class=th-triangle> ▾</span>");
-            cell.append(triangle);
-        } else if (cell.hasClass("sortable")) {
-            let triangle = $("<span class=th-triangle> ▿</span>");
-            cell.append(triangle);
-        }
-    }
-
-    // sorts rows
-    let rows_array = Array.from(table.tBodies[0].rows);
-    rows_array = MergeSortPokedexTable(rows_array, column_i, sec_column_j);
-    for (let i = 0; i < rows_array.length; i++) {
-        if (i % 2)
-            rows_array[i].className = "even";
-        else
-            rows_array[i].className = "odd";
-        table.tBodies[0].append(rows_array[i]);
-    }
-}
-
-/**
- * Applies the merge sort algorithm to the pokemon go table rows.
- * Sorts according to the values from a specific column.
- */
-function MergeSortPokedexTable(rows, column_i, sec_column_j) {
-
-    if (rows.length <= 1)
-        return rows;
-
-    const n = (rows.length / 2);
-    let a = MergeSortPokedexTable(rows.slice(0, n), column_i, sec_column_j);
-    let b = MergeSortPokedexTable(rows.slice(n), column_i, sec_column_j);
-
-    return MergeRows(a, b, column_i, sec_column_j);
-}
-
-/**
- * Part of the merge sort algorithm for the pokemon go table rows.
- * Sorts and merges two arrays of rows according to the values
- * from a specific column. Returns the single resulting array.
- */
-function MergeRows(a, b, column_i, sec_column_j) {
-
-    function GetRowValue(row) {
-        const col_i_val = parseFloat(
-            row.getElementsByTagName("TD")[column_i]
-                .innerHTML.toLowerCase());
-        if (!isNaN(col_i_val)) return col_i_val;
-
-        return parseFloat(
-            row.getElementsByTagName("TD")[sec_column_j]
-                .innerHTML.toLowerCase());
-    }
-
-    let c = [];
-
-    while (a.length > 0 && b.length > 0) {
-        if (GetRowValue(a[0]) >= GetRowValue(b[0])) {
-            c.push(a[0]);
-            a.shift();
-        } else {
-            c.push(b[0]);
-            b.shift();
-        }
-    }
-
-    while (a.length > 0) {
-        c.push(a[0]);
-        a.shift();
-    }
-
-    while (b.length > 0) {
-        c.push(b[0]);
-        b.shift();
-    }
-
-    return c;
-}
-
-
-/**
  * Parse all parts of the URL related to a Pokedex page entry
  * Returns object representing the pokemon to be loaded
  */
@@ -974,59 +509,13 @@ function ParsePokedexURL(params) {
     return GetPokeDexMon(GetPokemonId(pkm), form, level, ivs);
 }
 
-
-/**
- * Callback function for when pokemon stats are updated (level or/and IVs).
- * Reloads the pokemon page and the url with the new specified stats.
- */
-async function UpdatePokemonStatsAndURL() {
+// Legacy editor and shadow controls can still change the calculation inputs.
+function UpdatePokemonStatsAndURL() {
     const params = new URLSearchParams(location.search);
-
-    // if url has pokemon params...
-    if (params.has("p")) {
-
-        const pkm = params.get("p");
-
-        let form = "def";
-        if (params.has("f"))
-            form = params.get("f");
-        if (params.has("m"))
-            form = "Mega";
-        if (params.has("y"))
-            form = "MegaY";
-
-        let level = Number($("#input-lvl").val());
-
-        let ivs = {};
-        ivs.atk = parseInt($("#input-atk").val());
-        ivs.def = parseInt($("#input-def").val());
-        ivs.hp = parseInt($("#input-hp").val());
-
-        const pokedex_mon = GetPokeDexMon(GetPokemonId(pkm), form, level, ivs);
-        const pkm_obj = jb_pkm.find(entry =>
-            entry.id == pokedex_mon.pokemon_id && entry.form == pokedex_mon.form);
-        UpdateStats(pkm_obj, pokedex_mon);
-        UpdatePokedexURL(pokedex_mon);
-    }
+    if (params.has('p')) LoadPokedex(ParsePokedexURL(params));
 }
 
-/**
- * Bind event handlers for a Pokedex page
- */
 function BindPokeDex() {
-    // Custom IVs
-    $("#stats-form").submit(function(e) {
-        UpdatePokemonStatsAndURL();
-        return false;
-    });
-    $("#stats-reset").click(function(e) {
-        $("#input-lvl").val(settings_default_level[0]);
-        $("#input-atk").val(15);
-        $("#input-def").val(15);
-        $("#input-hp").val(15);
-        UpdatePokemonStatsAndURL();
-        return false;
-    });
 
     // Options for Counters
     $("#counters").on("change", ":checkbox", function() {
@@ -1056,19 +545,4 @@ function AddPokemonMove(pkm_obj, move_name, moveType) {
         pkm_obj.cm_add.push(move_name);
         UpdateMovesetEditor();
     }
-}
-
-/**
- * Calculate and store the distribution params for each stat
- */
-function GetStatDistributions() {
-    if (!!atk_dist && !!def_dist && !!hp_dist && !!cp_dist)
-        return;
-
-    const pkm_w_stats = jb_pkm.filter(e=>e.stats && e.stats.baseAttack && e.stats.baseDefense && e.stats.baseStamina);
-
-    atk_dist = CalcDistribution((pkm_w_stats.map(e=>e.stats.baseAttack)));
-    def_dist = CalcDistribution((pkm_w_stats.map(e=>e.stats.baseDefense)));
-    hp_dist = CalcDistribution((pkm_w_stats.map(e=>e.stats.baseStamina)));
-    cp_dist = CalcDistribution((pkm_w_stats.map(e=>GetPokemonCP(GetPokemonStats(e, 50)))));
 }

@@ -116,6 +116,7 @@
             "2w-tooltip": "Multiplicateur de dégâts x2.56"
         },
         "counters": {
+            "best-against": "Efficace contre",
             "loading": "Chargement des contres…",
             "title": "Meilleurs Contres",
             "mega-abbrev": "(M)",
@@ -411,7 +412,7 @@
         },
         "pokedex": {
             "title": "#{id} {name} - PalkiaDex",
-            "description": "Meilleurs ensembles de mouvements, statistiques de base et contres en raid pour {name} dans Pokémon Go."
+            "description": "Contres en raid et meilleurs adversaires pour {name} dans Pokémon GO."
         },
         "typechart": {
             "title": "Efficacité des types - PalkiaDex",
