@@ -141,9 +141,9 @@ function BindRaidLeaderboard() {
         UpdateRaidLeaderboardURL();
         LoadRaidLeaderboard();
     });
-    $('#raid-megas').on('change', function() {
-        SetRaidLeaderboardIncludeMegas(this.checked);
-        raidLeaderboardState.includeMegas = this.checked;
+    $('.raid-modes input').on('change', function() {
+        raidLeaderboardState.includeMegas = this.id === 'raid-megas';
+        SetRaidLeaderboardIncludeMegas(raidLeaderboardState.includeMegas);
         raidLeaderboardState.superMaxOnly = GetRaidLeaderboardSuperMaxOnly();
         raidLeaderboardState.sort = 'score';
         UpdateRaidLeaderboardURL();
@@ -208,12 +208,9 @@ async function LoadRaidLeaderboard() {
     SetIncludeUnreleased(raidLeaderboardState.unreleased);
     SetRaidLeaderboardIncludeMegas(raidLeaderboardState.includeMegas);
     if (includeMegas) SetRaidLeaderboardSuperMaxOnly(raidLeaderboardState.superMaxOnly);
-    $('#raid-megas').prop('checked', raidLeaderboardState.includeMegas);
-    $('#raid-megas').attr('aria-label', RaidLeaderboardText('mode-label'));
-    $('#raid-mode-label').attr('title', RaidLeaderboardText('mode-help'));
-    $('#raid-mode-label .option-1').attr('aria-hidden', String(raidLeaderboardState.includeMegas));
-    $('#raid-mode-label .option-2').attr('aria-hidden', String(!raidLeaderboardState.includeMegas));
-    $('#raid-title').attr('aria-label', RaidLeaderboardText(raidLeaderboardState.includeMegas ? 'mega-title' : 'title'));
+    $(includeMegas ? '#raid-megas' : '#raid-attackers').prop('checked', true);
+    $('.raid-modes').attr('title', RaidLeaderboardText('mode-help'));
+    $('#raid-title').text(RaidLeaderboardText(includeMegas ? 'mega-title' : 'title'));
     $('.raid-mega-control').prop('hidden', !raidLeaderboardState.includeMegas);
     $('#raid-super-max').prop('checked', raidLeaderboardState.superMaxOnly);
     $('#raid-shadows-control, #raid-shadows-label').prop('hidden', raidLeaderboardState.includeMegas);

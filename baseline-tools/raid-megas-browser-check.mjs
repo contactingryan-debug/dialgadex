@@ -138,7 +138,7 @@ try {
     }
     const currentParity=await nativeParity(false);
     assert(currentParity>10);
-    await page.locator('#raid-mode-label').click();await ready(false);
+    await page.getByRole('radio',{name:'Attackers'}).click();await ready(false);
     assert(!new URL(page.url()).searchParams.has('megas'));
     const currentOrdinary=await page.evaluate(()=>({rows:raidLeaderboardMatrix.attackers,bosses:raidLeaderboardMatrix.bosses}));
     assert.deepEqual(currentAll.ordinary,currentOrdinary.rows);
@@ -146,8 +146,7 @@ try {
     await page.goBack();await ready(true);
     await page.goForward();await ready(false);
     const starts=await page.evaluate(()=>window.megaWorkerStarts);
-    await page.locator('#raid-megas').focus();
-    await page.locator('#raid-megas').press('Space');await ready(true);
+    await page.locator('#raid-attackers').press('ArrowRight');await ready(true);
     assert.deepEqual(await page.evaluate(()=>raidLeaderboardResult.rows.map(r=>[r.key,r.points,r.score])),currentAll.scores,
         'Changing the Attacker score must not alter the Mega scoring scale.');
     assert.equal(await page.evaluate(()=>window.megaWorkerStarts),starts,'Returning to the previous pool should use its cache.');
@@ -162,12 +161,12 @@ try {
     assert(await page.evaluate(()=>raidLeaderboardResult.superMaxOnly&&raidLeaderboardResult.rows.length>0
         &&raidLeaderboardResult.rows.every(r=>r.superMaxUnlocked)&&raidLeaderboardResult.rows[0].score===100));
     assert.equal(await page.evaluate(()=>window.megaWorkerStarts),filterStarts,'Super Max reuses the native battle matrix.');
-    await page.locator('#raid-mode-label').click();await ready(false);
+    await page.getByRole('radio',{name:'Attackers'}).click();await ready(false);
     assert.equal(await page.locator('#raid-super-max').isVisible(),false);
     assert.equal(await page.locator('#raid-xl-only').count(),0);
     assert(!new URL(page.url()).searchParams.has('xl'));
     assert.equal(await page.evaluate(()=>raidLeaderboardState.sort),'score');
-    await page.locator('#raid-mode-label').click();await ready(true);
+    await page.getByRole('radio',{name:'Megas'}).click();await ready(true);
     assert.equal(await page.locator('#raid-super-max').isChecked(),true);
     await page.reload();await ready(true);
     assert.equal(await page.locator('#raid-super-max').isChecked(),true);

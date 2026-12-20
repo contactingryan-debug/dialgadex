@@ -129,7 +129,7 @@ try {
             await page.screenshot({path:process.env.RAID_LEADERBOARD_SCREENSHOT.replace(/\.png$/,'-filters.png')});
     }
     await page.setViewportSize({width:390,height:844});
-    await page.locator('#raid-title > span').last().click();
+    await page.getByRole('radio',{name:'Attackers'}).click();
     assert.equal(await page.locator('#raid-filters').isVisible(),false,'Clicking outside must close the drawer.');
     await page.locator('#raid-filter-trigger').focus();
     await page.locator('#raid-filter-trigger').press('Space');

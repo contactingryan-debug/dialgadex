@@ -113,7 +113,7 @@ navigation menu, or
 [`?leaderboard`](https://contactingryan-debug.github.io/dialgadex/?leaderboard).
 It defaults to released non-Mega/Primal/Ultra attackers, including Shadows,
 fusions, and Crowned forms, against released tier 4+ bosses using native eDPS.
-Use the **Attacker / Mega** toggle in the title to switch between separate
+Use **Attackers** and **Megas** above the rankings to switch between separate
 leaderboards. **Attacker** shows only non-Mega forms; **Mega** shows only Mega,
 Primal, and Ultra transformations. The benchmark remains the best non-Mega
 attacker per boss. Both leaderboards scale their leading weighted total to 100.

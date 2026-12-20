@@ -1,15 +1,21 @@
 <div class="card raid-card">
-    <div class="card-header"><h1 id="raid-title" class="card-title raid-title">
-        <span data-i18n="raid-leaderboard.title-prefix">Raid</span>
-        <input id="raid-megas" class="toggling" type="checkbox" role="switch" aria-label="Mega / Primal / Ultra leaderboard">
-        <label id="raid-mode-label" class="togglebutton" for="raid-megas">
-            <span class="action">
-                <span class="option-1" data-i18n="raid-leaderboard.mode-attacker">Attacker</span>
-                <span class="option-2" data-i18n="raid-leaderboard.mode-mega" aria-hidden="true">Mega</span>
-            </span>
-        </label>
-        <span data-i18n="raid-leaderboard.title-suffix">Leaderboard</span>
-    </h1>
+    <div class="card-header">
+        <h1 id="raid-title"></h1>
+        <div class="raid-modes" role="radiogroup" aria-labelledby="raid-title">
+            <label>
+                <input type="radio" name="raid-mode" id="raid-attackers" checked>
+                <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+                    <path fill="currentColor" d="M12 1h3v4h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H7V9H5V7h1V6h1V5h1V4h1V3h1V2h2z"/>
+                    <path fill="var(--col-accent)" d="M2 7h2v1h1v1h1v1h1v1h1v1h1v2H7v-1H6v-1H5v1H4v1H3v1H1v-2h1v-1h1v-1h1v-1H3V9H2z"/>
+                </svg>
+                <span data-i18n="raid-leaderboard.mode-attacker">Attackers</span>
+            </label>
+            <label>
+                <input type="radio" name="raid-mode" id="raid-megas">
+                <img src="imgs/mega.png" alt="">
+                <span data-i18n="raid-leaderboard.mode-mega">Megas</span>
+            </label>
+        </div>
         <div class="absolute-right row">
             <details id="raid-filter-drawer" class="drawer v-middle">
                 <summary id="raid-filter-trigger" aria-label="Species Filters" aria-controls="raid-filters">
