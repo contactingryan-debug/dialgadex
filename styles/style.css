@@ -312,6 +312,18 @@ ul.menu > li:hover {
     filter: var(--drawer-icon-filter);
 }
 
+/* Inset only the header artwork, keeping the original square hit areas. */
+#header-right .drawer > .drawer-icon {
+    box-sizing: border-box;
+    width: 1.5em;
+    padding: 0.09em;
+}
+#poke-search .search-icon {
+    box-sizing: border-box;
+    width: 1em;
+    padding: 0.06em;
+}
+
 .drawer.absolute-right .drawer-icon {
     padding-right: 0.5em;
 }
