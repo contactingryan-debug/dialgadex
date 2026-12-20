@@ -134,8 +134,9 @@ With Unreleased on, every transformation is assumed Super Max, so the filter
 does not change results. Its selection is remembered for the tab and encoded
 as `super-max` in Mega URLs, or `no-super-max` when explicitly disabled.
 
-Both views show every scoring attacker at once, with native mini sprites and
-S/A/B/C/D/F tier colors. Jenks natural breaks assign tiers from Raid Score
+Both views show tiers S through D by default. The arrow at the bottom shows
+or hides tier F when available. All tiers use native mini sprites and tier colors.
+Jenks natural breaks assign tiers from Raid Score
 within the selected view. Species display filters keep those tier assignments.
 Each consecutive tier forms an uninterrupted color band with one letter,
 centered in its visible portion as you scroll or expand an entry. Form labels

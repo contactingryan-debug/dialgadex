@@ -62,7 +62,10 @@ try {
     }
     await ready(true);
     assert.equal(await page.locator('#raid-lower-tiers').isVisible(),false);
-    assert.equal(await page.locator('#raid-top-tiers [data-tier="D"], #raid-top-tiers [data-tier="F"]').count(),0);
+    assert(await page.locator('#raid-top-tiers [data-tier="D"]').isVisible());
+    assert.equal(await page.locator('#raid-top-tiers [data-tier="F"]').count(),0);
+    assert.deepEqual(await page.locator('#raid-lower-tiers .raid-tier-group').evaluateAll(groups=>
+        groups.map(group=>group.dataset.tier)),['F']);
     await page.locator('#raid-tier-toggle').tap();
     assert(await page.locator('#raid-lower-tiers .raid-entry:visible').count()>0);
     const toggle=page.locator('#raid-tier-toggle');

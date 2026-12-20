@@ -163,7 +163,7 @@ function BindRaidLeaderboard() {
         UpdateRaidLeaderboardURL();
         RefreshRaidLeaderboardScores();
     });
-    $('#raid-tier-toggle').attr('aria-label', RaidLeaderboardText('lower')).on('click', function() {
+    $('#raid-tier-toggle').attr('aria-label', RaidLeaderboardText('tier') + ' F').on('click', function() {
         const lower = document.getElementById('raid-lower-tiers');
         lower.hidden = !lower.hidden;
         this.setAttribute('aria-expanded', String(!lower.hidden));
@@ -383,7 +383,7 @@ function RenderRaidLeaderboard() {
                 .attr({'data-tier':tier, 'aria-label':RaidLeaderboardText('tier') + ' ' + tier});
             group.append($('<div class="raid-tier-band tier-label" aria-hidden="true"></div>')
                 .addClass('tier-' + tier).append($('<span class="raid-tier-letter"></span>').text(tier)));
-            (tier === 'D' || tier === 'F' ? lower : top).append(group);
+            (tier === 'F' ? lower : top).append(group);
             previousTier = tier;
         }
         const entry = $('<details class="raid-entry"></details>').attr('data-key', row.key)
