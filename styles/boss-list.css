@@ -104,7 +104,6 @@
     list-style:none;
 }
 .boss-entry {
-    position:relative;
     display:flex;
     align-items:center;
     justify-content:center;
@@ -120,30 +119,6 @@
 }
 .boss-entry:hover, .boss-entry.boss-selected { background:var(--col-widget-back-hover); }
 .boss-entry.boss-selected { box-shadow:inset 0 0 0 2px var(--col-accent); border-radius:.7rem; }
-.boss-variant {
-    position:absolute;
-    top:3px;
-    right:3px;
-    background:var(--col-widget);
-    color:var(--col-text);
-    font-weight:700;
-    font-size:.68rem;
-    text-align:center;
-    width:1.15rem;
-    line-height:1.15rem;
-    border-radius:.3rem;
-}
-.boss-selected .boss-variant { background:var(--col-accent); color:var(--col-bg); }
-.boss-roster li:has(.boss-caption) { padding-bottom:.95rem; }
-.boss-caption {
-    position:absolute;
-    top:100%;
-    width:100%;
-    text-align:center;
-    font-size:.68rem;
-    line-height:.95rem;
-    color:var(--col-text-midkey);
-}
 .boss-entry:focus-visible { outline:2px solid var(--col-text); outline-offset:-2px; }
 .boss-entry > .boss-name { display:none; }
 /* Scale the existing 40 × 30 icon after cropping it from the sheet. */
@@ -256,5 +231,4 @@
     .boss-preview-info { gap:.45rem; }
     #boss-view-counters svg { display:none; }
     #boss-jump-bar:not([hidden]) { gap:.35rem; padding-inline:.5rem; }
-    .boss-caption { font-size:.62rem; }
 }

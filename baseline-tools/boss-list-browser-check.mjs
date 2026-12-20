@@ -268,6 +268,9 @@ try {
         const reference = await superMegaRow(columns);
         for (const key of ['legendary-mega','five-star','mega','super-mega']) {
             await tab(key).click();
+            assert(await panel(key).locator('.boss-entry').evaluateAll(links =>
+                links.every(link => !link.innerText.trim() && link.getAttribute('aria-label'))),
+                `${key} should show sprites alone and keep accessible names at ${width}px.`);
             const aligned = await panel(key).evaluate((tier, reference) => {
                 return [...tier.querySelectorAll('.boss-roster')].every(roster => {
                     const bounds = roster.getBoundingClientRect();
@@ -383,7 +386,7 @@ try {
     assert.match(await touch.locator('#boss-jump-bar span').innerText(),/Ultraentes/);
     await jump.selectOption('boss-mythical-unreleased-roster');
     assert.match(await touch.locator('#boss-jump-bar span').innerText(),/Singulares · No disponibles/);
-    assert.equal(await entry('493/Fire').locator('.boss-caption').innerText(),'Fuego');
+    assert.match(await entry('493/Fire').getAttribute('aria-label'),/Fuego/);
     const mythical=touch.locator('#boss-mythical-unreleased-roster');
     await mythical.locator('summary').tap();
     assert(!await entry('493/Fire').isVisible());
@@ -391,14 +394,16 @@ try {
     assert(await entry('493/Fire').isVisible());
     await entry('493/Fire').tap();
     await previewFits(entry('493/Fire'));
+    assert.match(await preview.locator('h2').innerText(),/Arceus.*Fuego/);
     await preview.locator('#boss-preview-close').tap();
     await preview.waitFor({state:'hidden'});
     await jump.selectOption('super-mega');
     await selected('super-mega',touch);
     const x=entry('150/Mega'), y=entry('150/MegaY');
-    assert.equal(await x.locator('.boss-variant').textContent(),'X');
-    assert.equal(await y.locator('.boss-variant').textContent(),'Y');
+    assert.match(await x.getAttribute('aria-label'),/Mewtwo.*X/);
+    assert.match(await y.getAttribute('aria-label'),/Mewtwo.*Y/);
     await x.tap();
+    assert.match(await preview.locator('h2').innerText(),/Mewtwo X/);
     await visibleArt.waitFor({timeout:25000});
     const art=await visibleArt.boundingBox(), action=await touch.locator('#boss-view-dex').boundingBox();
     assert(art.y+art.height<=action.y,'The preview image must fit above the buttons.');
@@ -433,9 +438,10 @@ try {
     await touch.emulateMedia({reducedMotion:'reduce'});
     await tab('five-star',touch).tap();
     const armored=entry('150/A');
-    assert.equal(await armored.locator('.boss-caption').innerText(),'Acorazado');
+    assert.match(await armored.getAttribute('aria-label'),/Acorazado/);
     await armored.tap();
     await previewFits(armored);
+    assert.match(await preview.locator('h2').innerText(),/Acorazado/);
     await visibleArt.waitFor({timeout:25000});
     assert.match(await visibleArt.getAttribute('src'),/mewtwo-a\.png$/);
     await entry('150/Normal').tap();

@@ -465,20 +465,6 @@ function RenderBossList() {
     SelectBossListTier(selectedTier.key);
 }
 
-function BossFormLabel(pokemon, name) {
-    const {id, form} = pokemon;
-    const suffix = name.find('.raid-form').text().slice(1, -1);
-    if (/^[XYZ]$/.test(suffix))
-        return $('<span class="boss-variant" aria-hidden="true"></span>').text(suffix);
-    let label;
-    if (id === 150 && (form === 'Normal' || form === 'A'))
-        label = form === 'Normal' ? BossListText('standard') : GetFormText(id, form);
-    if (id === 493) label = TranslatedTypeName(form);
-    if (id === 386 || id === 649)
-        label = suffix.replace(/^Forma? /i, '') || (id === 649 ? GetFormText(id, form) : TranslatedTypeName(form));
-    if (label) return $('<span class="boss-caption" aria-hidden="true"></span>').text(label);
-}
-
 function BuildBossRosters(group, optional) {
     const rosters = $('<div class="boss-tier-rosters"></div>').attr('data-category', group.key)
         .toggleClass('boss-extra-roster', optional);
@@ -511,7 +497,7 @@ function BuildBossRosters(group, optional) {
             const sprite = $('<span class="pokemon-icon boss-sprite" aria-hidden="true"></span>')
                 .css({'background-image': 'url(' + ICONS_URL + ')',
                     'background-position': coords.x + 'px ' + coords.y + 'px'});
-            link.data('boss', pokemon).append(sprite, name, BossFormLabel(pokemon, name));
+            link.data('boss', pokemon).append(sprite, name);
             roster.append($('<li></li>').append(link));
         }
         rosters.append(section.append(heading, roster));

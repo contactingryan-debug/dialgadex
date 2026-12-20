@@ -1,5 +1,5 @@
 let currentLocale = 'en';
-const LOCALE_VERSION = "bb2532a13eea";
+const LOCALE_VERSION = "6c993a494b94";
 let translationMap;
 let fallbackMap;
 
