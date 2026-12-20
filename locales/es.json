@@ -116,6 +116,7 @@
             "2w-tooltip": "Multiplicador de Daño x2.56"
         },
         "counters": {
+            "loading": "Cargando contrarios…",
             "title": "Contrarios",
             "mega-abbrev": "(M)",
             "shadow-abbrev": "(Os)",
@@ -307,6 +308,7 @@
         "damage": "§Fortalezas\nde Oponentes"
     },
     "terms": {
+        "shiny-sprite": "Versión variocolor de {pokemon}",
         "type": "Tipo",
         "attacking-type": "Tipo Atacante",
         "defending-type": "Tipo Defensor",

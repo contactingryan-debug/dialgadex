@@ -116,6 +116,7 @@
             "2w-tooltip": "Multiplicateur de dégâts x2.56"
         },
         "counters": {
+            "loading": "Chargement des contres…",
             "title": "Meilleurs Contres",
             "mega-abbrev": "(M)",
             "shadow-abbrev": "(Obs)",
@@ -307,6 +308,7 @@
         "damage": "§Boss\nDamage"
     },
     "terms": {
+        "shiny-sprite": "Version chromatique de {pokemon}",
         "type": "Type",
         "attacking-type": "Type Attaquant",
         "defending-type": "Type Défenseur",

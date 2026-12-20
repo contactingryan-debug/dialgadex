@@ -334,15 +334,11 @@ function LoadPokedexEffectiveness(pkm_obj) {
  */
 function ResetPokedexCounters() {
     pokedexCounterRequest++;
-    // shows cell with loading image in the counters table
-    $("#counters-grid").empty();
-    let div = $("<div id='counters-loading'></div>");
-    let img = $("<img class=loading src=imgs/loading.gif alt='Loading wheel'></img>");
-    div.append(img);
-    div.css("height", "125px");
-    div.css("grid-column", "1 / 11")
-    div.css("margin", "0 auto");
-    $("#counters-grid").append(div);
+    const message = GetTranslation('dex.counters.loading', 'Loading counters…');
+    const loading = $('<div id="counters-loading" role="status"></div>');
+    loading.append($('<img class="loading" src="imgs/loading.gif">').attr('alt', message),
+        $('<span></span>').text(message));
+    $('#counters-grid').empty().append(loading);
 }
 
 
@@ -487,29 +483,21 @@ function ProcessAndSetCountersFromArray(counters,
             table_ratings.append(rat_tr);
         }
 
-        // sets counter's image
-        let img = $("<img onload='HideLoading(this)' onerror='TryNextSrc(this)'></img>");
-        let img_src_name = GetPokemonImgSrcName(counter_0.id, counter_0.form);
-        let img_src = JB_URL + GIFS_PATH + img_src_name + ".gif";
-        img.attr("src", img_src);
-
-        let form_name = GetFormText(counter_0.id, counter_0.form);
-        img.attr("alt", TranslatedSpeciesName(counter_0.id, counter_0.name) + (form_name.length > 0 ? " " + form_name : ""));
+        const label = [TranslatedSpeciesName(counter_0.id, counter_0.name),
+            GetFormText(counter_0.id, counter_0.form)].filter(Boolean).join(' ');
         const div = $("<div></div>");
 
-        const div_align_baseline = $("<div class='align-base'></div>");
-        div_align_baseline.append("<div class='fill-space'></div>");
-        const div_img_wrapper = $("<div></div");
-        div_img_wrapper.append($("<img class=loading src=imgs/loading.gif alt='Loading wheel'></img>"));
-        div_img_wrapper.append(img);
-        div_align_baseline.append(div_img_wrapper);
+        const div_img_wrapper = $('<div class="counter-art"></div>');
+        const loading = $('<img class="loading" src="imgs/loading.gif" alt="">');
+        div_img_wrapper.append(loading, BuildPokemonSprite(counter_0.id, counter_0.form, false, label,
+            () => loading.remove(), () => div_img_wrapper.text(label)));
 
         const div_align_ratings = $("<div class='counter-ratings'></div>");
         div_align_ratings.append(table_ratings);
 
         // sets table cell and appends it to the row
         div.append(div_align_ratings);
-        div.append(div_align_baseline);
+        div.append(div_img_wrapper);
         $("#counters-grid").append(div);
     }
 }

@@ -46,7 +46,7 @@ icons = ['web-app-manifest-192x192.png', 'web-app-manifest-512x512.png']
 rewrite('res/site.webmanifest', lambda text: asset_versions(text, icons, 'res/'))
 
 def entry_versions(text):
-    paths = ['scripts/' + name + '.js' for name in ['dataload', 'translation', 'settings',
+    paths = ['scripts/' + name + '.js' for name in ['dataload', 'translation', 'settings', 'pokemon_enums', 'pokemon-sprites',
         'data-rules', 'catch-xl', 'plus-projections', 'dialogs', 'moves', 'pokemon_utils', 'calc', 'pokedex', 'rankings', 'raid-points',
         'data-audit', 'raid-leaderboard', 'boss-list']]
     paths += ['index.js', 'imgs/palkia-origin.png', 'res/favicon-96x96.png', 'res/favicon.ico',

@@ -1,7 +1,5 @@
 const JB_URL = "https://raw.githubusercontent.com/mgrann03/pokemon-resources/main/";
 const CDN_URL = "https://pokemon-resources.mgrann03.workers.dev/";
-const GIFS_PATH = "graphics/ani/";
-const SHINY_GIFS_PATH = "graphics/ani-shiny/";
 const POGO_PNGS_PATH = "graphics/pogo-256/"
 const SHINY_POGO_PNGS_PATH = "graphics/pogo-shiny-256/"
 const ICONS_URL = CDN_URL + "graphics/pokemonicons-sheet.png";
@@ -409,84 +407,6 @@ function DeDuplicate(arr, keyGen = JSON.stringify) {
     });
 }
 
-
-/**
- * Receives the pokemon image that just loaded as an argument.
- * Hides the placeholder loading image and shows the loaded pokemon image.
- */
-function HideLoading(element) {
-
-    const loading = $(element).parent().children(".loading");
-    loading.css("display", "none");
-    $(element).css("display", "inherit");
-}
-
-/**
- * When a pokemon image source couldn't be loaded, this function tries the 
- * next option.
- * Eventually it will just load the 'notfound' image and stop trying.
- * 
- * JB/GIF -> CDN/GIF -> JB/PNG -> CDN/PNG
- */
-function TryNextSrc(element) {
-
-    const src = $(element).attr("src");
-
-    if (src.includes(JB_URL)) {
-        let next_src = src.replace(JB_URL, CDN_URL);
-        $(element).attr("src", next_src);
-    } 
-    else if (src.includes(GIFS_PATH)) {
-        // loads pogo-256 image
-        let next_src = src.replace(GIFS_PATH, POGO_PNGS_PATH);
-        next_src = next_src.replace(CDN_URL, JB_URL);
-        next_src = next_src.replace(".gif", ".png");
-        $(element).attr("src", next_src);
-        $(element).css("width", "140px");
-        $(element).css("height", "140px");
-
-    } 
-    else {
-        // loads notfound image and stops trying (disables error callback)
-        const next_src = "imgs/notfound.png";
-        $(element).attr("src", next_src);
-        $(element).css("width", "96px");
-        $(element).css("height", "96px");
-        $(element).css("cursor", "default");
-        $(element).off("onerror");
-    }
-}
-
-/**
- * Swaps the pokemon image for its shiny form.
- */
-function SwapShiny(element) {
-
-    const pokemon_container = $(element).parent().parent();
-    const shiny_img =
-        pokemon_container.children(".shiny-img-div").children("img");
-
-    let src = $(element).attr("src");
-
-    if (src.includes(GIFS_PATH)) {
-        src = src.replace(GIFS_PATH, SHINY_GIFS_PATH);
-        shiny_img.css("display", "revert");
-
-    } else if (src.includes(SHINY_GIFS_PATH)) {
-        src = src.replace(SHINY_GIFS_PATH, GIFS_PATH);
-        shiny_img.css("display", "none");
-
-    } else if (src.includes(POGO_PNGS_PATH)) {
-        src = src.replace(POGO_PNGS_PATH, SHINY_POGO_PNGS_PATH);
-        shiny_img.css("display", "revert");
-
-    } else if (src.includes(SHINY_POGO_PNGS_PATH)) {
-        src = src.replace(SHINY_POGO_PNGS_PATH, POGO_PNGS_PATH);
-        shiny_img.css("display", "none");
-    }
-
-    $(element).attr("src", src);
-}
 
 /**
  * Modifies jb_pkm either direction (applying or un-applying patches)

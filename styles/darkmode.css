@@ -126,7 +126,7 @@
         flex-basis: 2%;
     }
 
-    .shiny-img-div img, .search-icon {
+    .shiny-marker, .search-icon {
         filter: invert(1);
     }
 

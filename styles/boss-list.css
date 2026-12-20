@@ -121,6 +121,8 @@
 .boss-entry.boss-selected { box-shadow:inset 0 0 0 2px var(--col-accent); border-radius:.7rem; }
 .boss-entry:focus-visible { outline:2px solid var(--col-text); outline-offset:-2px; }
 .boss-entry > .boss-name { display:none; }
+.icon-sheet-unavailable .boss-entry > .boss-sprite { display:none; }
+.icon-sheet-unavailable .boss-entry > .boss-name { display:block; }
 /* Scale the existing 40 × 30 icon after cropping it from the sheet. */
 .boss-sprite { display:block; flex:none; image-rendering:pixelated; scale:1.5; }
 @container (min-width:80px) {
@@ -137,8 +139,6 @@
 #boss-name-popup { position:fixed; z-index:20; width:200px; max-width:calc(100vw - 16px); box-sizing:border-box; padding:3px .25em; border:1px solid var(--col-outline); border-radius:var(--border-radius); background:var(--col-widget-back); color:var(--col-text); text-align:center; pointer-events:none; }
 #boss-name-popup[hidden] { display:none; }
 .boss-popup-image { max-width:100%; max-height:min(112px, 30vh); margin:3px auto 4px; }
-/* Mewtwo's body is at 28% of the frame width because its tail swings to the right. */
-#boss-name-popup .boss-popup-image[src$="/ani/mewtwo.gif"] { transform:translateX(22%); }
 .boss-popup-image[hidden] { display:none; }
 .boss-list-note { margin:0; padding:.85rem 1rem; font-size:.75rem; color:var(--col-text-midkey); }
 
@@ -184,7 +184,7 @@
 #boss-preview-art { flex:none; display:grid; place-items:center; width:58px; height:58px; }
 #boss-preview-art .boss-sprite { scale:1.4; }
 #boss-preview-art:has(img:not([hidden])) .boss-sprite { display:none; }
-#boss-preview-art img { width:58px; height:58px; margin:0; object-fit:contain; image-rendering:pixelated; }
+#boss-preview-art img { width:58px; height:58px; margin:0; object-fit:contain; }
 #boss-preview-name { margin:0; font-size:1.1rem; line-height:1.25; text-align:left; }
 #boss-weaknesses { margin:.2rem 0 0; font-size:.77rem; color:var(--col-text-midkey); }
 #boss-preview-close {

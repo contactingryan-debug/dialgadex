@@ -713,7 +713,6 @@ function GetRankingRow(row_i) {
         const p = str_pokemons[row_i];
 
         const name = TranslatedSpeciesName(p.id, p.name, p.shadow);
-        const coords = GetPokemonIconCoords(p.id, p.form);
         const form_text = GetFormText(p.id, p.form).replace(/\s+Forme?/,"");
         const legendary = p.class !== undefined;
 
@@ -754,10 +753,7 @@ function GetRankingRow(row_i) {
         });
 
 
-        a_name.html("<span class=pokemon-icon style='background-image:url("
-            + ICONS_URL + ");background-position:" + coords.x + "px "
-            + coords.y + "px'></span>"
-            + " <span class='strongest-name'>"
+        a_name.html(" <span class='strongest-name'>"
             + name
             + ((settings_xl_budget && p.level >= 50) ? "<sup class='lvl'>XL</sup>" : "")
             + (GetAttackerLevelBoost(jb_pkm.find(entry => entry.id === p.id && entry.form === p.form), GetIncludeUnreleased())
@@ -766,6 +762,7 @@ function GetRankingRow(row_i) {
             + ((form_text.length > 0)
                 ? "<span class=poke-form-name> (" + form_text + ")</span>" 
                 : ""));
+        a_name.prepend(SetPokemonIcon($('<span class="pokemon-icon"></span>'), p.id, p.form));
         td_name.append(a_name);
 
         const td_fm = $("<td></td>");

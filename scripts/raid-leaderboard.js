@@ -63,7 +63,7 @@ function GetRaidLeaderboardSnapshot() {
     }};
 }
 
-const RAID_WORKER_URL = 'scripts/raid-leaderboard-worker.js?v=f15cb6da9468';
+const RAID_WORKER_URL = 'scripts/raid-leaderboard-worker.js?v=08665ffad6fa';
 const RAID_SNAPSHOT_ROOT = 'https://raw.githubusercontent.com/contactingryan-debug/dialgadex/leaderboard-data/';
 
 async function RaidFingerprint(value) {
@@ -105,8 +105,7 @@ async function ReadRaidSnapshot(snapshot) {
 }
 
 function BindRaidLeaderboard() {
-    const iconSheet = new Image();
-    iconSheet.src = ICONS_URL;
+    LoadPokemonIconSheet();
     $(window).off('.raidTierLabels').on('scroll.raidTierLabels resize.raidTierLabels', QueueRaidLeaderboardTierLabels);
     raidLeaderboardTierObserver?.disconnect();
     raidLeaderboardTierObserver = new ResizeObserver(QueueRaidLeaderboardTierLabels);
@@ -395,11 +394,8 @@ function RenderRaidLeaderboard() {
         const summary = $('<summary class="raid-grid"></summary>');
         summary.append($('<span class="raid-tier" aria-hidden="true"></span>'));
         summary.append($('<span class="raid-rank"></span>').text(index + 1));
-        const coords = GetPokemonIconCoords(row.id, row.form);
         summary.append($('<span class="raid-sprite-slot" aria-hidden="true"></span>').append(
-            $('<span class="raid-sprite pokemon-icon"></span>').css({
-                backgroundImage:'url("' + ICONS_URL + '")', backgroundPosition:coords.x + 'px ' + coords.y + 'px',
-            })));
+            SetPokemonIcon($('<span class="raid-sprite pokemon-icon"></span>'), row.id, row.form)));
         const name = RaidLeaderboardName(row, raidLeaderboardState.includeMegas);
         summary.append(name);
         const score = $('<span class="raid-score"></span>').attr('title', RaidLeaderboardText('points-title', {

@@ -316,12 +316,11 @@ function SetMoveTable(sort_info) {
         if (users) {
             //users.sort((a,b)=>b.stats.baseAttack-a.stats.baseAttack);
             for (let i=Math.min(users.length,MAX_USERS)-1; i>=0; i--) {
-                const coords = GetPokemonIconCoords(users[i].id, users[i].form);
-
                 const mon_link = $("<a class='pokemon-icon'></a>");
                 mon_link.attr("href", "?p=" + users[i].id + "&f=" + users[i].form);
-                mon_link.css("background-image", `url(${ICONS_URL})`);
-                mon_link.css("background-position", coords.x + "px " + coords.y + "px");
+                SetPokemonIcon(mon_link, users[i].id, users[i].form);
+                mon_link.attr("aria-label", [TranslatedSpeciesName(users[i].id, users[i].name),
+                    GetFormText(users[i].id, users[i].form)].filter(Boolean).join(" "));
                 mon_link.on("click", function(e) {
                     e.preventDefault();
                     LoadPokedexAndUpdateURL(GetPokeDexMon(users[i].id, users[i].form));

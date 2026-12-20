@@ -733,14 +733,11 @@ function BindSearchStringDialog() {
  * TODO: Probably can generalize this and use it for search results, table results
  */
 function GetMonSearchIssue(parent, pkm_obj, form_issue = false, shadow_issue = false, fm_issue = null, cm_issue = null) {
-    const coords = GetPokemonIconCoords(pkm_obj.id, pkm_obj.form);
     let form_text = GetFormText(pkm_obj.id, pkm_obj.form).replace(/\s+Forme?/,"");
     if (form_text == "" && form_issue) form_text = pkm_obj.form;
 
     const leftside = $("<div></div>");
-    leftside.append("<span class=pokemon-icon style='background-image:url("
-        + ICONS_URL + ");background-position:" + coords.x + "px "
-        + coords.y + "px'></span>");
+    leftside.append(SetPokemonIcon($('<span class="pokemon-icon"></span>'), pkm_obj.id, pkm_obj.form));
     leftside.append(" <span class='strongest-name'>"
         + TranslatedSpeciesName(pkm_obj.id, pkm_obj.name, pkm_obj.shadow)
         +"</span>");

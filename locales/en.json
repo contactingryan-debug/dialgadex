@@ -116,6 +116,7 @@
             "2w-tooltip": "Damage Multiplier x2.56"
         },
         "counters": {
+            "loading": "Loading counters…",
             "title": "Raid Counters",
             "mega-abbrev": "(M)",
             "shadow-abbrev": "(Sh)",
@@ -307,6 +308,7 @@
         "damage": "§Boss\nDamage"
     },
     "terms": {
+        "shiny-sprite": "Shiny colors for {pokemon}",
         "type": "Type",
         "attacking-type": "Attacking Type",
         "defending-type": "Defending Type",

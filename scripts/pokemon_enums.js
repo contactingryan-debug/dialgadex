@@ -846,7 +846,7 @@ function GetPokemonIconCoords(pokemon_id, form) {
                 485, // Heatran
                 491, // Darkrai
                 623, // Golurk
-                478, // Froslass
+                678, // Meowstic
                 740, // Crabominable
                 768, // Golisopod
                 801, // Magearna
@@ -1043,9 +1043,9 @@ function GetPokemonIconCoords(pokemon_id, form) {
         else if (pokemon_id == 593) offsetID = 1097; // Jellicent
         else if (pokemon_id == 668) offsetID = 1124; // Pyroar
         else if (pokemon_id == 678) offsetID = 1147; // Meowstic
-        else if (pokemon_id == 876) offsetID = 1224; // Meowstic
+        else if (pokemon_id == 876) offsetID = 1224; // Indeedee
+        else if (pokemon_id == 902) offsetID = 1254; // Basculegion
         else if (pokemon_id == 916) offsetID = 1260; // Oinkologne
-        // Basculegion
     }
     else if (form == "Therian") {
         if (pokemon_id == 641) offsetID = 1098; // Tornadus
@@ -1064,7 +1064,7 @@ function GetPokemonIconCoords(pokemon_id, form) {
     else if (pokemon_id == 648 && form == "Pirouette") offsetID = 1104 // Meloetta
     else if (pokemon_id == 666) { // Vivillon
         const vivillonOffset = 1105;
-        const vivillonLookup = ['Archipelago','Continental','Elegant','Fancy','Garden','High_plains','Icy_snow','Jungle','Marine','Modern','Monsoon','Ocean','Pokeball','Polar','River','Sandstorm','Savanna','Sun','Tundra'];
+        const vivillonLookup = ['Archipelago','Continental','Elegant','Fancy','Garden','High_plains','Icy_snow','Jungle','Marine','Modern','Monsoon','Ocean','Poke_ball','Polar','River','Sandstorm','Savanna','Sun','Tundra'];
 
         if (form == "Normal" || form == "Meadow") offsetID = pokemon_id;
         else offsetID = vivillonOffset + vivillonLookup.indexOf(form);
@@ -1139,6 +1139,7 @@ function GetPokemonIconCoords(pokemon_id, form) {
     else if (pokemon_id == 877 && form == "Hangry") offsetID = 1225; // Morpeko
     else if (pokemon_id == 888 && form == "Crowned_sword") offsetID = 1226 // Zacian
     else if (pokemon_id == 889 && form == "Crowned_shield") offsetID = 1227 // Zamazenta
+    else if (pokemon_id == 890 && form == "Eternamax") offsetID = 1396; // Eternatus
     // Zarude Dada
     else if (pokemon_id == 898) { // Calyrex
         const calyrexOffset = 1236;
@@ -1171,6 +1172,7 @@ function GetPokemonIconCoords(pokemon_id, form) {
         if (form == "Green") offsetID = pokemon_id;
         else offsetID = squawkOffset + squawkLookup.indexOf(form);
     }
+    else if (pokemon_id == 999 && form == "Normal") offsetID = 1268; // Roaming Gimmighoul
     // Ursaloon Blood Moon
     // Ogerpon
     // Terapagos
