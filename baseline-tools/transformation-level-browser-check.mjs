@@ -89,15 +89,18 @@ try{
     await ordinaryMega.locator('.audit-copy').click();
     await ordinaryMega.locator('.audit-copy-status').filter({hasText:'Copied'}).waitFor();
     assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/Default attacker levels: L52; projected \+2 levels/);
+    assert.match(await ordinaryMega.locator('summary').innerText(),/Projected/);
     await ordinaryMega.locator('.audit-actions a').click();
-    await page.waitForFunction(()=>document.querySelector('#input-lvl')?.value==='52');
-    assert.match(await page.locator('.audit-pokemon-details > summary').innerText(),/Projected/);
-    await page.reload();
-    await page.waitForFunction(()=>document.querySelector('#input-lvl')?.value==='52');
-    await page.locator('.audit-pokemon-details > summary').click();
+    for (const reload of [false,true]) {
+        if (reload) await page.reload();
+        await page.locator('#pokedex-page').waitFor();
+        await page.waitForFunction(id=>current_pkm_obj?.id===id && current_pkm_obj.form==='Mega',parity.ordinaryId);
+        assert.equal(await page.evaluate(()=>ParsePokedexURL(new URLSearchParams(location.search)).level),52);
+        assert.equal(await page.locator('#input-lvl, .audit-pokemon-details').count(),0);
+    }
     await page.setViewportSize({width:320,height:740});
     const size=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,width:innerWidth}));
-    assert(size.scroll<=size.width+1,'Projection details must fit a narrow phone.');
+    assert(size.scroll<=size.width+1,'Projected Mega page must fit a narrow phone.');
     assert.deepEqual(errors,[]);
     console.log('Projected levels, native stats/eDPS, filters, notes, clipboard and explicit-level reload:',JSON.stringify(parity));
 }finally{await browser.close();}

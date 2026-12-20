@@ -116,6 +116,7 @@
             "2w-tooltip": "Damage Multiplier x2.56"
         },
         "counters": {
+            "best-against": "Best Against",
             "loading": "Loading counters…",
             "title": "Raid Counters",
             "mega-abbrev": "(M)",
@@ -411,7 +412,7 @@
         },
         "pokedex": {
             "title": "#{id} {name} - PalkiaDex",
-            "description": "Best movesets, base stats, and raid counters for {name} in Pokémon Go."
+            "description": "Raid counters and best raid matchups for {name} in Pokémon GO."
         },
         "typechart": {
             "title": "Type Chart - PalkiaDex",

@@ -10,7 +10,7 @@ let current_pkm_obj = null; // current pokedex pokemon's pkm_obj
 let pageRequest = 0;
 
 const pages = [
-    {id: 'pokedex-page', template_path: 'templates/pokedex.html?v=4e7321b67978', binder: BindPokeDex},
+    {id: 'pokedex-page', template_path: 'templates/pokedex.html?v=b7442ae22898', binder: BindPokeDex},
     {id: 'strongest', template_path: 'templates/rankings.html?v=889850049abc', binder: BindRankings},
     {id: 'raid-leaderboard', template_path: 'templates/raid-leaderboard.html?v=fee76ffa7c48', binder: BindRaidLeaderboard},
     {id: 'boss-list', template_path: 'templates/boss-list.html?v=7b2057bd3cab', binder: BindBossList},

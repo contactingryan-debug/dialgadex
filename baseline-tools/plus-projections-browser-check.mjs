@@ -113,9 +113,10 @@ try {
         await page.setViewportSize({width,height:844});
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Forecast audit overflows.');
     }
-    await pinsir.locator('.audit-actions a').click();
-    await page.locator('#pokedex-move-table .plus-projected').first().waitFor();
-    await page.locator('#pokedex-move-table .type-text').filter({has:page.locator('.plus-projected')}).first().click();
+    await page.evaluate(()=>LoadMovesAndUpdateURL('Flying','Charged'));
+    await page.locator('#move-data-table .plus-projected').first().waitFor();
+    assert(!/\[forecast:/.test(await page.locator('#move-data-table').innerText()),'Internal names leaked into UI.');
+    await page.locator('#move-data-table .type-text').filter({hasText:'Aerial Ace+',has:page.locator('.plus-projected')}).first().click();
     await page.locator('#move-projection-note').waitFor();
     assert.equal(await page.locator('#any-search-box').inputValue(),'Aerial Ace+');
     assert.equal(await page.locator('#move-edit-power').inputValue(),'150');
@@ -125,9 +126,6 @@ try {
     await page.setViewportSize({width:320,height:740});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Move editor overflows a narrow phone.');
     await page.evaluate(()=>document.querySelector('#move-edit').close());
-    await page.evaluate(()=>LoadMovesAndUpdateURL('Flying','Charged'));
-    await page.locator('#move-data-table .plus-projected').first().waitFor();
-    assert(!/\[forecast:/.test(await page.locator('#move-data-table').innerText()),'Internal names leaked into UI.');
     await page.evaluate(()=>LoadStrongestAndUpdateURL('Flying',false));
     await page.locator('#footnote-projected-plus').waitFor({state:'visible'});
     await page.evaluate(()=>{SetIncludeUnreleased(false);return LoadStrongestAndUpdateURL('Flying',false);});

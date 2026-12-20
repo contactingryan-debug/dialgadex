@@ -116,6 +116,7 @@
             "2w-tooltip": "Multiplicador de Daño x2.56"
         },
         "counters": {
+            "best-against": "Mejor contra",
             "loading": "Cargando contrarios…",
             "title": "Contrarios",
             "mega-abbrev": "(M)",
@@ -411,7 +412,7 @@
         },
         "pokedex": {
             "title": "#{id} {name} - PalkiaDex",
-            "description": "Los mejores ataques, los mejores contrarios de incursiones, y las estadísticas base de {name} en Pokémon Go."
+            "description": "Contrarios de incursión y mejores enfrentamientos de {name} en Pokémon GO."
         },
         "typechart": {
             "title": "Efectividades de los Tipos - PalkiaDex",

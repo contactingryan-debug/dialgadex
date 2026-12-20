@@ -35,13 +35,17 @@ function RaidLeaderboardText(key, params = {}) {
 
 function CancelRaidLeaderboardLoad() {
     raidLeaderboardRequest++;
+    CancelRaidWorker();
+}
+
+function CancelRaidWorker() {
     raidLeaderboardWorker?.terminate();
     raidLeaderboardWorker = null;
     if (raidLeaderboardReject) raidLeaderboardReject(new DOMException('Navigation changed', 'AbortError'));
     raidLeaderboardReject = null;
 }
 
-function GetRaidLeaderboardSnapshot() {
+function GetRaidLeaderboardSnapshot(includeMegas = GetRaidLeaderboardIncludeMegas()) {
     const includeUnreleased = GetIncludeUnreleased();
     const pokemon = structuredClone(GetCalculationPokemon(includeUnreleased));
     if (typeof IsCatchXLProjection === 'function')
@@ -56,7 +60,7 @@ function GetRaidLeaderboardSnapshot() {
         catchProfiles:typeof GetCatchXLManifest === 'function' ? structuredClone(GetCatchXLManifest()) : {}, settings: {
         levels: [...settings_default_level], xlBudget: settings_xl_budget,
         team: settings_team_size_normal, megaTeam: settings_team_size_mega,
-        includeMegas: GetRaidLeaderboardIncludeMegas(), relobby: settings_relobbytime, party: settings_party_size,
+        includeMegas, relobby: settings_relobbytime, party: settings_party_size,
         newDps: settings_newdps, pveTurns: settings_pve_turns, megaLevel: settings_supermega_level,
         estimatedY: estimated_y_numerator,
         includeUnreleased, preview: includeUnreleased && settings_speculative,
@@ -189,6 +193,43 @@ function LoadRaidLeaderboardAndUpdateURL() {
     return LoadRaidLeaderboard();
 }
 
+async function LoadRaidMatrix(snapshot, request, onProgress) {
+    const key = JSON.stringify(snapshot);
+    if (!(raidLeaderboardCache instanceof Map)) raidLeaderboardCache = new Map();
+    const hit = raidLeaderboardCache.has(key);
+    const saved = raidLeaderboardCache.get(key) || await ReadRaidSnapshot(snapshot);
+    if (request !== raidLeaderboardRequest) return;
+    let matrix = saved?.matrix;
+    if (!matrix) {
+        try {
+            matrix = await new Promise((resolve, reject) => {
+                const worker = new Worker(RAID_WORKER_URL);
+                raidLeaderboardWorker = worker;
+                raidLeaderboardReject = reject;
+                worker.onmessage = event => {
+                    if (request !== raidLeaderboardRequest) return;
+                    const data = event.data;
+                    if (data.type === 'progress') {
+                        onProgress?.(data);
+                    } else if (data.type === 'complete') resolve(data.matrix);
+                    else if (data.type === 'error') reject(new Error(data.message));
+                };
+                worker.onerror = event => reject(new Error(event.message));
+                worker.postMessage(snapshot);
+            });
+        } finally {
+            if (request === raidLeaderboardRequest) CancelRaidWorker();
+        }
+        if (request !== raidLeaderboardRequest) return;
+    }
+    if (!hit) {
+        if (raidLeaderboardCache.size >= 4) raidLeaderboardCache.delete(raidLeaderboardCache.keys().next().value);
+        raidLeaderboardCache.set(key, saved || {matrix});
+    }
+    if (request !== raidLeaderboardRequest) return;
+    return matrix;
+}
+
 async function LoadRaidLeaderboard() {
     CancelRaidLeaderboardLoad();
     const request = raidLeaderboardRequest;
@@ -227,40 +268,11 @@ async function LoadRaidLeaderboard() {
     raidLeaderboardMatrix = null;
     raidLeaderboardResult = null;
     try {
-        const snapshot = GetRaidLeaderboardSnapshot();
-        const key = JSON.stringify(snapshot);
-        if (!(raidLeaderboardCache instanceof Map)) raidLeaderboardCache = new Map();
-        const hit = raidLeaderboardCache.has(key);
-        const saved = raidLeaderboardCache.get(key) || await ReadRaidSnapshot(snapshot);
-        if (request !== raidLeaderboardRequest) return;
-        let matrix = saved?.matrix;
-        if (!matrix) {
-            matrix = await new Promise((resolve, reject) => {
-                const worker = new Worker(RAID_WORKER_URL);
-                raidLeaderboardWorker = worker;
-                raidLeaderboardReject = reject;
-                worker.onmessage = event => {
-                    if (request !== raidLeaderboardRequest) return;
-                    const data = event.data;
-                    if (data.type === 'progress') {
-                        $('#raid-progress').attr('max', data.total).val(data.completed);
-                        $('#raid-status').text(RaidLeaderboardText('progress', data));
-                    } else if (data.type === 'complete') resolve(data.matrix);
-                    else if (data.type === 'error') reject(new Error(data.message));
-                };
-                worker.onerror = event => reject(new Error(event.message));
-                worker.postMessage(snapshot);
-            });
-            if (request !== raidLeaderboardRequest) return;
-            raidLeaderboardWorker?.terminate();
-            raidLeaderboardWorker = null;
-            raidLeaderboardReject = null;
-        }
-        if (!hit) {
-            if (raidLeaderboardCache.size >= 4) raidLeaderboardCache.delete(raidLeaderboardCache.keys().next().value);
-            raidLeaderboardCache.set(key, saved || {matrix});
-        }
-        if (request !== raidLeaderboardRequest) return;
+        const matrix = await LoadRaidMatrix(GetRaidLeaderboardSnapshot(), request, data => {
+            $('#raid-progress').attr('max', data.total).val(data.completed);
+            $('#raid-status').text(RaidLeaderboardText('progress', data));
+        });
+        if (!matrix || request !== raidLeaderboardRequest) return;
         raidLeaderboardMatrix = matrix;
         RefreshRaidLeaderboardScores();
         $('#raid-progress').prop('hidden', true);
@@ -269,9 +281,6 @@ async function LoadRaidLeaderboard() {
         $('#raid-leaderboard').attr('aria-busy', 'false');
     } catch (error) {
         if (request !== raidLeaderboardRequest || error.name === 'AbortError') return;
-        raidLeaderboardWorker?.terminate();
-        raidLeaderboardWorker = null;
-        raidLeaderboardReject = null;
         $('#raid-status').attr('role', 'alert').text(RaidLeaderboardText('error'));
         $('#raid-progress').prop('hidden', true);
         $('#raid-retry').prop('hidden', false);
@@ -413,6 +422,11 @@ function RenderRaidLeaderboard() {
     QueueRaidLeaderboardTierLabels();
 }
 
+function RankedRaidMatchups(row) {
+    return row.matchups.filter(matchup => matchup.points > 1e-10)
+        .sort((a, b) => b.weightedPoints - a.weightedPoints || b.ratio - a.ratio || a.bossIndex - b.bossIndex);
+}
+
 function BuildRaidLeaderboardBreakdown(row) {
     const container = $('<div class="raid-breakdown"></div>');
     const pokemonLink = $('<a class="raid-pokemon-link"></a>').attr('href', `?p=${row.id}&f=${row.form}`)
@@ -447,9 +461,7 @@ function BuildRaidLeaderboardBreakdown(row) {
         container.append(variants);
     }
     const list = $('<div class="raid-matchups"></div>');
-    const matchups = row.matchups.filter(matchup => matchup.points > 1e-10)
-        .sort((a, b) => b.weightedPoints - a.weightedPoints || b.ratio - a.ratio || a.bossIndex - b.bossIndex);
-    for (const matchup of matchups) {
+    for (const matchup of RankedRaidMatchups(row)) {
         const boss = raidLeaderboardMatrix.bosses[matchup.bossIndex];
         const item = $('<div class="raid-matchup"></div>').attr('data-boss', `${boss.id}/${boss.form}`);
         const link = $('<a class="raid-boss-link"></a>').attr('href', `?p=${boss.id}&f=${boss.form}`)
