@@ -357,7 +357,8 @@ function SetPokemonIcon(element, id, form) {
         const revision = '9fdd7c616bf0e76ef39c946c005a5e43e9a4dd2e';
         image.src = 'https://raw.githubusercontent.com/' + path + '/' + revision + file;
         costumeIconLoads.set(icon, image.decode().catch(() => {
-            image.src = 'https://cdn.jsdelivr.net/gh/' + path + '@' + revision + file;
+            // The CDN serves the same files at the short revision, including Captain Pikachu.
+            image.src = 'https://cdn.jsdelivr.net/gh/' + path + '@' + revision.slice(0, 12) + file;
             return image.decode();
         }).then(() => image.src).catch(() => null));
     }

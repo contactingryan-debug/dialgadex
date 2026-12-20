@@ -89,6 +89,14 @@ try {
     await page.locator('#poke-search-box').fill('Mewtwo');
     await page.waitForFunction(() => [...document.querySelectorAll('.pokemon-icon')].some(icon =>
         getComputedStyle(icon).backgroundImage.includes('Mewtwo-GO-Armor.png')));
+    await page.route('https://raw.githubusercontent.com/koenigderluegner/**', fail);
+    await page.locator('#poke-search-box').fill('Pikachu');
+    await page.waitForFunction(() => {
+        const icons = [...document.querySelectorAll('.suggestions .pokemon-icon')]
+            .map(icon => getComputedStyle(icon).backgroundImage);
+        return ['Flying','Captain'].every(form => icons.some(url =>
+            url.includes('cdn.jsdelivr.net') && url.includes('Pikachu-GO-' + form + '.png')));
+    });
 
     await page.setViewportSize({width:375,height:812});
     await page.emulateMedia({reducedMotion:'reduce'});
