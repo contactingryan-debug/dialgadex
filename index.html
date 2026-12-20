@@ -17,9 +17,9 @@
     <link rel="stylesheet" href="styles/switch.css?v=b3b268e28329">
     <link rel="stylesheet" href="styles/togglebutton.css?v=7898a2862d65">
     <link rel="stylesheet" href="styles/tooltips.css">
-    <link rel="stylesheet" href="styles/autocomplete.css?v=e9a3ed713622">
-    <link rel="stylesheet" href="styles/style.css?v=7a8218f8ef19">
-    <link rel="stylesheet" href="styles/mobile.css?v=60ad340b9ac5" media="screen and (max-width:900px)">
+    <link rel="stylesheet" href="styles/autocomplete.css?v=90c2b7c182c5">
+    <link rel="stylesheet" href="styles/style.css?v=411b0835a99b">
+    <link rel="stylesheet" href="styles/mobile.css?v=efd37bd0417e" media="screen and (max-width:900px)">
     <link rel="stylesheet" href="styles/raid-leaderboard.css?v=1398ddf29860">
     <link rel="stylesheet" href="styles/data-audit.css?v=5f3a6efc419c">
     <link rel="stylesheet" href="styles/boss-list.css?v=810320ee2306">
@@ -49,7 +49,7 @@
     <script src="scripts/data-audit.js?v=1f1f073ef92b"></script>
     <script src="scripts/raid-leaderboard.js?v=bcdb22c2d287"></script>
     <script src="scripts/boss-list.js?v=48509bf929c1"></script>
-    <script src="index.js?v=ed1ea9ff2ba6"></script>
+    <script src="index.js?v=6c1e6e00f8bc"></script>
     
     <script src="components/type-selector.js?v=9ea0ae6e6f65"></script>
 </head>
@@ -520,21 +520,8 @@
                         </div>
                     </div>
                 </div>
-                <div id=menu-icon class="drawer v-middle">
-                    <img class="drawer-icon" src="imgs/menu.svg" alt="Menu button to open navigation menu to different pages" />
-                    <div class="drawer-popup" id="nav-drawer">
-                        <ul class="menu">
-                            <li><a id="raid-leaderboard-link" href="?leaderboard" data-i18n="raid-leaderboard.nav">Raid Leaderboard</a></li>
-                            <li><a id="boss-list-link" href="?bosses" data-i18n="boss-list.title">Raid Bosses</a></li>
-                            <li><a id=rankings-link href="?strongest" data-i18n="site.links.rankings">Type Rankings</a></li>
-                            <li><a id="data-audit-link" href="?audit" data-i18n="data-audit.nav">Data Audit</a></li>
-                            <li><a id=moves-link href="?moves" data-i18n="site.links.moves">Move Data</a></li>
-                            <li><a id=typechart-link href="?typechart" data-i18n="site.links.types">Type Chart</a></li>
-                        </ul>
-                    </div>
-                </div>
             </nav>
-        </nav>
+        </div>
     </div>
 </header>
 <div id=site class="site-size">
@@ -569,6 +556,12 @@
 
     <!-- footer -->
     <div id=footer>
+        <nav id="reference-links" aria-label="Reference">
+            <a id=rankings-link href="?strongest" data-i18n="site.links.rankings">Type Rankings</a>
+            <a id="data-audit-link" href="?audit" data-i18n="data-audit.nav">Data Audit</a>
+            <a id=moves-link href="?moves" data-i18n="site.links.moves">Move Data</a>
+            <a id=typechart-link href="?typechart" data-i18n="site.links.types">Type Chart</a>
+        </nav>
         <p data-i18n="site.disclaimer">PalkiaDex is not affiliated with The Pokémon Company, Niantic, Scopely, Pokémon Go, or any other such entities.<br/>
             Pokémon is a trademark of Nintendo. All such trademarks are the property of their respective owners.</p>
         <nav id=footer-links>

@@ -345,8 +345,7 @@ try {
     assert.equal(await page.evaluate(() => raidLeaderboardWorker), null, 'Opening the boss list must cancel pending ranking work.');
     await page.locator('#header-left').click();
     await page.waitForFunction(() => document.querySelector('#raid-leaderboard')?.checkVisibility());
-    await page.locator('#menu-icon').hover();
-    await page.locator('#boss-list-link').click();
+    await page.locator('#raid-boss-list').click();
     await page.waitForFunction(() => document.querySelector('#boss-list')?.checkVisibility());
     assert.equal(await page.title(), 'Raid Bosses - PalkiaDex');
     const touch=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,

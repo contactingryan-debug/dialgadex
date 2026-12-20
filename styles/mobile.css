@@ -432,7 +432,7 @@ dialog.card .card-body {
     #poke-search:focus-within {
         position: fixed;
         left: 3rem;
-        right: 4.5em;
+        right: 3em;
     }
     #poke-search:focus-within .inlaid-icon {
         left: 0.5em;

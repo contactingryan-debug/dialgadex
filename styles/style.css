@@ -198,6 +198,15 @@ sup { vertical-align: top; }
     color: var(--col-text-lowkey);
     display: none;
 }
+#reference-links {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0 1.25em;
+    font-size: 0.875rem;
+}
+#reference-links a {
+    padding: 0.75em 0;
+}
 #footer-links {
     width: min-content;
     gap: 0.5em;
@@ -249,37 +258,6 @@ ul.footnotes {
     gap: 0.5rem;
 
     height: 100%;
-}
-
-#nav-drawer {
-    padding: 0;
-    min-width: 200px;
-}
-
-ul.menu {
-    white-space: nowrap;
-
-    list-style-type: none;
-    margin: 0;
-    padding: 0;
-}
-
-ul.menu > li {
-    cursor: pointer;
-    padding: 0 1em;
-}
-ul.menu > li > a {
-    display: block;
-    width: 100%;
-    padding: 0.5em 0.5em 0.5rem 1.5rem;
-    box-sizing: border-box;
-    border-bottom: 1px solid var(--col-outline);
-}
-ul.menu > li:last-child > a {
-    border-bottom: none;
-}
-ul.menu > li:hover {
-    background-color: rgba(123, 123, 123, 0.1);
 }
 
 #logo {
@@ -373,7 +351,7 @@ ul.menu > li:hover {
     box-shadow: none;
 }
 
-@media screen and (max-width:1100px) { 
+@media screen and (max-width:1200px) {
     header .drawer-popup {
         position: fixed;
         top: var(--header-height);
