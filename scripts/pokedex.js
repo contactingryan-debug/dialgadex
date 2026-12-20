@@ -39,12 +39,12 @@ async function LoadPokedex(pokedex_mon) {
 
     window.scrollTo(0,0);
 
-    // sets main pokemon container
-    $("#main-container").append(GetPokemonContainer(pokedex_mon.pokemon_id,
-            (pokedex_mon.form == def_form), def_form));
+    // Keep the selected form above the details and the species in Dex order below.
+    $("#pokedex").empty().append(GetPokemonContainer(pokedex_mon.pokemon_id, true, pokedex_mon.form));
+    $("#main-container").append(GetPokemonContainer(pokedex_mon.pokemon_id, false, def_form));
 
     // sets previous and next pokemon containers
-    for (i = 1; i <= 2; i++) {
+    for (let i = 1; i <= 2; i++) {
         const prev_pokemon_id = parseInt(pokedex_mon.pokemon_id) - i;
         if (prev_pokemon_id > 0) {
             $("#previous-containers").prepend(
@@ -59,22 +59,17 @@ async function LoadPokedex(pokedex_mon) {
         }
     }
 
-    // sets additional pokemon containers
-
-    let additional_cs = $("#additional-containers");
-    const additional_forms = forms.slice(1);
-
-    for (f of additional_forms) {
-        additional_cs.append(
-            GetPokemonContainer(pokedex_mon.pokemon_id, pokedex_mon.form == f, f));
+    const additional = $("#additional-containers");
+    for (const form of forms.slice(1)) {
+        if (form !== pokedex_mon.form)
+            additional.append(GetPokemonContainer(pokedex_mon.pokemon_id, false, form));
     }
 
-    // Will Scroll
-    if (additional_cs.get(0).scrollWidth > additional_cs.get(0).clientWidth) {
-        additional_cs.prepend("<div class='scroll-portal scroll-portal-left'></div>");
-        additional_cs.append("<div class='scroll-portal scroll-portal-right'></div>");
-
-        $(".container-selected").get(0).scrollIntoView({block: "end", inline: "center"});
+    // Reset horizontal navigation without scrolling the page down to the tray.
+    additional.scrollLeft(0);
+    if (additional[0].scrollWidth > additional[0].clientWidth) {
+        additional.prepend("<div class='scroll-portal scroll-portal-left'></div>");
+        additional.append("<div class='scroll-portal scroll-portal-right'></div>");
     }
 
     LoadPokedexData(pokedex_mon);

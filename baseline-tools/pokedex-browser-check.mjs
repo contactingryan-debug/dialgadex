@@ -14,6 +14,10 @@ try {
     const links = panel.locator('a');
     await page.goto(new URL('?p=398&f=Mega#counters', base).href, {waitUntil:'domcontentloaded'});
     await links.first().waitFor({timeout:120000});
+    assert.equal(await page.locator('#pokedex .img-container').count(), 1);
+    assert.equal(await page.locator('#pokedex .pokemon-name').getAttribute('href'), '?p=398&f=Mega');
+    assert.equal(await page.locator('#pokedex-details + #pokedex-navigation #main-container .pokemon-name')
+        .getAttribute('href'), '?p=398&f=Normal');
     assert.deepEqual(await page.locator('#pokedex-details .card-title').allTextContents(), ['Raid Counters', 'Best Against']);
     assert.equal(await page.locator('#pokedex-page .footnotes, #pokemon-data-details').count(), 0);
     assert.equal(await page.evaluate(() => GetRaidLeaderboardIncludeMegas()), false);

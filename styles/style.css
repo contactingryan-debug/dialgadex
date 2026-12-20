@@ -192,7 +192,7 @@ sup { vertical-align: top; }
     box-sizing: border-box;
 }
 #footer {
-    margin: 5rem 0 1rem 0;
+    margin: clamp(1.5rem, 4vw, 2rem) 0 1rem;
     text-align: center;
     font-size: 0.6rem;
     color: var(--col-text-lowkey);
@@ -1057,9 +1057,10 @@ button.img-container:focus-visible {
     cursor: pointer;
 }
 
-#containers-father {
+#pokedex-navigation { margin-top: 1.5rem; }
+#pokedex, #containers-father {
     display: flex;
-    height: 170px;
+    min-height: 170px;
     justify-content: center;
     align-items: center;
 }
