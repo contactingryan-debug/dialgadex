@@ -204,14 +204,18 @@ try {
         if(raidLeaderboardMatrix.attackers.filter(p=>p.transformed).some(p=>p.level!==52))throw new Error('Projected level mismatch.');
         const row=raidLeaderboardResult.rows.find(r=>r.transformed&&r.matchups.some(m=>m.points>0&&FindChargedMove(m.cm)?._plus_projection));
         if(!row)throw new Error('No scoring forecast +move.');
-        return {key:row.key,id:row.id,form:row.form,score:row.score,
+        return {index:RankedRaidMatchups(row).findIndex(m=>FindChargedMove(m.cm)?._plus_projection),
+            key:row.key,id:row.id,form:row.form,score:row.score,
             normalized:Math.abs(row.score-100*row.points/raidLeaderboardResult.bestPoints)<1e-9};
     });
     assert(projected.normalized);
     assert.equal(await page.locator('#raid-list ~ :visible').count(),0);
     const index=await page.locator('.raid-entry').evaluateAll((elements,key)=>elements.findIndex(e=>e.dataset.key===key),projected.key);
     const entry=page.locator('.raid-entry').nth(index);
-    await entry.locator('summary').click();await entry.locator('.raid-breakdown .plus-projected').first().waitFor();
+    await entry.locator('summary').click();
+    for(let i=6;i<=projected.index;i+=6) await entry.getByRole('button',{name:'Next bosses'}).click();
+    await entry.locator('.raid-matchup').nth(projected.index%6).click();
+    await entry.locator('.raid-breakdown .plus-projected').first().waitFor();
     assert.match(await entry.innerText(),/Attacker level: L52/);
     assert(!/\[forecast:/.test(await entry.innerText()),'Scoped internal move names must not be shown.');
     for(const width of [320,390,900]){await page.setViewportSize({width,height:844});await fits();}

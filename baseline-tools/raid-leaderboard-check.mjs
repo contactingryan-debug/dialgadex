@@ -195,7 +195,27 @@ try {
         return {shown, expected:row.matchups.filter(m => m.points > 1e-10).length,
             sum:row.matchups.reduce((sum, m) => sum + m.weightedPoints, 0), total:row.points};
     });
-    assert.equal(breakdown.shown, breakdown.expected);
+    assert.equal(breakdown.shown, Math.min(6, breakdown.expected));
+    const panel = page.locator('.raid-breakdown').first();
+    const tiles = panel.locator('.raid-matchup');
+    const bosses = [];
+    while (true) {
+        bosses.push(...await tiles.evaluateAll(items => items.map(item => item.dataset.boss)));
+        const next = panel.getByRole('button', {name:'Next bosses'});
+        if (!await next.count() || await next.isDisabled()) break;
+        assert(bosses.length < breakdown.expected);
+        await next.tap();
+    }
+    assert.deepEqual(bosses, await page.evaluate(() => RankedRaidMatchups(raidLeaderboardResult.rows[0]).map(m => {
+        const boss = raidLeaderboardMatrix.bosses[m.bossIndex];
+        return boss.id + '/' + boss.form;
+    })));
+    if (bosses.length > 6) await panel.getByRole('button', {name:'Previous bosses'}).tap();
+    await tiles.nth(1).tap();
+    assert.equal(await tiles.nth(1).getAttribute('aria-pressed'), 'true');
+    const [id, form] = (await tiles.nth(1).getAttribute('data-boss')).split('/');
+    assert.equal(await panel.locator('.raid-boss-link').getAttribute('href'), `?p=${id}&f=${form}`);
+    assert.equal(await panel.locator('.raid-matchup-moves .type-text').count(), 2);
     assert(Math.abs(breakdown.sum - breakdown.total) < 1e-8);
     await checkTierBands();
     async function fits() {

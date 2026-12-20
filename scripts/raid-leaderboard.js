@@ -435,19 +435,21 @@ function BuildRaidLeaderboardBreakdown(row) {
         event.preventDefault();
         LoadPokedexAndUpdateURL(GetPokeDexMon(row.id, row.form, row.level));
     });
-    container.append(pokemonLink);
-    container.append($('<p class="raid-muted"></p>').text(RaidLeaderboardText('build-level', {level: row.level})));
+    const header = $('<div class="raid-preview-header"></div>');
+    header.append($('<strong></strong>').text(GetTranslation('dex.counters.best-against', 'Best Against')));
+    const matchups = RankedRaidMatchups(row);
+    const grid = $('<div class="raid-matchups"></div>');
+    const item = $('<div class="raid-selected" aria-live="polite"></div>');
+    container.append(header, grid, item);
+    const footer = $('<div class="raid-preview-footer"></div>');
+    footer.append($('<span></span>').text(RaidLeaderboardText('build-level', {level: row.level})), pokemonLink);
+    container.append(footer);
     if (row.transformed) {
         container.append($('<p class="raid-xl-summary"></p>').text(RaidLeaderboardText('mega-coverage-detail',{
             strong:RaidLeaderboardWeight(row.near), positive:RaidLeaderboardWeight(row.positive)})));
         if (row.xlProjected) container.append($('<p class="raid-muted"></p>').text(XLText('projected-count',{count:row.xlProjected})));
     }
     if (row.projectedLevel) container.append($('<p class="raid-muted"></p>').text(AuditText('projected-level-note')));
-    container.append($('<p></p>').text(RaidLeaderboardText('entry-summary', {
-        points: RaidLeaderboardNumber(row.points, 2), lead: RaidLeaderboardNumber(row.lead),
-    })));
-    container.append($('<p class="raid-muted"></p>').text(RaidLeaderboardText('moves-note', {
-        reference: RaidLeaderboardText('reference-non-mega')})));
     if (GetRaidLeaderboardHiddenPowerType(row)) {
         container.append($('<p class="raid-fixed-note"></p>').text(RaidLeaderboardText('hp-note', {
             type: TranslatedTypeName(row.hiddenPowerType),
@@ -460,35 +462,76 @@ function BuildRaidLeaderboardBreakdown(row) {
         variants.append(list);
         container.append(variants);
     }
-    const list = $('<div class="raid-matchups"></div>');
-    for (const matchup of RankedRaidMatchups(row)) {
-        const boss = raidLeaderboardMatrix.bosses[matchup.bossIndex];
-        const item = $('<div class="raid-matchup"></div>').attr('data-boss', `${boss.id}/${boss.form}`);
+    const notes = $('<details class="raid-scoring"></details>');
+    notes.append($('<summary></summary>').text(RaidLeaderboardText('score-details')));
+    notes.append($('<p></p>').text(RaidLeaderboardText('entry-summary', {
+        points: RaidLeaderboardNumber(row.points, 2), lead: RaidLeaderboardNumber(row.lead),
+    })));
+    notes.append($('<p class="raid-muted"></p>').text(RaidLeaderboardText('moves-note', {
+        reference: RaidLeaderboardText('reference-non-mega')})));
+    const weight = $('<p></p>');
+    notes.find('summary').after(weight);
+    container.append(notes);
+
+    function select(button, boss, matchup) {
+        grid.children().attr('aria-pressed', 'false');
+        button.attr('aria-pressed', 'true');
         const link = $('<a class="raid-boss-link"></a>').attr('href', `?p=${boss.id}&f=${boss.form}`)
             .append(RaidLeaderboardName(boss));
         link.on('click', event => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
             event.preventDefault();
             LoadPokedexAndUpdateURL(GetPokeDexMon(boss.id, boss.form));
         });
-        const points = $('<strong class="raid-matchup-points"></strong>').text(
-            RaidLeaderboardText('points-title', {points: RaidLeaderboardNumber(matchup.weightedPoints, 2)}));
-        item.append(link, points);
+        item.empty().append(link);
+        item.append($('<span class="raid-matchup-rating"></span>').text(
+            `${RaidLeaderboardNumber(100 * matchup.ratio)}% · eDPS ${RaidLeaderboardNumber(matchup.edps, 2)}`));
+        weight.text(RaidLeaderboardText('boss-weight', {
+            weight: RaidLeaderboardNumber(raidLeaderboardResult.weights[matchup.bossIndex], 3),
+            group: GetRaidGroupLabel(boss, raidLeaderboardState.weighting)}));
         item.append($('<span class="raid-catch-label"></span>').text(XLText('catch-label',{pokemon:RaidCatchEncounterText(boss.catch)})));
         if (row.xlProfile?.types.length || row.xlProfile?.status === 'unknown')
             item.append($('<span class="raid-xl-status"></span>').text(CatchXLMatchText(matchup.xl))
                 .toggleClass('xl-projected',!!matchup.xl?.projected));
-        item.append($('<span class="raid-matchup-rating"></span>').text(
-            `${RaidLeaderboardNumber(100 * matchup.ratio)}% · eDPS ${RaidLeaderboardNumber(matchup.edps, 2)}`));
-        item.append($('<span class="raid-matchup-rating"></span>').text(RaidLeaderboardText('boss-weight', {
-            weight: RaidLeaderboardNumber(raidLeaderboardResult.weights[matchup.bossIndex], 3),
-            group: GetRaidGroupLabel(boss, raidLeaderboardState.weighting)})));
         const moves = $('<span class="raid-matchup-moves"></span>');
         for (const kind of ['fm', 'cm']) {
             moves.append(GetMoveLink(matchup[kind], matchup[kind + 'Type'], matchup[kind + 'Elite']));
         }
         item.append(moves);
-        list.append(item);
+        QueueRaidLeaderboardTierLabels();
     }
-    container.append(list);
+
+    const pageSize = 6;
+    let start = 0;
+    const previous = $('<button type="button">‹</button>').attr('aria-label', RaidLeaderboardText('prev-bosses'))
+        .on('click', () => showPage(start - pageSize));
+    const next = $('<button type="button">›</button>').attr('aria-label', RaidLeaderboardText('next-bosses'))
+        .on('click', () => showPage(start + pageSize));
+    const range = $('<span aria-live="polite"></span>');
+    if (matchups.length > pageSize) header.append(previous, range, next);
+
+    function showPage(offset) {
+        start = offset;
+        const end = Math.min(start + pageSize, matchups.length);
+        previous.prop('disabled', !start);
+        next.prop('disabled', end === matchups.length);
+        range.text(`${start + 1}–${end} / ${matchups.length}`);
+        grid.empty();
+        for (const matchup of matchups.slice(start, end)) {
+            const boss = raidLeaderboardMatrix.bosses[matchup.bossIndex];
+            const button = $('<button type="button" class="raid-matchup"></button>')
+                .attr('data-boss', `${boss.id}/${boss.form}`).on('click', () => select(button, boss, matchup));
+            const art = $('<span class="counter-art"></span>');
+            const icon = SetPokemonIcon($('<span class="pokemon-icon"></span>'), boss.id, boss.form);
+            art.append(icon, BuildPokemonSprite(boss.id, boss.form, false, '', () => icon.hide(), () => icon.show()));
+            const points = $('<strong></strong>').text(RaidLeaderboardText('points-title', {
+                points: RaidLeaderboardNumber(matchup.weightedPoints, 2),
+            }));
+            grid.append(button.append(art, RaidLeaderboardName(boss), points));
+            if (grid.children().length === 1) select(button, boss, matchup);
+            else button.attr('aria-pressed', 'false');
+        }
+    }
+    showPage(0);
     return container;
 }
