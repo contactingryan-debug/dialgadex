@@ -15,7 +15,9 @@ try {
     await page.goto(new URL('?p=398&f=Mega#counters', base).href, {waitUntil:'domcontentloaded'});
     await links.first().waitFor({timeout:120000});
     assert.equal(await page.locator('#pokedex .img-container').count(), 1);
-    assert.equal(await page.locator('#pokedex .pokemon-name').getAttribute('href'), '?p=398&f=Mega');
+    assert.equal(await page.locator('#pokedex h1').innerText(), 'Mega Staraptor');
+    assert.equal(await page.locator('#pokedex .container-selected').count(), 0);
+    assert.equal(await page.locator('#additional-containers .container-selected + a').getAttribute('href'), '?p=398&f=Mega');
     assert.equal(await page.locator('#pokedex-details + #pokedex-navigation #main-container .pokemon-name')
         .getAttribute('href'), '?p=398&f=Normal');
     assert.deepEqual(await page.locator('#pokedex-details .card-title').allTextContents(), ['Raid Counters', 'Best Against']);
@@ -48,6 +50,8 @@ try {
     await page.evaluate(() => LoadPokedexAndUpdateURL(GetPokeDexMon(150, 'Normal')));
     await panel.locator('.shadow-text').first().waitFor({timeout:120000});
     await compare(false);
+    assert.equal(await page.locator('#main-container .container-selected').count(), 1);
+    assert.equal(await page.locator('#pokedex h1').innerText(), 'Mewtwo');
     for (const selector of ['#counters-grid', '.matchup-grid', '#additional-containers']) {
         const grid = page.locator(selector).first();
         assert(await grid.evaluate(el => el.scrollWidth <= el.clientWidth + 1));

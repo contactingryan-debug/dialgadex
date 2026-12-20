@@ -14,7 +14,7 @@ try {
         reducedMotion:'no-preference', ignoreHTTPSErrors:process.env.PLAYWRIGHT_IGNORE_HTTPS_ERRORS === '1'});
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    const selected = page.locator('.img-container.container-selected');
+    const selected = page.locator('#pokedex .img-container');
     const art = async (end, parent = selected) => {
         await parent.locator('img.pokemon-img:not([hidden])[src$="' + end + '"]').waitFor({state:'visible'});
         assert.equal(await parent.locator('.loading').count(), 0);
@@ -94,7 +94,7 @@ try {
     await page.route('**/black-white/10044.png', fail);
     await page.route('**/pogo-256/mewtwo-megay.png', fail);
     await go('?p=150&f=MegaY');
-    await page.locator('.container-selected:disabled').waitFor();
+    await page.locator('#pokedex .img-container:disabled').waitFor();
     assert.equal(await selected.textContent(), 'Mega Mewtwo Y');
     assert.equal(await selected.locator('img').count(), 0);
 

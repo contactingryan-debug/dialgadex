@@ -40,8 +40,8 @@ async function LoadPokedex(pokedex_mon) {
     window.scrollTo(0,0);
 
     // Keep the selected form above the details and the species in Dex order below.
-    $("#pokedex").empty().append(GetPokemonContainer(pokedex_mon.pokemon_id, true, pokedex_mon.form));
-    $("#main-container").append(GetPokemonContainer(pokedex_mon.pokemon_id, false, def_form));
+    $("#pokedex").empty().append(GetPokemonContainer(pokedex_mon.pokemon_id, false, pokedex_mon.form, {profile:true}));
+    $("#main-container").append(GetPokemonContainer(pokedex_mon.pokemon_id, pokedex_mon.form === def_form, def_form));
 
     // sets previous and next pokemon containers
     for (let i = 1; i <= 2; i++) {
@@ -61,8 +61,7 @@ async function LoadPokedex(pokedex_mon) {
 
     const additional = $("#additional-containers");
     for (const form of forms.slice(1)) {
-        if (form !== pokedex_mon.form)
-            additional.append(GetPokemonContainer(pokedex_mon.pokemon_id, false, form));
+        additional.append(GetPokemonContainer(pokedex_mon.pokemon_id, form === pokedex_mon.form, form));
     }
 
     LoadPokedexData(pokedex_mon);

@@ -929,7 +929,9 @@ button.img-container {
 }
 
 button.img-container.container-selected {
-    border: 1px solid var(--col-outline);
+    border: 2px solid var(--col-accent);
+    border-radius: .65rem;
+    background: color-mix(in srgb, var(--col-accent) 8%, transparent);
 }
 
 button.img-container:focus-visible {
@@ -1026,7 +1028,57 @@ button.img-container:focus-visible {
     cursor: pointer;
 }
 
+.pokemon-profile {
+    display: flex;
+    align-items: center;
+    gap: clamp(.75rem, 4vw, 2rem);
+    text-align: left;
+    max-width: 100%;
+}
+.pokemon-profile .img-container {
+    flex: none;
+    width: clamp(124px, 38vw, 160px);
+    height: clamp(124px, 38vw, 160px);
+    background: radial-gradient(closest-side, var(--col-widget) 0%, transparent 100%);
+}
+.pokemon-profile .pokemon-img.pixel-art {
+    max-width: 75%;
+    max-height: 75%;
+    scale: 1.32;
+}
+.profile-details { min-width: 0; overflow-wrap: anywhere; }
+.profile-details h1 {
+    margin: 0;
+    font-size: clamp(1.25rem, 5.6vw, 2rem);
+    line-height: 1.15;
+    letter-spacing: -.035em;
+    text-wrap: balance;
+}
+.profile-details .shadow-icon { display: inline-block; position: static; margin-left: .25em; vertical-align: middle; cursor: pointer; }
+.profile-form { color: var(--col-accent); font-weight: bold; margin-bottom: .25rem; }
+.profile-details .pokemon-types {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: .35rem;
+    margin: .65rem 0 0;
+    height: auto;
+    transform: none;
+}
+.profile-details .pokemon-types span {
+    display: inline-flex;
+    align-items: center;
+    gap: .35em;
+    padding: .3em .6em;
+    background: var(--col-widget-back);
+    border-radius: 1rem;
+    font-size: clamp(.7rem, 3vw, .85rem);
+    font-weight: bold;
+}
+.profile-details .pokemon-types i { width: .8em; height: .8em; border-radius: 50%; }
+
 #pokedex-navigation { margin-top: 1.5rem; }
+#pokedex-navigation .img-container { margin-bottom: .4rem; }
+#pokedex-navigation .pokemon-form p { z-index: 1; pointer-events: none; }
 #pokedex, #containers-father {
     display: flex;
     min-height: 170px;

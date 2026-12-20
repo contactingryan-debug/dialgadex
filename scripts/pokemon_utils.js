@@ -233,7 +233,7 @@ function GetPokemonId(in_str) {
 /**
  * Gets a pokemon container div element set up with a specified pokemon.
  */
-function GetPokemonContainer(pokemon_id, is_selected, form = "Normal") {
+function GetPokemonContainer(pokemon_id, is_selected, form = "Normal", {profile = false} = {}) {
 
     const poke_obj = jb_pkm.find(e => e.id == pokemon_id && e.form == form);
 
@@ -249,28 +249,30 @@ function GetPokemonContainer(pokemon_id, is_selected, form = "Normal") {
     
     const form_text = GetFormText(pokemon_id, form);
 
-    // container div
-    const pokemon_container_div = $("<div></div>");
-
-    // form text p
-    if (form_text.length > 0) {
-        const form_text_div = $("<div class='pokemon-form'>"
-                + "<p class='pokefont unselectable small-text'>"
-                + form_text + "</p></div>");
-        pokemon_container_div.append(form_text_div);
+    const pokemon_container_div = $("<div>");
+    const label = [pokemon_name, form_text].filter(Boolean).join(' ');
+    const sprite = BuildPokemonSpriteButton(pokemon_id, form, label, is_selected);
+    const details = profile ? $('<div class="profile-details">') : pokemon_container_div;
+    if (profile) {
+        pokemon_container_div.addClass('pokemon-profile').append(sprite, details);
+        if (form_text) details.append($('<div class="profile-form">').text(form_text));
+    } else {
+        if (form_text) details.append($('<div class="pokemon-form">').append(
+            $('<p class="pokefont unselectable small-text">').text(form_text)));
+        details.append(sprite);
     }
 
-    const label = [pokemon_name, form_text].filter(Boolean).join(' ');
-    pokemon_container_div.append(BuildPokemonSpriteButton(pokemon_id, form, label, is_selected));
+    const pokemon_name_p = profile ? $('<h1>').text(pokemon_name) :
+        $('<a class="pokemon-name pokefont unselectable">')
+            .attr('href', `?p=${pokemon_id}&f=${form}`)
+            .text(`#${pokemon_id} ${pokemon_name}`)
+            .on("click", function(e) {
+                e.preventDefault();
+                LoadPokedexAndUpdateURL(GetPokeDexMon(pokemon_id, form));
+            });
+    if (is_selected) pokemon_name_p.attr('aria-current', 'page');
 
-    // pokemon name p
-    const pokemon_name_p= $(`<a href='?p=${pokemon_id}&f=${form}' class='pokemon-name pokefont unselectable'">#${pokemon_id} ${pokemon_name}</a>`);
-    pokemon_name_p.on("click", function(e) {
-        e.preventDefault();
-        LoadPokedexAndUpdateURL(GetPokeDexMon(pokemon_id, form));
-    });
-
-    if (is_selected && poke_obj && form != "Mega" && form != "MegaY" && form != "MegaZ") {
+    if (profile && poke_obj && form != "Mega" && form != "MegaY" && form != "MegaZ") {
         const shadow_icon = $("<img src='imgs/flame.svg' class='shadow-icon filter-" + (can_be_shadow ? 'shadow' : 'noshadow') + 
             "' alt='" + (can_be_shadow ? 'Purple flame representing the shadow form is released' : 'Dark purple flame representing the shadow form is not yet released') + "'></img>");
         shadow_icon.on('click', function(e) { 
@@ -284,15 +286,17 @@ function GetPokemonContainer(pokemon_id, is_selected, form = "Normal") {
         })
         pokemon_name_p.append(shadow_icon);
     }
-    pokemon_container_div.append(pokemon_name_p);
+    details.append(pokemon_name_p);
 
     // pokemon types
     const types = poke_obj !== undefined ? poke_obj.types : [];
     const pokemon_types_div = $("<div class=pokemon-types></div>");
-    for (type of types) {
-        pokemon_types_div.append($("<img>").attr({src: `imgs/types/${type.toLowerCase()}.gif`, alt: type}));
+    for (const type of types) {
+        if (profile) pokemon_types_div.append($('<span>').text(TranslatedTypeName(type))
+            .prepend($('<i aria-hidden="true">').addClass('bg-' + type)));
+        else pokemon_types_div.append($("<img>").attr({src: `imgs/types/${type.toLowerCase()}.gif`, alt: type}));
     }
-    pokemon_container_div.append(pokemon_types_div);
+    details.append(pokemon_types_div);
 
     return pokemon_container_div;
 }
