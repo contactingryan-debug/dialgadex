@@ -107,7 +107,8 @@ try {
     });
     assert.equal(elite.leader,100);
     assert(await page.locator('.raid-entry').evaluateAll(elements=>elements.every(el=>getComputedStyle(el).borderBottomWidth==='0px')));
-    assert.equal(await page.locator('#raid-score-heading').textContent(),'Score');
+    assert.equal(await page.locator('#raid-column-headings, .raid-method').count(),0);
+    assert(await page.locator('.raid-entry .raid-score').first().isVisible());
     assert.equal(await page.locator('.raid-first,.raid-near,.raid-positive').count(),0);
     assert.equal(await page.evaluate(()=>raidLeaderboardState.weighting),'groups');
     assert.deepEqual(await page.locator('#nav-drawer .menu a').allTextContents(),

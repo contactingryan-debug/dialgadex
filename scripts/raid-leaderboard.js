@@ -221,8 +221,6 @@ async function LoadRaidLeaderboard() {
     $('#raid-filter-trigger').attr('aria-label', GetTranslation('filters.species.title', 'Species Filters'));
     $('#raid-shadows').prop('checked', raidLeaderboardState.shadows);
     $('#raid-legendaries').prop('checked', raidLeaderboardState.legendaries);
-    $('#raid-score-heading').attr('title', RaidLeaderboardText('score-tooltip'));
-    $('#raid-plus-note, #raid-level-note').prop('hidden', true);
     document.title = RaidLeaderboardText(raidLeaderboardState.includeMegas ? 'mega-meta-title' : 'meta-title');
     $('meta[name=description]').attr('content', RaidLeaderboardText(raidLeaderboardState.includeMegas ? 'mega-meta-description' : 'meta-description'));
     $('#raid-results, #raid-retry').prop('hidden', true);
@@ -267,12 +265,7 @@ async function LoadRaidLeaderboard() {
             raidLeaderboardCache.set(key, saved || {matrix});
         }
         if (request !== raidLeaderboardRequest) return;
-        $('#raid-updated').prop('hidden', !saved?.updated).text(saved?.updated
-            ? RaidLeaderboardText('updated', {date: new Date(saved.updated).toLocaleString(currentLocale)}) : '');
         raidLeaderboardMatrix = matrix;
-        const settings = matrix.settings;
-        $('#raid-plus-note').prop('hidden', !(settings.includeMegas && settings.includeUnreleased));
-        $('#raid-level-note').prop('hidden', !(settings.includeMegas && settings.includeUnreleased && settings.megaLevel === 4));
         RefreshRaidLeaderboardScores();
         $('#raid-progress').prop('hidden', true);
         $('#raid-results').prop('hidden', false);
@@ -300,9 +293,6 @@ function RefreshRaidLeaderboardScores() {
     $('#raid-status').text(RaidLeaderboardText('pool', {
         forms: raidLeaderboardResult.bossCount, groups: raidLeaderboardResult.groupCount,
     }));
-    $('#raid-method-summary').text(RaidLeaderboardText(raidLeaderboardState.includeMegas ? 'method-summary' : 'attacker-method-summary', {floor: raidLeaderboardState.floor,
-        reference: RaidLeaderboardText('reference-non-mega')}));
-    $('#raid-weight-summary').text(RaidLeaderboardText('weight-' + raidLeaderboardState.weighting + '-note'));
     RenderRaidLeaderboard();
 }
 

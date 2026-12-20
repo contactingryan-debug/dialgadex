@@ -66,7 +66,8 @@ try {
         return {matches,winningBuilds:raidLeaderboardResult.rows.length,bossWinners:winners.size};
     });
     assert.equal(await page.locator('.raid-score-options').count(),0);
-    assert.equal(await page.locator('#raid-score-heading').textContent(),'Score');
+    assert.equal(await page.locator('#raid-column-headings, .raid-method').count(),0);
+    assert(await page.locator('.raid-entry .raid-score').first().isVisible());
     assert.equal(await page.locator('.raid-first,.raid-near,.raid-positive').count(),0);
     await page.locator('.raid-entry > summary').first().click();
     await page.locator('.raid-breakdown .raid-matchup').first().waitFor();

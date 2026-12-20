@@ -151,7 +151,8 @@ try {
     assert.deepEqual(await page.evaluate(()=>raidLeaderboardResult.rows.map(r=>[r.key,r.points,r.score])),currentAll.scores,
         'Changing the Attacker score must not alter the Mega scoring scale.');
     assert.equal(await page.evaluate(()=>window.megaWorkerStarts),starts,'Returning to the previous pool should use its cache.');
-    assert.equal(await page.locator('#raid-score-heading').textContent(),'Score');
+    assert.equal(await page.locator('#raid-column-headings, .raid-method').count(),0);
+    assert(await page.locator('.raid-entry .raid-score').first().isVisible());
     assert.equal(await page.locator('.raid-first,.raid-near,.raid-positive').count(),0);
     await openFilters();
     assert.equal(await page.locator('#raid-super-max-label').textContent(),'Super Max');
@@ -195,7 +196,7 @@ try {
             normalized:Math.abs(row.score-100*row.points/raidLeaderboardResult.bestPoints)<1e-9};
     });
     assert(projected.normalized);
-    await page.locator('#raid-plus-note').waitFor();await page.locator('#raid-level-note').waitFor();
+    assert.equal(await page.locator('#raid-list ~ :visible').count(),0);
     const index=await page.locator('.raid-entry').evaluateAll((elements,key)=>elements.findIndex(e=>e.dataset.key===key),projected.key);
     const entry=page.locator('.raid-entry').nth(index);
     await entry.locator('summary').click();await entry.locator('.raid-breakdown .plus-projected').first().waitFor();

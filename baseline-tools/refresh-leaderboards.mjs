@@ -38,11 +38,12 @@ try {
             await LoadRaidLeaderboard();
             if (!raidLeaderboardResult?.rows.length || !document.querySelector('.raid-entry') ||
                 raidLeaderboardResult.rows.some(row => !Number.isFinite(row.score))) throw Error('Invalid leaderboard');
+            const snapshot = GetRaidLeaderboardSnapshot();
             return {
-                version:await RaidInputVersion(GetRaidLeaderboardSnapshot()),
+                version:await RaidInputVersion(snapshot),
                 digest:await RaidFingerprint(raidLeaderboardMatrix),
                 scores:await RaidFingerprint(raidLeaderboardResult.rows),
-                starts:window.starts, saved:!document.querySelector('#raid-updated').hidden,
+                starts:window.starts, saved:!!raidLeaderboardCache.get(JSON.stringify(snapshot))?.updated,
             };
         };
     });
