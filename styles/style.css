@@ -1164,6 +1164,8 @@ sup.lvl {
 /*
  * PokeDex Counters
  */
+#counters { scroll-margin-top: calc(var(--header-height) + .6rem); }
+
 #counters .card-body {
     background-color: var(--col-alt-bg);
     padding: 1em 0;

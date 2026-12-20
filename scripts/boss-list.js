@@ -105,7 +105,13 @@ let bossListTouchTarget = null;
 
 function HideBossListPopup() {
     bossListPopupTarget?.removeAttribute('aria-describedby');
-    bossListTouchTarget?.classList.remove('boss-selected');
+    if (bossListTouchTarget) {
+        bossListTouchTarget.classList.remove('boss-selected');
+        bossListTouchTarget.removeAttribute('aria-controls');
+        $('#boss-preview').prop('hidden', true);
+        $('#boss-preview-art').empty();
+        $('#boss-list').css('padding-bottom', '');
+    }
     bossListPopupTarget = bossListTouchTarget = null;
     $('#boss-name-popup').prop('hidden', true).empty();
 }
@@ -129,7 +135,8 @@ function PositionBossListPopup() {
     popup.style.top = top + 'px';
 }
 
-function BuildBossPopupImage(id, form) {
+function BossPreviewSources(id, form) {
+    if (typeof GetPokemonSpriteSources === 'function') return GetPokemonSpriteSources(id, form);
     const name = GetPokemonImgSrcName(id, form);
     const sources = [
         JB_URL + GIFS_PATH + name + '.gif',
@@ -139,6 +146,13 @@ function BuildBossPopupImage(id, form) {
     ];
     // Use the Pokémon GO still from PokeMiners until the shared feed has this form's GIF.
     if (name === 'chandelure-mega') sources.splice(2, 0, 'imgs/pokemon/chandelure-mega.png');
+    return sources;
+}
+
+function BuildBossPopupImage(id, form) {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches || (id === 150 && form === 'A');
+    const sources = BossPreviewSources(id, form).filter(src => !still || !/\.gif(?:[?#]|$)/i.test(src));
+    if (!sources.length) return;
     let sourceIndex = 0;
     const image = $('<img class="boss-popup-image" alt="" hidden>')
         .one('load', function() {
@@ -167,7 +181,146 @@ function ShowBossListPopup(entry) {
     PositionBossListPopup();
 }
 
+function ShowBossPreview(entry, restoreTop) {
+    HideBossListPopup();
+    bossListTouchTarget = entry;
+    entry.classList.add('boss-selected');
+    entry.setAttribute('aria-controls', 'boss-preview');
+    const pokemon = $(entry).data('boss');
+    const {id, form, types} = pokemon;
+    const name = $(entry).find('.boss-name').text();
+    let title = name;
+    if (IsMegaPrimalUltraForm(pokemon))
+        title = TranslatedSpeciesName(id, pokemon.name);
+    else if (form === 'Incarnate' || form === 'Altered' || form === 'Hero')
+        title += ' (' + GetFormText(id, form) + ')';
+    const weak = [...GetTypesEffectivenessAgainstTypes(types)]
+        .filter(([, multiplier]) => multiplier > 1.01)
+        .sort((a, b) => b[1] - a[1])
+        .map(([type]) => TranslatedTypeName(type));
+    $('#boss-preview-name').text(title);
+    $('#boss-weaknesses').text(weak.length ? BossListText('weak', {types:weak.join(' · ')}) : '');
+    $('#boss-preview-close').attr('aria-label', BossListText('close'));
+    const art = $('#boss-preview-art').empty();
+    // Reserve the image space while the exact form loads, including on slow connections.
+    if (id !== 150 || form !== 'A') art.append($(entry).find('.boss-sprite').clone());
+    art.append(BuildBossPopupImage(id, form));
+    $('#boss-view-dex').attr('href', entry.getAttribute('href'));
+    $('#boss-view-counters').attr('href', entry.getAttribute('href') + '#counters');
+    $('#boss-preview').prop('hidden', false);
+    FitBossPreview(restoreTop);
+    document.getElementById('boss-preview-close').focus({preventScroll:true});
+}
+
+function DismissBossPreview() {
+    bossListTouchTarget?.focus({preventScroll:true});
+    HideBossListPopup();
+}
+
+function FitBossPreview(restoreTop) {
+    if (!bossListTouchTarget) return;
+    const card = document.getElementById('boss-preview').getBoundingClientRect();
+    document.getElementById('boss-list').style.paddingBottom = card.height + 'px';
+    if (restoreTop != null) window.scrollTo({top:restoreTop, behavior:'instant'});
+    UpdateBossJumpBar();
+    const selected = bossListTouchTarget.getBoundingClientRect();
+    const top = Math.max(document.querySelector('header').getBoundingClientRect().bottom,
+        document.getElementById('boss-jump-bar').getBoundingClientRect().bottom);
+    if (selected.bottom > card.top - 12)
+        window.scrollBy({top:selected.bottom - card.top + 12, behavior:'instant'});
+    else if (selected.top < top)
+        window.scrollBy({top:selected.top - top - 6, behavior:'instant'});
+}
+
+function OpenBossEntry(entry, counters = false) {
+    if (bossListTouchTarget) {
+        const closed = [...entry.closest('.boss-tier-group').querySelectorAll('details:not([open])')];
+        history.replaceState({...history.state, bossView:{
+            key:entry.dataset.key, top:scrollY, closed:closed.map(el => el.id),
+        }}, '');
+    }
+    HideBossListPopup();
+    if (counters) {
+        history.pushState({}, '', entry.getAttribute('href') + '#counters');
+        CheckURLAndAct();
+    } else {
+        LoadPokedexAndUpdateURL(GetPokeDexMon(Number(entry.dataset.id), entry.dataset.form));
+    }
+}
+
+function BuildBossJumpMenu(tier) {
+    const key = tier.dataset.category;
+    const label = BossListText(key);
+    const bar = $('#boss-jump-bar').prop('hidden', true);
+    bar.children('img').attr('src', $('#boss-tab-' + key + ' img').attr('src'));
+    bar.children('strong').text(BossListText(key === 'five-star' ? 'five-star-short' : key));
+    const menu = document.getElementById('boss-jump');
+    menu.setAttribute('aria-label', BossListText('jump'));
+    const tiers = document.createElement('optgroup');
+    tiers.label = BossListText('raid-tiers');
+    for (const option of BOSS_LIST_TIERS) tiers.append(new Option(BossListText(option.key), option.key));
+    const sections = document.createElement('optgroup');
+    sections.label = label;
+    for (const roster of tier.querySelectorAll('.boss-release-roster')) {
+        const group = roster.parentElement.dataset.category;
+        const prefix = key === group ? '' : BossListText(group) + ' · ';
+        sections.append(new Option(prefix + BossListText(roster.dataset.availability), roster.id));
+    }
+    menu.replaceChildren(tiers, sections);
+    UpdateBossJumpBar();
+}
+
+function UpdateBossJumpBar() {
+    const bar = document.getElementById('boss-jump-bar');
+    const tier = document.querySelector('.boss-tier-group:not([hidden])');
+    if (!tier || !tier.offsetWidth || !matchMedia('(max-width:600px)').matches) {
+        bar.hidden = true;
+        return;
+    }
+    const header = document.querySelector('header').getBoundingClientRect().bottom;
+    const title = tier.querySelector('.boss-tier-heading');
+    bar.hidden = title.getBoundingClientRect().top > header;
+    if (bar.hidden) return;
+    // The last group may be too short to reach the fixed bar before the page ends.
+    const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+    const boundary = bar.getBoundingClientRect().bottom + 8;
+    const menu = document.getElementById('boss-jump');
+    let current = '';
+    for (const section of tier.querySelectorAll('.boss-release-roster')) {
+        if (!atEnd && current && section.getBoundingClientRect().top > boundary) break;
+        current = section.id;
+    }
+    if (bar.dataset.section !== current || menu.value !== current) {
+        bar.dataset.section = current;
+        menu.value = current;
+        bar.querySelector('span').textContent = menu.selectedOptions[0]?.text || '';
+    }
+}
+
+function JumpToBossSection() {
+    const tab = document.getElementById('boss-tab-' + this.value);
+    HideBossListPopup();
+    if (tab) {
+        tab.click();
+        window.scrollTo({top:0, behavior:'instant'});
+        tab.focus({preventScroll:true});
+    } else {
+        const roster = document.getElementById(this.value);
+        roster.open = true;
+        roster.scrollIntoView({block:'start', behavior:'instant'});
+        roster.querySelector('summary').focus({preventScroll:true});
+    }
+    UpdateBossJumpBar();
+}
+
 function BindBossList() {
+    $('#boss-jump').on('change', JumpToBossSection);
+    $('#boss-preview-close').on('click', DismissBossPreview);
+    $('#boss-preview').on('click', 'a', function(event) {
+        if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        OpenBossEntry(bossListTouchTarget, this.id === 'boss-view-counters');
+    });
     $('#boss-tier-tabs').on('click', '.boss-egg-tab', function() {
         if (this.getAttribute('aria-selected') === 'true') return;
         const params = new URLSearchParams(location.search);
@@ -193,7 +346,9 @@ function BindBossList() {
     $('#boss-list-groups').off('.bossNames')
     // Keyboard scrolling can move other sprites under a stationary pointer.
     .on('pointermove.bossNames focusin.bossNames', '.boss-entry', function(event) {
-        if (event.pointerType !== 'touch' && bossListPopupTarget !== this) ShowBossListPopup(this);
+        if (event.pointerType === 'touch' || bossListPopupTarget === this || bossListTouchTarget === this) return;
+        if (event.type === 'focusin' && (HasTouchScreen() || !this.matches(':focus-visible'))) return;
+        ShowBossListPopup(this);
     })
     .on('mouseleave.bossNames', '.boss-entry', function() {
         if (bossListPopupTarget === this && bossListTouchTarget !== this && !this.matches(':focus-visible'))
@@ -206,25 +361,24 @@ function BindBossList() {
         // Keep normal link behavior for opening another tab or window.
         if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        if (HasTouchScreen() && event.originalEvent?.detail !== 0 && bossListTouchTarget !== this) {
-            ShowBossListPopup(this);
-            bossListTouchTarget = this;
-            this.classList.add('boss-selected');
+        if (HasTouchScreen() && bossListTouchTarget !== this) {
+            ShowBossPreview(this);
             return;
         }
-        HideBossListPopup();
-        LoadPokedexAndUpdateURL(GetPokeDexMon(Number(this.dataset.id), this.dataset.form));
+        OpenBossEntry(this);
     });
     $(document).off('.bossNames')
-    .on('pointerdown.bossNames', event => {
-        if (!$(event.target).closest('.boss-entry').length) HideBossListPopup();
+    .on('click.bossNames', event => {
+        if (!$(event.target).closest('.boss-entry, #boss-preview').length) HideBossListPopup();
     })
     .on('keydown.bossNames', event => {
-        if (event.key === 'Escape') HideBossListPopup();
+        if (event.key === 'Escape') DismissBossPreview();
     });
-    $(window).off('.bossNames').on('scroll.bossNames resize.bossNames', () => {
-        if (bossListPopupTarget?.matches(':focus-visible, :hover') || bossListTouchTarget) PositionBossListPopup();
-        else HideBossListPopup();
+    $(window).off('.bossNames').on('scroll.bossNames resize.bossNames', event => {
+        if (event.type === 'resize' && bossListTouchTarget) FitBossPreview();
+        UpdateBossJumpBar();
+        if (bossListPopupTarget?.matches(':focus-visible, :hover')) PositionBossListPopup();
+        else if (bossListPopupTarget) HideBossListPopup();
     });
 }
 
@@ -238,6 +392,14 @@ async function LoadBossList() {
     document.title = BossListText('meta-title');
     $('meta[name=description]').attr('content', BossListText('description'));
     RenderBossList();
+    const saved = history.state?.bossView;
+    if (saved) {
+        const tier = document.querySelector('.boss-tier-group:not([hidden])');
+        const entry = [...tier.querySelectorAll('.boss-entry')].find(el => el.dataset.key === saved.key);
+        if (!entry) return;
+        for (const section of tier.querySelectorAll('details')) section.open = !saved.closed.includes(section.id);
+        ShowBossPreview(entry, saved.top);
+    }
 }
 
 function SelectBossListTier(key) {
@@ -250,6 +412,7 @@ function SelectBossListTier(key) {
     $('#boss-list-groups .boss-tier-group').each(function() {
         this.hidden = this.dataset.category !== key;
     });
+    BuildBossJumpMenu(document.getElementById('boss-tier-' + key));
 }
 
 function RenderBossList() {
@@ -312,18 +475,21 @@ function BuildBossRosters(group, optional) {
         const labelID = 'boss-' + group.key + '-' + availability;
         const label = BossListText(availability);
         const groupLabel = optional ? BossListText(group.key) + ' · ' + label : label;
-        const section = $('<div class="boss-release-roster" role="group"></div>').attr({
+        const section = $('<details class="boss-release-roster" open></details>').attr({
+            id: labelID + '-roster',
             'data-availability': availability,
             'aria-labelledby': labelID,
         });
-        const heading = $('<div class="boss-release-heading"></div>').append(
+        const heading = $('<summary class="boss-release-heading"></summary>').append(
             $('<span class="boss-release-label"></span>').attr('id', labelID).text(groupLabel),
             $('<span></span>').text(pokemonList.length.toLocaleString(currentLocale)));
         const roster = $('<ul class="boss-roster"></ul>');
         for (const pokemon of pokemonList) {
             const name = BossListPokemonName(pokemon).attr('aria-hidden', 'true');
+            const query = new URLSearchParams({p: pokemon.id, f: pokemon.form});
+            if (currentLocale !== 'en') query.set('lang', currentLocale);
             const link = $('<a class="boss-entry"></a>').attr({
-                href: '?' + new URLSearchParams({p: pokemon.id, f: pokemon.form}),
+                href: '?' + query,
                 'data-key': PokemonDataKey(pokemon), 'data-id': pokemon.id, 'data-form': pokemon.form,
                 'aria-label': name.text(),
             });
@@ -331,7 +497,7 @@ function BuildBossRosters(group, optional) {
             const sprite = $('<span class="pokemon-icon boss-sprite" aria-hidden="true"></span>')
                 .css({'background-image': 'url(' + ICONS_URL + ')',
                     'background-position': coords.x + 'px ' + coords.y + 'px'});
-            link.append(sprite, name);
+            link.data('boss', pokemon).append(sprite, name);
             roster.append($('<li></li>').append(link));
         }
         rosters.append(section.append(heading, roster));

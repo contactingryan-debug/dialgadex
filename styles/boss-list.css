@@ -64,7 +64,36 @@
 .boss-release-roster { padding:.45rem .65rem; background:var(--col-row-bg); }
 .boss-release-roster[data-availability="unreleased"] { background:var(--col-alt-bg); }
 .boss-extra-roster, .boss-release-roster + .boss-release-roster { border-top:1px solid var(--col-outline); }
-.boss-release-heading { display:flex; align-items:center; justify-content:space-between; gap:.4rem; margin:0 .1rem .25rem; color:var(--col-text-midkey); font-size:.75rem; font-variant-numeric:tabular-nums; }
+.boss-release-heading {
+    display:flex;
+    align-items:center;
+    gap:.45rem;
+    padding:0 .15rem;
+    min-height:1.75rem;
+    color:var(--col-text-midkey);
+    font-size:.8rem;
+    list-style:none;
+    cursor:pointer;
+}
+.boss-release-heading::-webkit-details-marker { display:none; }
+.boss-release-heading span + span {
+    background:var(--col-widget-back-hover);
+    font-variant-numeric:tabular-nums;
+    font-size:.7rem;
+    padding:.05rem .45rem;
+    border-radius:1rem;
+}
+.boss-release-heading::after, #boss-jump-bar::after {
+    content:"";
+    width:.45rem;
+    height:.45rem;
+    flex:none;
+    margin:0 .45rem .2rem auto;
+    border:solid currentColor;
+    border-width:0 2px 2px 0;
+    transform:rotate(45deg);
+}
+.boss-release-roster:not([open]) .boss-release-heading::after { transform:rotate(-45deg); margin-bottom:0; }
 .boss-release-label { font-weight:700; }
 .boss-roster {
     display:grid;
@@ -89,6 +118,7 @@
     text-decoration:none;
 }
 .boss-entry:hover, .boss-entry.boss-selected { background:var(--col-widget-back-hover); }
+.boss-entry.boss-selected { box-shadow:inset 0 0 0 2px var(--col-accent); border-radius:.7rem; }
 .boss-entry:focus-visible { outline:2px solid var(--col-text); outline-offset:-2px; }
 .boss-entry > .boss-name { display:none; }
 /* Scale the existing 40 × 30 icon after cropping it from the sheet. */
@@ -108,14 +138,97 @@
 #boss-name-popup[hidden] { display:none; }
 .boss-popup-image { max-width:100%; max-height:min(112px, 30vh); margin:3px auto 4px; }
 /* Mewtwo's body is at 28% of the frame width because its tail swings to the right. */
-.boss-popup-image[src$="/ani/mewtwo.gif"] { transform:translateX(22%); }
+#boss-name-popup .boss-popup-image[src$="/ani/mewtwo.gif"] { transform:translateX(22%); }
 .boss-popup-image[hidden] { display:none; }
 .boss-list-note { margin:0; padding:.85rem 1rem; font-size:.75rem; color:var(--col-text-midkey); }
+
+/* The native picker stays accessible over the compact indicator. */
+#boss-jump-bar:not([hidden]) {
+    position:fixed;
+    z-index:4;
+    inset:calc(var(--header-height) + 1px) 0 auto;
+    min-height:44px;
+    display:flex;
+    align-items:center;
+    gap:.45rem;
+    padding:0 .7rem;
+    background:var(--col-widget);
+    box-shadow:0 3px 12px var(--col-elevation);
+    font-size:.75rem;
+}
+#boss-jump-bar img { margin:0; }
+#boss-jump-bar strong { font-size:.8rem; flex:none; }
+#boss-jump-bar span { border-left:1px solid var(--col-outline); padding-left:.6rem; }
+#boss-jump-bar:focus-within { outline:2px solid var(--col-text); outline-offset:-3px; }
+#boss-jump { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:1rem; }
+
+#boss-preview {
+    position:fixed;
+    z-index:4;
+    inset:auto 0 0;
+    box-sizing:border-box;
+    max-width:35rem;
+    margin:0 auto;
+    max-height:55dvh;
+    overflow-y:auto;
+    padding:.45rem 1rem calc(.85rem + env(safe-area-inset-bottom));
+    background:linear-gradient(155deg,var(--col-widget-back-hover),var(--col-widget-back) 85%);
+    color:var(--col-text);
+    border:1px solid var(--col-outline);
+    border-bottom:0;
+    border-radius:1.25rem 1.25rem 0 0;
+    box-shadow:0 -4px 18px var(--col-elevation);
+    overflow-wrap:anywhere;
+}
+.boss-preview-info { display:flex; align-items:center; gap:.75rem; margin-bottom:.5rem; }
+#boss-preview-art { flex:none; display:grid; place-items:center; width:58px; height:58px; }
+#boss-preview-art .boss-sprite { scale:1.4; }
+#boss-preview-art:has(img:not([hidden])) .boss-sprite { display:none; }
+#boss-preview-art img { width:58px; height:58px; margin:0; object-fit:contain; image-rendering:pixelated; }
+#boss-preview-name { margin:0; font-size:1.1rem; line-height:1.25; text-align:left; }
+#boss-weaknesses { margin:.2rem 0 0; font-size:.77rem; color:var(--col-text-midkey); }
+#boss-preview-close {
+    display:grid;
+    place-items:center;
+    flex:none;
+    width:44px;
+    height:44px;
+    margin:0 -.5rem 0 auto;
+    background:transparent;
+    color:var(--col-text-midkey);
+    border:0;
+    box-shadow:none;
+}
+.boss-preview-actions { display:grid; grid-template-columns:2fr 3fr; gap:.65rem; }
+.boss-preview-actions a {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:.5rem;
+    border:1px solid var(--col-outline);
+    border-radius:.65rem;
+    min-height:44px;
+    padding:0 .35rem;
+    font-size:.85rem;
+    font-weight:bold;
+    text-align:center;
+}
+#boss-view-counters { background:var(--col-accent); border-color:var(--col-accent); color:var(--col-bg); }
+.boss-preview-actions a:active { opacity:.8; }
 @media (max-width:600px) {
     .boss-tier-heading { padding:.55rem .6rem; }
     .boss-subsection-heading { padding:.4rem .6rem; }
-    .boss-release-roster { padding:.35rem .5rem; }
+    .boss-release-roster { padding:0 .5rem .35rem; scroll-margin-top:calc(var(--header-height) + 47px); }
+    .boss-release-roster:not([open]) { padding-bottom:0; }
+    .boss-release-heading { min-height:44px; }
+    .boss-entry { scroll-margin-top:calc(var(--header-height) + 50px); }
     .boss-roster { grid-template-columns:repeat(4,minmax(0,1fr)); row-gap:.5rem; }
     .boss-list-note { padding:.75rem; }
     .boss-art-credit { padding-inline:.75rem; }
+}
+@media (max-width:360px) {
+    #boss-preview { padding-inline:.65rem; }
+    .boss-preview-info { gap:.45rem; }
+    #boss-view-counters svg { display:none; }
+    #boss-jump-bar:not([hidden]) { gap:.35rem; padding-inline:.5rem; }
 }
