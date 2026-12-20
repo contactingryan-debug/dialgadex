@@ -944,6 +944,7 @@ sup.lvl {
 
 button.img-container {
     position: relative;
+    overflow: clip;
     box-shadow: none;
     background: transparent;
     border-radius: 0;
@@ -985,11 +986,14 @@ button.img-container:focus-visible {
     padding-top: 18px;
 }
 
+/* The regular and shiny Captain GO stills share a center near (140,180)
+   on a 256px canvas. Match Pikachu's other front views inside the button. */
+.pokemon-img[src$="/pikachu-horizons.png"] {
+    transform: scale(1.2) translate(-5%, -20%);
+}
+
 /* Center the visible pixels within the transparent 68px costume canvases
    when both large GO images are unavailable. */
-.img-container:has(.pokemon-img[src*="/pokemon-sprite/sprites/"]) {
-    overflow: clip;
-}
 .pokemon-img[src*="/Pikachu-GO-Flying"] {
     transform: scale(2) translate(-1%, -22%);
 }
