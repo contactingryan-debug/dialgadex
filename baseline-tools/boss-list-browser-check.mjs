@@ -375,7 +375,8 @@ try {
         assert.equal(await touch.locator('.boss-selected').count(),1);
         assert(await target.evaluate(el=>el.classList.contains('boss-selected')));
         const cell=await target.boundingBox(), card=await preview.boundingBox();
-        assert(cell.y+cell.height<=card.y && card.x>=0 && card.x+card.width<=touch.viewportSize().width);
+        assert(cell.y+cell.height<=card.y && card.x>=0 && card.x+card.width<=touch.viewportSize().width,
+            'The selected boss must fit above the preview. ' + JSON.stringify({cell, card}));
         assert(await preview.evaluate(card=>card.scrollWidth<=card.clientWidth));
         assert(!await touch.locator('#boss-name-popup').isVisible());
     }
@@ -462,6 +463,10 @@ try {
     const selectedTop=await touch.evaluate(()=>window.scrollY);
     await touch.locator('#boss-view-dex').tap();
     await touch.locator('#pokedex-page').waitFor();
+    // Exercise engines that apply their saved scroll position late in the history traversal.
+    await touch.evaluate(()=>window.addEventListener('popstate',()=>{
+        window.scrollTo({top:0,behavior:'instant'});
+    },{once:true}));
     await touch.goBack();
     await preview.waitFor();
     await previewFits(touchBoss);

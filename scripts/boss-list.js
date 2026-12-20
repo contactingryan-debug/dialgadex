@@ -398,6 +398,11 @@ async function LoadBossList() {
         const entry = [...tier.querySelectorAll('.boss-entry')].find(el => el.dataset.key === saved.key);
         if (!entry) return;
         for (const section of tier.querySelectorAll('details')) section.open = !saved.closed.includes(section.id);
+        // Browsers can restore the previous scroll offset after popstate handlers run.
+        // Fit the card once that step is over and the correct roster is laid out.
+        const request = pageRequest;
+        await new Promise(requestAnimationFrame);
+        if (request !== pageRequest || !entry.offsetWidth || bossListTouchTarget) return;
         ShowBossPreview(entry, saved.top);
     }
 }
