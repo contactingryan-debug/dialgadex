@@ -687,6 +687,8 @@
         "filtered-breakdown-note": "Combat totals still use all raids. Only Strong + XL matchups are listed below."
     },
     "boss-list": {
+        "no-xl": "No matching XL booster",
+        "party-error": "Counters unavailable",
         "title": "Raid Bosses",
         "meta-title": "Raid Bosses - PalkiaDex",
         "description": "Raid bosses by HP and release status.",

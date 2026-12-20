@@ -443,6 +443,18 @@ try {
     assert(await y.evaluate(el=>document.activeElement===el),'Closing the card returns focus to the selected sprite.');
     await touch.keyboard.press('Enter');
     await preview.waitFor();
+    const party = preview.locator('#boss-party[aria-busy="false"]');
+    await party.waitFor();
+    assert.equal(await party.locator('li').count(),6);
+    assert.equal(await party.locator('button').count(),6);
+    assert.match(await party.locator('button').last().getAttribute('aria-label'),/XL/);
+    for (let i=0; i<6; i++) {
+        await touch.keyboard.press('Tab');
+        assert(await party.locator('button').nth(i).evaluate(el=>document.activeElement===el));
+    }
+    await touch.keyboard.press('Enter');
+    assert.equal(await preview.locator('#boss-party-status').innerText(),
+        await party.locator('button').last().getAttribute('aria-label'));
     await touch.keyboard.press('Tab');
     assert.equal(await touch.evaluate(()=>document.activeElement.id),'boss-view-dex');
     await touch.keyboard.press('Tab');
@@ -454,7 +466,9 @@ try {
     const armored=entry('150/A');
     assert.match(await armored.getAttribute('aria-label'),/Acorazado/);
     await armored.tap();
+    await party.waitFor();
     await previewFits(armored);
+    assert(await preview.evaluate(el=>el.scrollHeight<=el.clientHeight));
     assert.match(await preview.locator('h2').innerText(),/Acorazado/);
     await visibleArt.waitFor({timeout:25000});
     assert.match(await visibleArt.getAttribute('src'),/mewtwo-a\.png$/);

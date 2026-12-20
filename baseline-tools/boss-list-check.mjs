@@ -7,7 +7,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 function fixture(preview = true) {
     const context = vm.createContext({performance, setTimeout, structuredClone});
-    for (const name of ['dataload', 'settings', 'pokemon_enums', 'data-rules', 'pokemon_utils', 'boss-list'])
+    for (const name of ['dataload', 'settings', 'pokemon_enums', 'data-rules', 'pokemon_utils', 'catch-xl', 'boss-list'])
         vm.runInContext(read('../scripts/' + name + '.js'), context);
     context.manifest = JSON.parse(read('../data/audit-overrides.json'));
     vm.runInContext(`
@@ -129,4 +129,26 @@ test('Silvally remains usable as an attacker while only Type: Null enters the pr
                 .filter(p => [772, 773].includes(p.id)).map(PokemonDataKey)`), future ? ['772/Normal'] : []);
         }
     }
+});
+
+test('party ranks unique forms and reserves slot six for the best eligible catch booster', () => {
+    const {evaluate,json} = fixture(false);
+    evaluate(`
+        const boss = {id:6,form:'Mega',types:['Fire','Dragon'],_catchXLProjected:false};
+        const base = {id:6,form:'Normal',types:['Fire','Flying']};
+        const flying = {id:18,form:'Mega',types:['Flying'],_catchXLProjected:false};
+        const dragon = {id:381,form:'Mega',types:['Dragon'],_catchXLProjected:false};
+        const fire = {id:229,form:'Mega',types:['Fire'],_catchXLProjected:false};
+        const roster = [base, flying, dragon, fire];
+        const ranked = [fire, ...[1,2,3,4,5,6].map(id=>({id,form:'Normal'})),
+            flying, {id:6,form:'Normal',shadow:true}, dragon];
+        const partyAt = level => SelectBossParty(ranked,roster,boss,level,false);
+    `);
+    assert.deepEqual(json('partyAt(2).map(p=>p.id)'),[6,5,4,3,2,18]);
+    assert.equal(evaluate('partyAt(2)[0].shadow'),true);
+    assert.deepEqual(json('partyAt(1).map(p=>p?.id)'),[6,5,4,3,2,null]);
+    assert.equal(evaluate('SelectBossParty(ranked,[flying,dragon],boss,4,true)[5]'),undefined);
+    evaluate('flying._catchXLProjected = true');
+    assert.equal(evaluate('partyAt(4)[5].id'),229);
+    assert.equal(evaluate('SelectBossParty(ranked,roster,boss,4,true)[5].projected'),true);
 });

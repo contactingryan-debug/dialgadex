@@ -687,6 +687,8 @@
         "filtered-breakdown-note": "Les totaux de combat utilisent tous les raids. Seuls les bons contres avec bonus XL sont listés ci-dessous."
     },
     "boss-list": {
+        "no-xl": "Aucun bonus XL compatible",
+        "party-error": "Contres indisponibles",
         "title": "Boss de raid",
         "meta-title": "Boss de raid - PalkiaDex",
         "description": "Boss de raid par PV et disponibilité.",

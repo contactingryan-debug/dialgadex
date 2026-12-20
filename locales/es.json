@@ -687,6 +687,8 @@
         "filtered-breakdown-note": "Los totales de combate usan todas las incursiones. Abajo solo aparecen los enfrentamientos que cumplen fuerza + XL."
     },
     "boss-list": {
+        "no-xl": "Sin potenciador XL compatible",
+        "party-error": "Contrincantes no disponibles",
         "title": "Jefes de incursión",
         "meta-title": "Jefes de incursión - PalkiaDex",
         "description": "Jefes de incursión por PS y disponibilidad.",

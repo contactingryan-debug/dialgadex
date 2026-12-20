@@ -109,6 +109,8 @@ function HideBossListPopup() {
         bossListTouchTarget.classList.remove('boss-selected');
         bossListTouchTarget.removeAttribute('aria-controls');
         $('#boss-preview').prop('hidden', true);
+        clearTimeout(bossPartyTimer);
+        $('#boss-party').empty();
         $('#boss-preview-art').empty();
         $('#boss-list').css('padding-bottom', '');
     }
@@ -154,6 +156,72 @@ function ShowBossListPopup(entry) {
     PositionBossListPopup();
 }
 
+// Match the Pokédex grouping and tie order, reserving the last slot for catch XL.
+function SelectBossParty(counters, roster, boss, level, unreleased) {
+    const encounter = GetRaidCatchEncounter(boss, roster);
+    const attackers = new Map();
+    let booster;
+    for (let i = counters.length - 1; i >= 0; --i) {
+        const counter = counters[i];
+        const key = GetUniqueIdentifier(counter, false, false);
+        if (IsMegaPrimalUltraForm(counter)) {
+            if (booster) continue;
+            const pokemon = roster.find(p => PokemonDataKey(p) === PokemonDataKey(counter));
+            if (!pokemon) continue;
+            const match = GetCatchXLMatch(GetCatchXLBoostProfile(pokemon), encounter, level, unreleased);
+            if (match.eligible === true) booster = {...counter, projected:match.projected};
+        } else if (attackers.size < 5 && !attackers.has(key)) {
+            attackers.set(key, counter);
+        }
+        if (attackers.size === 5 && booster) break;
+    }
+    const party = [...attackers.values()];
+    party[5] = booster;
+    return party;
+}
+
+let bossPartyTimer;
+function ShowBossParty(boss) {
+    const row = $('#boss-party').empty().attr('aria-busy', 'true');
+    const status = $('#boss-party-status').text(GetTranslation('dex.counters.loading', 'Loading counters…'));
+    const slots = Array.from({length:6}, () => $('<li></li>').appendTo(row));
+    // A fresh set of slots also distinguishes reopening the very same boss.
+    bossPartyTimer = setTimeout(async () => {
+        try {
+            const search = {...GetSearchParms('Any', false), real_damage:true, mega:true};
+            const counters = await GetStrongestVersus(GetEnemyParams(boss), search);
+            if (!slots[0][0].isConnected) return;
+            const party = SelectBossParty(counters, GetCalculationPokemon(search.unreleased),
+                boss, settings_supermega_level, search.unreleased);
+            status.text(party[5] ? GetTranslation('strongest.counters', 'Counters') : BossListText('no-xl'));
+            party.forEach((counter, i) => {
+                if (!counter) return;
+                const name = RaidLeaderboardName(counter).text() + (i === 5 ? ' · XL' : '')
+                    + (counter.projected ? ' (P)' : '');
+                const button = $('<button type="button" aria-pressed="false"></button>')
+                    .attr('aria-label', name).appendTo(slots[i]);
+                const icon = $('<span class="pokemon-icon" aria-hidden="true"></span>').appendTo(button);
+                SetPokemonIcon(icon, counter.id, counter.form);
+                if (counter.shadow) button.addClass('party-shadow');
+                button.on('click', () => {
+                    row.find('button').attr('aria-pressed', 'false');
+                    button.attr('aria-pressed', 'true');
+                    status.text(name);
+                    FitBossPreview();
+                });
+            });
+        } catch (error) {
+            if (slots[0][0].isConnected) status.text(BossListText('party-error'));
+            console.error(error);
+        } finally {
+            if (slots[0][0].isConnected) {
+                row.attr('aria-busy', 'false');
+                FitBossPreview();
+            }
+        }
+    }, 90);
+}
+
 function ShowBossPreview(entry, restoreTop) {
     HideBossListPopup();
     bossListTouchTarget = entry;
@@ -180,6 +248,7 @@ function ShowBossPreview(entry, restoreTop) {
     art.append(BuildBossPopupImage(id, form));
     $('#boss-view-dex').attr('href', entry.getAttribute('href'));
     $('#boss-view-counters').attr('href', entry.getAttribute('href') + '#counters');
+    ShowBossParty(pokemon);
     $('#boss-preview').prop('hidden', false);
     FitBossPreview(restoreTop);
     document.getElementById('boss-preview-close').focus({preventScroll:true});
