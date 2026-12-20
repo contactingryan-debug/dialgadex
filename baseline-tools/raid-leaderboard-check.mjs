@@ -111,8 +111,9 @@ try {
     assert(await page.locator('.raid-entry .raid-score').first().isVisible());
     assert.equal(await page.locator('.raid-first,.raid-near,.raid-positive').count(),0);
     assert.equal(await page.evaluate(()=>raidLeaderboardState.weighting),'groups');
-    assert.deepEqual(await page.locator('#nav-drawer .menu a').allTextContents(),
-        ['Raid Leaderboard','Raid Bosses','Type Rankings','Data Audit','Move Data','Type Chart']);
+    assert.equal(await page.locator('#menu-icon, #nav-drawer').count(), 0);
+    assert.deepEqual(await page.locator('#reference-links a').allTextContents(),
+        ['Type Rankings','Data Audit','Move Data','Type Chart']);
     assert.equal(await page.locator('#raid-filters').isVisible(),false);
     await openFilters();
     assert.equal(await page.locator('#raid-filters input[type="checkbox"]:visible').count(),3);
@@ -253,7 +254,6 @@ try {
     await fits();
     await page.setViewportSize({width:900,height:900});
     await fits();
-    await page.locator('#menu-icon > img').click();
     await page.locator('#rankings-link').click();
     await page.waitForFunction(() => document.querySelector('#strongest')?.checkVisibility());
     assert.equal(await page.locator('#strongest-raid-link').count(),0);
@@ -297,7 +297,6 @@ try {
     for(const width of [1100,390,320]){
         await page.setViewportSize({width,height:740});await fits();
     }
-    await page.locator('#menu-icon > img').click();
     await page.locator('#rankings-link').click();
     await page.waitForFunction(() => document.querySelector('#strongest')?.checkVisibility());
     assert.equal((await page.locator('#filter-settings [data-i18n="filters.species.mega"]').textContent()).trim(),'Mega');
@@ -334,7 +333,6 @@ try {
     await desktop.mouse.move(0,0);
     await desktop.waitForFunction(()=>!document.querySelector('#raid-filter-drawer').open);
     assert.equal(await desktop.locator('#raid-filters').isVisible(),false,'Moving away must close the popup.');
-    await desktop.locator('#menu-icon > img').hover();
     await desktop.locator('#rankings-link').click();
     await desktop.waitForFunction(()=>document.querySelector('#strongest')?.checkVisibility());
     const typeFont=await desktop.locator('#filter-settings [data-i18n="filters.species.unreleased"]').evaluate(el=>{

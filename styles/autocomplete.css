@@ -16,7 +16,7 @@
 }
 
 #poke-search-box {
-    width: 10rem;
+    width: clamp(10rem, 32vw, 13rem);
 }
 
 #poke-suggestions {

@@ -17,7 +17,7 @@ const pages = [
     {id: 'data-audit', template_path: 'templates/data-audit.html?v=0f94bd0f83b1', binder: BindDataAudit},
     {id: 'move-data', template_path: 'templates/moves.html', binder: BindMoveData},
     {id: 'type-matrix', template_path: 'templates/typechart.html', binder: BuildTypeChart},
-    {id: 'faq', template_path: 'templates/faq.html?v=5643deb10e14'},
+    {id: 'faq', template_path: 'templates/faq.html?v=be4d3627b87d'},
     {id: 'about', template_path: 'templates/about.html?v=0d6622a53d5a'}
 ];
 
@@ -55,7 +55,7 @@ async function Main() {
  */
 function BindAll() {
     BindSettings();
-    BindMenu();
+    BindNavigation();
     BindFooter();
     BindDialogs();
     
@@ -70,44 +70,16 @@ function BindAll() {
 }
 
 /**
- * Binds links in top menu nav
+ * Binds links in the primary navigation
  */
-function BindMenu() {
-    $('#boss-list-link, #raid-boss-list').click(function(event) {
+function BindNavigation() {
+    $('#raid-boss-list').click(function(event) {
         event.preventDefault();
         LoadBossListAndUpdateURL();
-        CloseMenu();
     });
-    $('#data-audit-link').click(function(event) {
-        event.preventDefault();
-        LoadDataAuditAndUpdateURL();
-        CloseMenu();
-    });
-    $('#raid-leaderboard-link, #section-leaderboard, #header-left').click(function(event) {
+    $('#section-leaderboard, #header-left').click(function(event) {
         event.preventDefault();
         LoadRaidLeaderboardAndUpdateURL();
-        CloseMenu();
-    });
-    // Link to Rankings Lists
-    $("#rankings-link").click(function(e) {
-        LoadStrongestAndUpdateURL("Any");
-        CloseMenu();
-        e.preventDefault();
-        return false;
-    });
-    // Link to Move Data Lists
-    $("#moves-link").click(function(e) {
-        LoadMovesAndUpdateURL("Any");
-        CloseMenu();
-        e.preventDefault();
-        return false;
-    });
-    // Link to Type Chart
-    $("#typechart-link").click(function(e) {
-        LoadTypeChartAndUpdateURL();
-        CloseMenu();
-        e.preventDefault();
-        return false;
     });
 }
 
@@ -116,6 +88,28 @@ function BindMenu() {
  * Binds links in footer nav
  */
 function BindFooter() {
+    $('#data-audit-link').click(function(event) {
+        event.preventDefault();
+        LoadDataAuditAndUpdateURL();
+    });
+    // Link to Rankings Lists
+    $("#rankings-link").click(function(e) {
+        LoadStrongestAndUpdateURL("Any");
+        e.preventDefault();
+        return false;
+    });
+    // Link to Move Data Lists
+    $("#moves-link").click(function(e) {
+        LoadMovesAndUpdateURL("Any");
+        e.preventDefault();
+        return false;
+    });
+    // Link to Type Chart
+    $("#typechart-link").click(function(e) {
+        LoadTypeChartAndUpdateURL();
+        e.preventDefault();
+        return false;
+    });
     // Link to FAQ
     $("#faq-link").click(function(e) {
         LoadFAQAndUpdateURL();
@@ -168,14 +162,6 @@ function BuildTypeChart() {
         }
         $("#type-matrix-body").append(tr_attacking);
     }
-}
-
-/**
- * Hides and de-focuses the menu when navigating
- */
-function CloseMenu() {
-    $("#menu-icon > .drawer-popup").css("display", "");
-    $("#menu-icon > .drawer-icon-focused").removeClass("drawer-icon-focused");
 }
 
 /**
