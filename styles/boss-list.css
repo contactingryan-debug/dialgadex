@@ -117,15 +117,7 @@
 }
 .boss-release-tab:hover { background:var(--col-widget-back-hover); box-shadow:none; }
 .boss-release-tab[aria-selected="true"] { background:var(--col-widget); color:var(--col-text); }
-.boss-release-only { gap:.4rem; min-height:2.75rem; font-size:.8rem; color:var(--col-text-midkey); }
-.boss-release-only[data-release="released"]::before {
-    content:"✓";
-    border:1.5px solid;
-    border-radius:50%;
-    width:1rem;
-    line-height:1rem;
-    text-align:center;
-}
+.boss-release-only { min-height:2.75rem; font-size:.8rem; color:var(--col-text-midkey); }
 .boss-release-panel { padding:.5rem .65rem; }
 #boss-jump-bar::after {
     content:"";

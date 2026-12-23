@@ -51,7 +51,12 @@ try {
             assert.equal(await visible.getAttribute('aria-labelledby'), await current.getAttribute('id'));
         } else {
             assert.equal(await group.getByRole('tab').count(), 0);
-            assert(await group.locator('.boss-release-only').isVisible());
+            if (key === 'released') {
+                assert.equal(await group.locator('.boss-release-only, .boss-release-strip').count(), 0);
+                assert(await visible.evaluate(grid => grid === grid.parentElement.firstElementChild));
+            } else {
+                assert(await group.locator('.boss-release-only').isVisible());
+            }
         }
     }
     async function selected(key, target = page) {

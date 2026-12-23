@@ -574,9 +574,8 @@ function BuildBossRoster(group, emptyMessage) {
     const tabs = $('<div class="boss-release-tabs" role="tablist"></div>').attr('aria-label', BossListText('release-status'));
     if (views.length > 1) {
         panel.append($('<div class="boss-release-strip"></div>').append(tabs));
-    } else {
-        panel.append($('<div class="boss-release-only"></div>').attr('data-release', views[0])
-            .text(BossListText('all-' + views[0])));
+    } else if (views[0] === 'unreleased') {
+        panel.append($('<div class="boss-release-only"></div>').text(BossListText('all-unreleased')));
     }
     for (const key of views) {
         const view = $('<div class="boss-release-panel"></div>').attr('data-release', key).appendTo(panel);
