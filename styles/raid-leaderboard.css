@@ -115,19 +115,42 @@
 .raid-preview-header { font-size:.95rem; margin:0 0 .55rem; }
 .raid-matchup-groups { --art-height:54px; font-size:.8rem; }
 .raid-moveset-group + .raid-moveset-group { margin-top:.85rem; }
-.raid-matchup-moves { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; font-size:inherit; margin:0 0 .4rem; }
-.raid-matchup-moves button {
-    padding:0; background:none; border:0; box-shadow:none; border-radius:.38rem; font:inherit;
+/* Keep the visible type label compact inside a larger, focusable button. */
+.raid-matchup-moves { display:flex; align-items:center; gap:8px; font-size:inherit; margin:-4px 0 2px; }
+.raid-matchup-moves > button {
+    display:grid; place-items:center; min-width:0; min-height:36px;
+    padding:0; background:none; border:0; box-shadow:none; border-radius:2px; font:inherit;
+    scroll-margin-top:calc(var(--header-height) + 5px);
 }
 .raid-matchup-moves .type-text {
-    display:block; font-weight:600; color:white; text-shadow:none; border-radius:inherit;
-    padding:.3rem .55rem; white-space:normal; overflow-wrap:anywhere; box-shadow:inset 0 0 0 3rem rgb(0 0 0 / 24%);
+    display:block; min-width:0; padding:2px 6px 4px; font:400 1.375rem/1 Pokemon,Verdana,sans-serif;
+    white-space:normal; text-wrap:balance; overflow-wrap:anywhere; text-align:center;
+    color:#f8f8f8; text-shadow:1px 1px 0 #281736; border-radius:2px; box-shadow:1px 1px 0 #160d2270;
 }
-.raid-matchup-moves :is(.bg-Normal, .bg-Fire, .bg-Grass, .bg-Electric, .bg-Ice, .bg-Ground,
-        .bg-Flying, .bg-Bug, .bg-Rock, .bg-Steel, .bg-Fairy) {
-    color:#190f1d; box-shadow:none;
+/* Match the fills in imgs/types where the general palette differs. */
+.raid-matchup-moves .bg-Psychic { background-color:#f85888; --move-edge:#791338; }
+.raid-matchup-moves .bg-Dragon { background-color:#7038f8; }
+.raid-matchup-moves .bg-Electric { background-color:#f8d030; }
+.raid-matchup-moves .bg-Bug { background-color:#a8b820; }
+.raid-matchup-moves .bg-Dark { background-color:#705848; }
+.raid-matchup-moves .bg-Fairy { background-color:#fea3e8; }
+/* Give white lettering a pixel edge on bright types. */
+.raid-matchup-moves :is(.bg-Normal, .bg-Fire, .bg-Water, .bg-Grass, .bg-Electric, .bg-Ice, .bg-Ground,
+        .bg-Flying, .bg-Bug, .bg-Rock, .bg-Steel, .bg-Fairy, .bg-Psychic, .bg-any-type) {
+    --edge:var(--move-edge, #36243ed9);
+    text-shadow:1px 1px 0 #25172b, 0 1px 0 var(--edge), 1px 0 0 var(--edge),
+        -1px 0 0 var(--edge), 0 -1px 0 var(--edge);
 }
-.raid-matchup-moves .type-text:hover { text-decoration:underline; text-underline-offset:2px; }
+.raid-matchup-moves .type-text sup { line-height:0; vertical-align:.3em; }
+.raid-matchup-moves button:hover .type-text { box-shadow:0 0 0 1px var(--col-text); }
+.raid-matchup-moves button:active .type-text { filter:brightness(.9); }
+@media (pointer:coarse), (max-width:600px) {
+    .raid-matchup-moves { gap:7px; margin:-5px 0 0; }
+    .raid-matchup-moves > button { min-height:44px; }
+}
+@media (forced-colors:active) {
+    .raid-matchup-moves .type-text { text-shadow:none; border:1px solid ButtonText; }
+}
 .raid-point-groups { display:flex; flex-wrap:wrap; gap:.5rem; }
 .raid-point-group {
     /* Reserve two rows of bosses and let the full title set the minimum width. */
@@ -175,7 +198,6 @@
     .raid-matchup { font-size:.6875rem; }
     .raid-matchup .raid-species { font-weight:400; }
     .raid-breakdown { font-size:.75rem; }
-    .raid-matchup-moves .type-text { padding:.3rem .4rem; }
 }
 @media(max-width:720px) {
     .raid-point-group { flex-basis:calc(100% / 6 * var(--span) - .3rem); }
@@ -186,7 +208,7 @@
     .raid-point-description { font-size:.7rem; }
     .raid-matchup { padding:0; line-height:1.1; }
     .raid-moveset-group + .raid-moveset-group { margin-top:.55rem; }
-    .raid-matchup-moves { margin-bottom:.25rem; gap:.25rem; }
+    .raid-matchup-moves .type-text { font-size:1.25rem; }
 }
 @media(max-width:384px) {
     .raid-matchup-groups { --art-height:30px; }
@@ -195,7 +217,6 @@
     /* Keep small groups side by side, but wrap large groups after four bosses. */
     .raid-matchups { grid-template-columns:repeat(min(4,var(--span)),minmax(0,1fr)); }
     .raid-matchup .raid-form { font-size:.625rem; }
-    .raid-matchup-moves .type-text { padding:.3rem; }
 }
 @media(max-width:359px), (max-height:760px) and (max-width:450px) {
     .raid-matchup-groups { --art-height:26px; }

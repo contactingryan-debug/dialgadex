@@ -126,7 +126,9 @@ remains the scoring metric.
 Pokédex pages. Bosses are grouped by moveset, then by displayed point value,
 highest first. Each group explains the award above its point value.
 For example, a 2-point win against one of four Deoxys forms contributes
-0.5 points. Select a move to inspect it. On a leaderboard, select a boss
+0.5 points. The fast move comes first, followed by the charged move. Each
+label uses its own type color and the Pokédex font. Select a move to
+inspect it. On a leaderboard, select a boss
 to highlight it. Select the expanded attacker sprite to open its Pokédex
 entry. On a Pokédex page, select a boss to jump to its raid counters.
 
