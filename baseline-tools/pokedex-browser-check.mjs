@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
+import {checkMatchupTitles} from './matchup-titles.mjs';
 
 const base = process.env.FORK_URL;
 if (!base) throw new Error('FORK_URL is required.');
@@ -51,6 +52,7 @@ try {
         assert(expected.length);
         assert.equal(await panel.locator('.card-header').innerText(), 'Best Against');
         assert.equal(await panel.locator('.raid-point-guide').count(), 0);
+        await checkMatchupTitles(panel);
         const descriptions = panel.locator('.raid-point-description:visible');
         assert.equal(await descriptions.count(), await panel.locator('.raid-point-group').count());
         assert.match(await descriptions.first().innerText(), mega ? /XL booster/ : /Best non-Mega eDPS|5% below best/);
@@ -67,7 +69,7 @@ try {
                 Array.from(grid.querySelectorAll('a.raid-matchup[data-boss]'), link => {
                     const {searchParams,hash} = new URL(link.href);
                     return [link.dataset.boss, searchParams.get('p'), searchParams.get('f'), hash,
-                        grid.closest('.raid-point-group').querySelector('strong').textContent];
+                        grid.closest('.raid-point-group').querySelector('.raid-points').textContent];
                 }));
             return {moves, grids};
         })), expected, 'Keep each build, moveset and displayed point value separate.');

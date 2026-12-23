@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium, devices} from 'playwright';
+import {checkMatchupTitles} from './matchup-titles.mjs';
 
 const base = process.env.FORK_URL;
 if (!base) throw new Error('FORK_URL is required.');
@@ -218,16 +219,10 @@ try {
     assert.equal(await panel.getByRole('button', {name:/^(Previous|Next) bosses$/}).count(), 0);
     assert.equal(await panel.locator('.raid-preview-header').innerText(), 'Best Against');
     assert.equal(await panel.locator('.raid-point-guide').count(), 0);
-    const captions = panel.locator('.raid-point-group');
-    assert(await captions.evaluateAll(groups => groups.length && groups.every(group => {
-        const text = group.querySelector('.raid-point-description');
-        const points = group.querySelector('.raid-points');
-        const grid = group.querySelector('.raid-matchups');
-        return text?.checkVisibility() && points.checkVisibility()
-            && text.getBoundingClientRect().bottom <= points.getBoundingClientRect().top
-            && points.getBoundingClientRect().bottom <= grid.getBoundingClientRect().top
-            && parseFloat(getComputedStyle(text).fontSize) < parseFloat(getComputedStyle(points).fontSize);
-    })), 'Show a small explanation, then the point value, then the bosses.');
+    for (const width of [320,746,900,390]) {
+        await page.setViewportSize({width,height:844});
+        await checkMatchupTitles(panel);
+    }
     assert.doesNotMatch(await panel.innerText(), /Open Pokémon details|Attacker level/);
     const profile = dawn.locator('.raid-pokemon-link');
     assert.match(await profile.getAttribute('href'), /^\?p=800&f=Dawn_wings(?:&|$)/);

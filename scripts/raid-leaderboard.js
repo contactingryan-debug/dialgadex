@@ -473,9 +473,7 @@ function RaidPointDescription(matchup, boss, result) {
     const forms = Math.round(1 / result.weights[matchup.bossIndex]);
     if (result.scoring === 'mega-xl') {
         const rule = RaidLeaderboardText(matchup.points === 10 ? 'xl-strong' : 'xl-proportional');
-        const lines = [RaidLeaderboardText('top-xl'), rule];
-        if (forms > 1) lines.push(RaidLeaderboardText('split-forms', {forms}));
-        return lines.join('\n');
+        return forms > 1 ? rule + ' · ' + RaidLeaderboardText('split-forms', {forms}) : rule;
     }
     if (forms > 1) return RaidLeaderboardText('split-points', {
         points:matchup.points, forms, species:TranslatedSpeciesName(boss.id, boss.name),
@@ -501,11 +499,15 @@ function BuildRaidMatchupGroups(row, bosses, result, createTile) {
         for (const [label, matchups] of byPoints) {
             const descriptions = new Set(matchups.map(m => RaidPointDescription(m, bosses[m.bossIndex], result)));
             const description = [...descriptions].join(' / ');
-            const caption = $('<small class="raid-point-description"></small>').text(description);
-            if (result.scoring === 'mega-xl') caption.attr('title', RaidLeaderboardText('xl-points'));
-            const points = $('<strong class="raid-points"></strong>').text('(' + label + ')');
+            const caption = $('<h4 class="raid-point-description"></h4>').text(description);
+            const points = $('<small class="raid-points"></small>').text('(' + label + ')');
             const grid = $('<div class="raid-matchups" role="group"></div>')
                 .attr({'aria-label':label, 'aria-description':description});
+            if (result.scoring === 'mega-xl') {
+                const formula = RaidLeaderboardText('xl-points');
+                caption.attr('title', formula);
+                grid.attr('aria-description', description + '. ' + formula);
+            }
             bands.append($('<div class="raid-point-group"></div>').css('--boss-count', matchups.length)
                 .append(caption, points, grid));
             for (const matchup of matchups) {

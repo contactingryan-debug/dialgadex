@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium,devices} from 'playwright';
+import {checkMatchupTitles} from './matchup-titles.mjs';
 
 const base=process.env.FORK_URL;
 if(!base)throw new Error('FORK_URL is required.');
@@ -227,7 +228,11 @@ try {
     assert.equal(new URL(await entry.locator('.raid-pokemon-link').getAttribute('href'),base).searchParams.get('lvl'),'52');
     assert.match(await entry.locator('.raid-scoring').textContent(),/Attacker level: L52/);
     assert(!/\[forecast:/.test(await entry.innerText()),'Scoped internal move names must not be shown.');
-    for(const width of [320,390,900]){await page.setViewportSize({width,height:844});await fits();}
+    for(const width of [320,390,900]){
+        await page.setViewportSize({width,height:844});
+        await fits();
+        await checkMatchupTitles(entry);
+    }
     await group.locator('.raid-matchup-moves .type-text').filter({has:page.locator('.plus-projected')}).click();
     await page.locator('#move-projection-note').waitFor();
     assert.match(await page.locator('#move-projection-note').innerText(),/scaling applies separately/);
