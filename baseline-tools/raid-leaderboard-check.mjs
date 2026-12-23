@@ -187,35 +187,54 @@ try {
     });
     console.log('Native engine parity:', JSON.stringify(parity));
 
-    await page.locator('.raid-entry > summary').first().tap();
-    await page.locator('.raid-breakdown .raid-matchup').first().waitFor();
-    const breakdown = await page.evaluate(() => {
-        const row = raidLeaderboardResult.rows[0];
-        const shown = document.querySelectorAll('.raid-breakdown .raid-matchup').length;
-        return {shown, expected:row.matchups.filter(m => m.points > 1e-10).length,
+    const dawnIndex = labels.findIndex(row => row.id === 800 && row.form === 'Dawn_wings' && !row.shadow);
+    assert(dawnIndex >= 0, 'Expected Dawn Wings on the Attacker leaderboard.');
+    const dawn = page.locator('.raid-entry').nth(dawnIndex);
+    await dawn.locator('summary').first().tap();
+    const panel = dawn.locator('.raid-breakdown');
+    const tiles = panel.locator('.raid-matchup');
+    await tiles.first().waitFor();
+    const breakdown = await dawn.evaluate(entry => {
+        const row = raidLeaderboardResult.rows.find(row => row.key === entry.dataset.key);
+        const ranked = RankedRaidMatchups(row);
+        const groups = Object.groupBy(ranked, m => JSON.stringify([m.fm, m.cm]));
+        const expected = Object.values(groups).map(matches => ({
+            moves: ['fm','cm'].map(k => GetMoveLink(matches[0][k], matches[0][k+'Type'], matches[0][k+'Elite']).text()),
+            bosses: matches.map(m => {
+                const boss = raidLeaderboardMatrix.bosses[m.bossIndex];
+                return boss.id + '/' + boss.form;
+            }),
+        }));
+        return {expected, count:row.matchups.filter(m => m.points > 1e-10).length,
             sum:row.matchups.reduce((sum, m) => sum + m.weightedPoints, 0), total:row.points};
     });
-    assert.equal(breakdown.shown, Math.min(6, breakdown.expected));
-    const panel = page.locator('.raid-breakdown').first();
-    const tiles = panel.locator('.raid-matchup');
-    const bosses = [];
-    while (true) {
-        bosses.push(...await tiles.evaluateAll(items => items.map(item => item.dataset.boss)));
-        const next = panel.getByRole('button', {name:'Next bosses'});
-        if (!await next.count() || await next.isDisabled()) break;
-        assert(bosses.length < breakdown.expected);
-        await next.tap();
-    }
-    assert.deepEqual(bosses, await page.evaluate(() => RankedRaidMatchups(raidLeaderboardResult.rows[0]).map(m => {
-        const boss = raidLeaderboardMatrix.bosses[m.bossIndex];
-        return boss.id + '/' + boss.form;
-    })));
-    if (bosses.length > 6) await panel.getByRole('button', {name:'Previous bosses'}).tap();
-    await tiles.nth(1).tap();
-    assert.equal(await tiles.nth(1).getAttribute('aria-pressed'), 'true');
-    const [id, form] = (await tiles.nth(1).getAttribute('data-boss')).split('/');
+    assert.equal(await panel.locator('.raid-matchup:visible').count(), breakdown.count,
+        'Opening Dawn Wings must show all scoring bosses at once.');
+    assert.equal(await panel.getByRole('button', {name:/^(Previous|Next) bosses$/}).count(), 0);
+    const groups = panel.locator('.raid-moveset-group');
+    assert.deepEqual(await groups.evaluateAll(groups => groups.map(group => ({
+        moves: Array.from(group.querySelectorAll('.raid-matchup-moves .type-text'), el => el.textContent),
+        bosses: Array.from(group.querySelectorAll('.raid-matchup'), button => button.dataset.boss),
+    }))), breakdown.expected);
+    assert.equal(await tiles.first().getAttribute('aria-pressed'), 'true');
+    const move = groups.first().locator('.raid-matchup-moves button').first();
+    await move.press('Enter');
+    await page.locator('#move-edit[open]').waitFor();
+    assert.equal(await page.locator('#any-search-box').inputValue(), breakdown.expected[0].moves[0].replace(/\*$/, ''));
+    await page.locator('#move-edit .dialog-close').tap();
+    await page.locator('#move-edit[open]').waitFor({state:'hidden'});
+    const selected = panel.locator('.raid-matchup[aria-pressed=true]');
+    const other = groups.last().locator('.raid-matchup').last();
+    await other.tap();
+    assert.equal(await selected.getAttribute('data-boss'), await other.getAttribute('data-boss'));
+    const [id, form] = (await other.getAttribute('data-boss')).split('/');
     assert.equal(await panel.locator('.raid-boss-link').getAttribute('href'), `?p=${id}&f=${form}`);
-    assert.equal(await panel.locator('.raid-matchup-moves .type-text').count(), 2);
+    await tiles.first().press('Enter');
+    assert.equal(await selected.getAttribute('data-boss'), await tiles.first().getAttribute('data-boss'));
+    assert(await groups.evaluateAll(groups => groups.every(group => {
+        const grid = group.querySelector('.raid-matchups');
+        return grid.scrollHeight <= grid.clientHeight + 1 && grid.scrollWidth <= grid.clientWidth + 1;
+    })));
     assert(Math.abs(breakdown.sum - breakdown.total) < 1e-8);
     await checkTierBands();
     async function fits() {
@@ -231,7 +250,7 @@ try {
     }
     await fits();
     if (process.env.RAID_LEADERBOARD_SCREENSHOT) {
-        await page.locator('.raid-entry > summary').first().tap();
+        await dawn.locator('summary').first().tap();
         await page.screenshot({path:process.env.RAID_LEADERBOARD_SCREENSHOT, fullPage:false});
     }
     const hpIndex=await page.locator('.raid-entry').evaluateAll(elements=>elements.findIndex(el=>

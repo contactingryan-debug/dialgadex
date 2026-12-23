@@ -412,7 +412,10 @@ function RenderRaidLeaderboard() {
         summary.append(score);
         entry.append(summary);
         entry.on('toggle', function() {
-            if (this.open && !this.querySelector('.raid-breakdown')) entry.append(BuildRaidLeaderboardBreakdown(row));
+            if (this.open) {
+                if (!this.querySelector('.raid-breakdown')) entry.append(BuildRaidLeaderboardBreakdown(row));
+                this.scrollIntoView({block:'nearest', behavior:'instant'});
+            }
             QueueRaidLeaderboardTierLabels();
         });
         group.append(entry);
@@ -435,12 +438,12 @@ function BuildRaidLeaderboardBreakdown(row) {
         event.preventDefault();
         LoadPokedexAndUpdateURL(GetPokeDexMon(row.id, row.form, row.level));
     });
-    const header = $('<div class="raid-preview-header"></div>');
-    header.append($('<strong></strong>').text(GetTranslation('dex.counters.best-against', 'Best Against')));
     const matchups = RankedRaidMatchups(row);
-    const grid = $('<div class="raid-matchups"></div>');
+    const header = $('<h2 class="raid-preview-header"></h2>').text(GetTranslation('dex.counters.best-against', 'Best Against'));
+    header.append($('<span></span>').text(matchups.length));
+    const groups = $('<div></div>');
     const item = $('<div class="raid-selected" aria-live="polite"></div>');
-    container.append(header, grid, item);
+    container.append(header, groups, item);
     const footer = $('<div class="raid-preview-footer"></div>');
     footer.append($('<span></span>').text(RaidLeaderboardText('build-level', {level: row.level})), pokemonLink);
     container.append(footer);
@@ -473,8 +476,10 @@ function BuildRaidLeaderboardBreakdown(row) {
     notes.find('summary').after(weight);
     container.append(notes);
 
+    let selected;
     function select(button, boss, matchup) {
-        grid.children().attr('aria-pressed', 'false');
+        selected?.attr('aria-pressed', 'false');
+        selected = button;
         button.attr('aria-pressed', 'true');
         const link = $('<a class="raid-boss-link"></a>').attr('href', `?p=${boss.id}&f=${boss.form}`)
             .append(RaidLeaderboardName(boss));
@@ -493,31 +498,26 @@ function BuildRaidLeaderboardBreakdown(row) {
         if (row.xlProfile?.types.length || row.xlProfile?.status === 'unknown')
             item.append($('<span class="raid-xl-status"></span>').text(CatchXLMatchText(matchup.xl))
                 .toggleClass('xl-projected',!!matchup.xl?.projected));
-        const moves = $('<span class="raid-matchup-moves"></span>');
-        for (const kind of ['fm', 'cm']) {
-            moves.append(GetMoveLink(matchup[kind], matchup[kind + 'Type'], matchup[kind + 'Elite']));
-        }
-        item.append(moves);
         QueueRaidLeaderboardTierLabels();
     }
 
-    const pageSize = 6;
-    let start = 0;
-    const previous = $('<button type="button">‹</button>').attr('aria-label', RaidLeaderboardText('prev-bosses'))
-        .on('click', () => showPage(start - pageSize));
-    const next = $('<button type="button">›</button>').attr('aria-label', RaidLeaderboardText('next-bosses'))
-        .on('click', () => showPage(start + pageSize));
-    const range = $('<span aria-live="polite"></span>');
-    if (matchups.length > pageSize) header.append(previous, range, next);
-
-    function showPage(offset) {
-        start = offset;
-        const end = Math.min(start + pageSize, matchups.length);
-        previous.prop('disabled', !start);
-        next.prop('disabled', end === matchups.length);
-        range.text(`${start + 1}–${end} / ${matchups.length}`);
-        grid.empty();
-        for (const matchup of matchups.slice(start, end)) {
+    // First appearance keeps the strongest matchup first, including within each moveset.
+    const byMoveset = new Map();
+    for (const matchup of matchups) {
+        const key = JSON.stringify([matchup.fm, matchup.cm]);
+        if (!byMoveset.has(key)) byMoveset.set(key, []);
+        byMoveset.get(key).push(matchup);
+    }
+    for (const matches of byMoveset.values()) {
+        const first = matches[0];
+        const moves = $('<h3 class="raid-matchup-moves"></h3>').append(
+            GetMoveLink(first.fm, first.fmType, first.fmElite, true),
+            $('<span aria-hidden="true">+</span>'),
+            GetMoveLink(first.cm, first.cmType, first.cmElite, true));
+        if (byMoveset.size > 1) moves.append($('<span class="raid-moveset-count"></span>').text(matches.length));
+        const grid = $('<div class="raid-matchups"></div>');
+        groups.append($('<section class="raid-moveset-group"></section>').append(moves, grid));
+        for (const matchup of matches) {
             const boss = raidLeaderboardMatrix.bosses[matchup.bossIndex];
             const button = $('<button type="button" class="raid-matchup"></button>')
                 .attr('data-boss', `${boss.id}/${boss.form}`).on('click', () => select(button, boss, matchup));
@@ -528,10 +528,9 @@ function BuildRaidLeaderboardBreakdown(row) {
                 points: RaidLeaderboardNumber(matchup.weightedPoints, 2),
             }));
             grid.append(button.append(art, RaidLeaderboardName(boss), points));
-            if (grid.children().length === 1) select(button, boss, matchup);
+            if (!selected) select(button, boss, matchup);
             else button.attr('aria-pressed', 'false');
         }
     }
-    showPage(0);
     return container;
 }

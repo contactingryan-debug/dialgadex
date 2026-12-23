@@ -381,9 +381,9 @@ function DeleteMove(move_name) {
 
 
 /**
- * Builds a formatted span element to open the move editor
+ * Builds a formatted control to open the move editor
  */
-function GetMoveLink(move_name, move_type, is_elite) {
+function GetMoveLink(move_name, move_type, is_elite, asButton = false) {
     let move_obj = jb_fm.find(e=>e.name==move_name);
     if (!move_obj) move_obj = FindChargedMove(move_name);
 
@@ -393,8 +393,8 @@ function GetMoveLink(move_name, move_type, is_elite) {
     if (move_type == "None") 
         move_type = "any-type"; // Hidden Power
 
-    const span = $("<span class='type-text'></a>");
-    span.addClass("bg-" + move_type);
+    const span = $("<span></span>");
+    span.addClass("type-text bg-" + move_type);
 
     let move_text = TranslatedMoveName(move_obj.id, move_obj.type, move_obj.name);
     if (is_elite && !move_obj.mega_temp)
@@ -405,12 +405,13 @@ function GetMoveLink(move_name, move_type, is_elite) {
     if (move_obj._plus_projection) span.append($('<sup class="plus-projected">P</sup>')
         .attr('title', PlusMoveProjectionSummary(move_obj)).attr('aria-label', GetTranslation('plus-moves.projected')));
     
-    span.on("click", function (e) {
+    const link = asButton ? $('<button type="button"></button>').append(span) : span;
+    link.on("click", function (e) {
         e.preventDefault();
         OpenMoveEditor(move_name);
     });
 
-    return span;
+    return link;
 }
 
 

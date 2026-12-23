@@ -122,6 +122,11 @@ is recorded in `?leaderboard&megas` and remembered for navigation in the tab.
 The current level, team size, Party Power, and relobby settings apply; eDPS
 remains the scoring metric.
 
+Expand an entry on either leaderboard to see all its scoring bosses under
+**Best Against**, grouped by the fast and charged move used against each boss.
+Groups appear in order of their highest-ranked matchup. Select a boss to see
+its eDPS, catch encounter and scoring details, or select a move to inspect it.
+
 The funnel in the leaderboard header contains the Species Filters: Unreleased,
 Shadow, and Legendary. Shadow is shown in the Attacker view. Legendary also
 includes Mythical Pokémon and Ultra Beasts, as in Type Rankings.
