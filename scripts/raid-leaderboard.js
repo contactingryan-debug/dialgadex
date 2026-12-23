@@ -468,41 +468,23 @@ function RaidPointFormatter() {
         {points:format.format(points)});
 }
 
-function BuildRaidPointGuide(rows, bosses, result) {
-    const guide = $('<div class="raid-point-guide"></div>');
-    function explain(label, description) {
-        guide.append($('<span></span>').append($('<b></b>').text(label), document.createTextNode(' ' + description)));
+function RaidPointDescription(matchup, boss, result) {
+    // Use the original award and weight. Different rules can round to the same displayed value.
+    const forms = Math.round(1 / result.weights[matchup.bossIndex]);
+    if (result.scoring === 'mega-xl') {
+        const rule = RaidLeaderboardText(matchup.points === 10 ? 'xl-strong' : 'xl-proportional');
+        const lines = [RaidLeaderboardText('top-xl'), rule];
+        if (forms > 1) lines.push(RaidLeaderboardText('split-forms', {forms}));
+        return lines.join('\n');
     }
-    const label = RaidPointFormatter();
-    const mega = result.scoring === 'mega-xl';
-    if (mega) {
-        guide.addClass('raid-xl-guide');
-        explain(RaidLeaderboardText('top-xl'), RaidLeaderboardText('xl-points'));
-    } else {
-        explain(label(2), RaidLeaderboardText('best-edps'));
-        explain(label(1), RaidLeaderboardText('near-edps'));
-    }
-
-    // All included forms share the award, even when only some appear in this panel.
-    const seen = new Set();
-    for (const row of rows) for (const matchup of RankedRaidMatchups(row)) {
-        const weight = result.weights[matchup.bossIndex];
-        if (weight === 1) continue;
-        const boss = bosses[matchup.bossIndex];
-        const key = mega ? boss.id : boss.id + '/' + matchup.points;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const species = TranslatedSpeciesName(boss.id, boss.name);
-        const forms = Math.round(1 / weight);
-        if (mega) explain(species, RaidLeaderboardText('split-forms', {forms}));
-        else explain(label(matchup.weightedPoints),
-            RaidLeaderboardText('split-points', {points:matchup.points, forms, species}));
-    }
-    return guide;
+    if (forms > 1) return RaidLeaderboardText('split-points', {
+        points:matchup.points, forms, species:TranslatedSpeciesName(boss.id, boss.name),
+    });
+    return RaidLeaderboardText(matchup.points === 2 ? 'best-edps' : 'near-edps');
 }
 
 // The two views share the same ranking and artwork. Only the tile action differs.
-function BuildRaidMatchupGroups(row, bosses, createTile) {
+function BuildRaidMatchupGroups(row, bosses, result, createTile) {
     const groups = $('<div class="raid-matchup-groups"></div>');
     const formatPoints = RaidPointFormatter();
     const byMoveset = GroupRaidMatchups(RankedRaidMatchups(row), m => JSON.stringify([m.fm, m.cm]));
@@ -517,9 +499,15 @@ function BuildRaidMatchupGroups(row, bosses, createTile) {
         // Group fractional scores at the same precision shown to players.
         const byPoints = GroupRaidMatchups(matches, m => formatPoints(m.weightedPoints));
         for (const [label, matchups] of byPoints) {
-            const grid = $('<div class="raid-matchups" role="group"></div>').attr('aria-label', label);
+            const descriptions = new Set(matchups.map(m => RaidPointDescription(m, bosses[m.bossIndex], result)));
+            const description = [...descriptions].join(' / ');
+            const caption = $('<small class="raid-point-description"></small>').text(description);
+            if (result.scoring === 'mega-xl') caption.attr('title', RaidLeaderboardText('xl-points'));
+            const points = $('<strong class="raid-points"></strong>').text('(' + label + ')');
+            const grid = $('<div class="raid-matchups" role="group"></div>')
+                .attr({'aria-label':label, 'aria-description':description});
             bands.append($('<div class="raid-point-group"></div>').css('--boss-count', matchups.length)
-                .append($('<strong class="raid-points"></strong>').text(label), grid));
+                .append(caption, points, grid));
             for (const matchup of matchups) {
                 const boss = bosses[matchup.bossIndex];
                 const art = $('<span class="counter-art"></span>').append(...RaidSpriteWithFallback(boss));
@@ -536,8 +524,7 @@ function BuildRaidLeaderboardBreakdown(row) {
     const container = $('<div class="raid-breakdown"></div>');
     const header = $('<h2 class="raid-preview-header"></h2>').text(GetTranslation('dex.counters.best-against', 'Best Against'));
     const item = $('<div class="raid-selected" aria-live="polite"></div>');
-    const guide = BuildRaidPointGuide([row], raidLeaderboardMatrix.bosses, raidLeaderboardResult);
-    container.append(header, guide, item);
+    container.append(header, item);
     if (row.transformed) {
         container.append($('<p class="raid-xl-summary"></p>').text(RaidLeaderboardText('mega-coverage-detail',{
             strong:RaidLeaderboardWeight(row.near), positive:RaidLeaderboardWeight(row.positive)})));
@@ -593,7 +580,7 @@ function BuildRaidLeaderboardBreakdown(row) {
         QueueRaidLeaderboardTierLabels();
     }
 
-    guide.after(BuildRaidMatchupGroups(row, raidLeaderboardMatrix.bosses, (boss, matchup) => {
+    header.after(BuildRaidMatchupGroups(row, raidLeaderboardMatrix.bosses, raidLeaderboardResult, (boss, matchup) => {
         const button = $('<button type="button" aria-pressed="false"></button>')
             .on('click', () => select(button, boss, matchup));
         if (!selected) select(button, boss, matchup);

@@ -201,7 +201,9 @@ try {
         const expected = Object.values(groups).map(matches => ({
             moves: ['fm','cm'].map(k => GetMoveLink(matches[0][k], matches[0][k+'Type'], matches[0][k+'Elite']).text()),
             grids: Object.entries(Object.groupBy(matches, m => m.weightedPoints.toFixed(2))).map(([value, items]) => ({
-                points: Number(value) === 1 ? '1 point' : Number(value) + ' points',
+                points: Number(value) === 1 ? '(1 point)' : '(' + Number(value) + ' points)',
+                description: {'2.00':'Best non-Mega eDPS', '1.00':'Up to 5% below best',
+                    '0.50':'2 ÷ 4 Deoxys forms'}[value],
                 bosses: items.map(m => {
                     const boss = raidLeaderboardMatrix.bosses[m.bossIndex];
                     return boss.id + '/' + boss.form;
@@ -215,12 +217,17 @@ try {
         'Opening Dawn Wings must show all scoring bosses at once.');
     assert.equal(await panel.getByRole('button', {name:/^(Previous|Next) bosses$/}).count(), 0);
     assert.equal(await panel.locator('.raid-preview-header').innerText(), 'Best Against');
-    const guide = panel.locator('.raid-point-guide');
-    assert.equal(await guide.count(), 1, 'Explain scoring once per expanded attacker.');
-    assert(await guide.isVisible());
-    assert.deepEqual(await guide.locator('span').allTextContents(), [
-        '2 points Best non-Mega eDPS', '1 point Up to 5% below best', '0.5 points 2 ÷ 4 Deoxys forms',
-    ]);
+    assert.equal(await panel.locator('.raid-point-guide').count(), 0);
+    const captions = panel.locator('.raid-point-group');
+    assert(await captions.evaluateAll(groups => groups.length && groups.every(group => {
+        const text = group.querySelector('.raid-point-description');
+        const points = group.querySelector('.raid-points');
+        const grid = group.querySelector('.raid-matchups');
+        return text?.checkVisibility() && points.checkVisibility()
+            && text.getBoundingClientRect().bottom <= points.getBoundingClientRect().top
+            && points.getBoundingClientRect().bottom <= grid.getBoundingClientRect().top
+            && parseFloat(getComputedStyle(text).fontSize) < parseFloat(getComputedStyle(points).fontSize);
+    })), 'Show a small explanation, then the point value, then the bosses.');
     assert.doesNotMatch(await panel.innerText(), /Open Pokémon details|Attacker level/);
     const profile = dawn.locator('.raid-pokemon-link');
     assert.match(await profile.getAttribute('href'), /^\?p=800&f=Dawn_wings(?:&|$)/);
@@ -239,7 +246,8 @@ try {
     assert.deepEqual(await groups.evaluateAll(groups => groups.map(group => ({
         moves: Array.from(group.querySelectorAll('.raid-matchup-moves .type-text'), el => el.textContent),
         grids: Array.from(group.querySelectorAll('.raid-point-group'), grid => ({
-            points: grid.querySelector('strong').textContent,
+            points: grid.querySelector('.raid-points').textContent,
+            description: grid.querySelector('.raid-point-description').textContent,
             bosses: Array.from(grid.querySelectorAll('.raid-matchup'), button => button.dataset.boss),
         })),
     }))), breakdown.expected);

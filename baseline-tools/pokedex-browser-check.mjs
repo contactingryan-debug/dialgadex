@@ -40,7 +40,7 @@ try {
                     moves:['fm','cm'].map(k => GetMoveLink(matches[0][k], matches[0][k+'Type'], matches[0][k+'Elite']).text()),
                     grids:Object.values(Object.groupBy(matches, points)).map(grid => grid.map(m => {
                         const boss = matrix.bosses[m.bossIndex];
-                        return [boss.id+'/'+boss.form, String(boss.id), boss.form, '#counters', points(m)];
+                        return [boss.id+'/'+boss.form, String(boss.id), boss.form, '#counters', '('+points(m)+')'];
                     })),
                 }));
                 if (builds.length > 1 || row.shadow || GetRaidLeaderboardHiddenPowerType(row))
@@ -50,10 +50,10 @@ try {
         }, mega);
         assert(expected.length);
         assert.equal(await panel.locator('.card-header').innerText(), 'Best Against');
-        const guide = panel.locator('.raid-point-guide');
-        assert.equal(await guide.count(), 1, 'All builds share a single scoring explanation.');
-        assert(await guide.isVisible());
-        assert.match(await guide.innerText(), mega ? /XL booster.*95%/s : /Best non-Mega eDPS.*5% below best/s);
+        assert.equal(await panel.locator('.raid-point-guide').count(), 0);
+        const descriptions = panel.locator('.raid-point-description:visible');
+        assert.equal(await descriptions.count(), await panel.locator('.raid-point-group').count());
+        assert.match(await descriptions.first().innerText(), mega ? /XL booster/ : /Best non-Mega eDPS|5% below best/);
         assert.equal(await panel.locator('.raid-moveset-count, .raid-preview-header').count(), 0);
         assert.doesNotMatch(await panel.innerText(), /\bL\d+\b/);
         const entries = panel.locator('.matchup-build, .raid-moveset-group');
@@ -98,7 +98,9 @@ try {
     await page.evaluate(() => LoadPokedexAndUpdateURL(GetPokeDexMon(800, 'Dawn_wings')));
     await page.waitForFunction(() => current_pkm_obj.id === 800 && document.querySelector('#best-against a'));
     await compare(false);
-    assert.match(await panel.locator('.raid-point-guide').textContent(), /0\.5 points 2 ÷ 4 Deoxys forms/);
+    const split = panel.locator('.raid-point-group').filter({hasText:'(0.5 points)'});
+    assert.deepEqual(await split.locator('.raid-point-description').allTextContents(),
+        ['2 ÷ 4 Deoxys forms', '2 ÷ 4 Deoxys forms']);
     const move = panel.locator('.raid-matchup-moves button').first();
     await move.press('Enter');
     await page.locator('#move-edit[open]').waitFor();

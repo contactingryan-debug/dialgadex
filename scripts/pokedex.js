@@ -183,14 +183,13 @@ async function LoadBestAgainst(pokemon) {
         const rows = result.rows.filter(row => row.id === pokemon.id && row.form === pokemon.form && row.points > 0);
         body.empty();
         section.prop('hidden', !rows.length);
-        if (rows.length) body.append(BuildRaidPointGuide(rows, matrix.bosses, result));
         for (const row of rows) {
             if (rows.length > 1 || row.shadow || GetRaidLeaderboardHiddenPowerType(row)) {
                 const build = $('<div class="matchup-build"></div>').append(RaidLeaderboardName(row));
                 if (row.level !== 50) build.append(' · L' + row.level);
                 body.append(build);
             }
-            body.append(BuildRaidMatchupGroups(row, matrix.bosses, boss => {
+            body.append(BuildRaidMatchupGroups(row, matrix.bosses, result, boss => {
                 const params = new URLSearchParams({p: boss.id, f: boss.form});
                 if (currentLocale !== 'en') params.set('lang', currentLocale);
                 const link = $('<a></a>').attr('href', '?' + params + '#counters');
