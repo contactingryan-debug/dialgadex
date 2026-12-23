@@ -161,18 +161,6 @@
 .boss-entry.boss-selected { box-shadow:inset 0 0 0 2px var(--col-accent); border-radius:.7rem; }
 .boss-entry:focus-visible { outline:2px solid var(--col-text); outline-offset:-2px; }
 .boss-entry > .boss-name { display:none; }
-.boss-lineup {
-    display:flex;
-    flex-wrap:wrap;
-    justify-content:center;
-    gap:.5rem;
-    max-width:540px;
-    margin:auto;
-    padding:.75rem 0;
-}
-.boss-lineup li { width:calc((100% - 1rem) / 3); }
-.boss-lineup .boss-entry > .boss-name { display:block; font-size:.82rem; text-wrap:balance; }
-.boss-lineup .raid-form { font-size:inherit; font-weight:600; color:inherit; }
 .icon-sheet-unavailable .boss-art { display:none; }
 .icon-sheet-unavailable .boss-entry > .boss-name { display:block; }
 /* Scale the existing 40 × 30 icon after cropping it from the sheet. */
@@ -274,7 +262,6 @@
     .boss-release-strip { padding:.5rem; }
     .boss-release-tabs { max-width:16rem; }
     .boss-release-tab { min-height:44px; font-size:.78rem; }
-    .boss-lineup .boss-entry > .boss-name { font-size:.75rem; }
     .boss-entry { scroll-margin-top:calc(var(--header-height) + 50px); }
     .boss-roster { grid-template-columns:repeat(4,minmax(0,1fr)); row-gap:.5rem; }
     .boss-list-note { padding:.75rem; }

@@ -471,20 +471,13 @@ try {
     await tab('super-mega').click();
     for (const width of [1100,900,800,601,600,390,375,320]) {
         await page.setViewportSize({width,height:900});
-        await release('released').click();
-        const lineup = roster().locator('.boss-entry:visible');
-        if (await lineup.count() === 5) {
-            await superMegaRow(3);
-            assert(await lineup.evaluateAll(entries => entries.every(entry =>
-                entry.innerText.trim() && entry.scrollWidth <= entry.clientWidth + 1)));
-        }
         await release('unreleased').click();
         const layout = await page.evaluate(() => ({overflow:document.documentElement.scrollWidth > innerWidth + 1,
             tabsFit:[...document.querySelectorAll('.boss-egg-tab')].map(tab=>tab.getBoundingClientRect())
                 .every((rect,i,rects)=>rect.bottom===rects[0].bottom&&rect.left>=0&&rect.right<=innerWidth
                     &&(!i || Math.abs(rect.left - rects[i-1].right) <= 1)
                     &&rect.width>=44&&rect.height>=44),
-            namesHidden:[...document.querySelectorAll('.boss-roster:not(.boss-lineup) .boss-entry > .boss-name')]
+            namesHidden:[...document.querySelectorAll('.boss-roster .boss-entry > .boss-name')]
                 .every(name=>getComputedStyle(name).display==='none'),
             accessible:[...document.querySelectorAll('.boss-entry')].every(link=>link.getAttribute('aria-label')),
         }));
@@ -493,11 +486,16 @@ try {
         assert(layout.namesHidden&&layout.accessible,`Names should be hidden visually and remain accessible at ${width}px.`);
         const columns = width <= 600 ? 4 : 6;
         const reference = await superMegaRow(columns);
+        await release('released').click();
+        const released = roster().locator('.boss-entry:visible');
+        const row = await superMegaRow(Math.min(columns, await released.count()));
+        assert.deepEqual(row, reference.slice(0, row.length), 'Both release views should use the same sprite grid.');
+        await release('unreleased').click();
         for (const key of ['legendary-mega','five-star','mega','super-mega']) {
             await tab(key).click();
             assert.doesNotMatch(await panel(key).innerText(), /\bHP\b|\btotal\b|\bReleased \d/);
             const aligned = await panel(key).evaluate((tier, reference) => {
-                return [...tier.querySelectorAll('.boss-tier-rosters:not([hidden]) .boss-release-panel:not([hidden]) .boss-roster:not(.boss-lineup)')].every(roster => {
+                return [...tier.querySelectorAll('.boss-tier-rosters:not([hidden]) .boss-release-panel:not([hidden]) .boss-roster')].every(roster => {
                     const bounds = roster.getBoundingClientRect();
                     const entries = [...roster.querySelectorAll('.boss-entry')];
                     return entries.every((entry, i) => {

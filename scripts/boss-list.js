@@ -592,7 +592,7 @@ function BuildBossRoster(group, emptyMessage) {
 }
 
 function BuildBossGrid(bosses, availability) {
-    const roster = $('<ul class="boss-roster"></ul>').toggleClass('boss-lineup', bosses.length === 5);
+    const roster = $('<ul class="boss-roster"></ul>');
     const ordered = [...bosses].sort((a, b) => a.id - b.id
         || GetPokemonForms(a.id).indexOf(a.form) - GetPokemonForms(b.id).indexOf(b.form));
     for (const pokemon of ordered) {

@@ -172,9 +172,9 @@ Raid Bosses starts on **Released**. Where both groups exist, switch to
 **Unreleased** to see forms that have yet to debut in raids. The choice carries
 across tiers and categories. Bookmark it with `?bosses&tier=super-mega&release=unreleased`.
 On desktop, hover over an egg, five-star category or release tab to switch views.
-Each grid follows National Pokédex order with forms together. Five-boss grids
-show names in two centered rows. Other grids show four sprites per row on
-phones and six on wider screens. On phones, a picker appears as you scroll.
+Each grid follows National Pokédex order with forms together. All rosters use
+the same sprite sizes at a given screen width, with four columns on phones
+and six on wider screens. On phones, a picker appears as you scroll.
 Hover or focus a sprite to preview its name and form. On touch, tap a sprite
 to see its weaknesses and open the Pokédex or jump directly to Raid Counters.
 Tap another sprite to compare forms, or tap the selected sprite again to
