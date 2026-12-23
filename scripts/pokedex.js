@@ -183,6 +183,7 @@ async function LoadBestAgainst(pokemon) {
         const rows = result.rows.filter(row => row.id === pokemon.id && row.form === pokemon.form && row.points > 0);
         body.empty();
         section.prop('hidden', !rows.length);
+        if (rows.length) body.append(BuildRaidPointGuide(rows, matrix.bosses, result));
         for (const row of rows) {
             if (rows.length > 1 || row.shadow || GetRaidLeaderboardHiddenPowerType(row)) {
                 const build = $('<div class="matchup-build"></div>').append(RaidLeaderboardName(row));

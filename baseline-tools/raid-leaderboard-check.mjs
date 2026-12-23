@@ -215,6 +215,12 @@ try {
         'Opening Dawn Wings must show all scoring bosses at once.');
     assert.equal(await panel.getByRole('button', {name:/^(Previous|Next) bosses$/}).count(), 0);
     assert.equal(await panel.locator('.raid-preview-header').innerText(), 'Best Against');
+    const guide = panel.locator('.raid-point-guide');
+    assert.equal(await guide.count(), 1, 'Explain scoring once per expanded attacker.');
+    assert(await guide.isVisible());
+    assert.deepEqual(await guide.locator('span').allTextContents(), [
+        '2 points Best non-Mega eDPS', '1 point Up to 5% below best', '0.5 points 2 ÷ 4 Deoxys forms',
+    ]);
     assert.doesNotMatch(await panel.innerText(), /Open Pokémon details|Attacker level/);
     const profile = dawn.locator('.raid-pokemon-link');
     assert.match(await profile.getAttribute('href'), /^\?p=800&f=Dawn_wings(?:&|$)/);

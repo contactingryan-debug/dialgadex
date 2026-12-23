@@ -124,7 +124,9 @@ remains the scoring metric.
 
 **Best Against** shows every scoring boss on both leaderboards and individual
 Pokédex pages. Bosses are grouped by moveset, then by displayed point value,
-highest first. Select a move to inspect it. On a leaderboard, select a boss
+highest first. The scoring key above the movesets explains shared points.
+For example, a 2-point win against one of four Deoxys forms contributes
+0.5 points. Select a move to inspect it. On a leaderboard, select a boss
 for its eDPS, catch encounter and scoring details, or select the expanded
 attacker sprite to open its Pokédex entry. On a Pokédex page, select a boss
 to jump to its raid counters.

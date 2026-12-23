@@ -50,6 +50,10 @@ try {
         }, mega);
         assert(expected.length);
         assert.equal(await panel.locator('.card-header').innerText(), 'Best Against');
+        const guide = panel.locator('.raid-point-guide');
+        assert.equal(await guide.count(), 1, 'All builds share a single scoring explanation.');
+        assert(await guide.isVisible());
+        assert.match(await guide.innerText(), mega ? /XL booster.*95%/s : /Best non-Mega eDPS.*5% below best/s);
         assert.equal(await panel.locator('.raid-moveset-count, .raid-preview-header').count(), 0);
         assert.doesNotMatch(await panel.innerText(), /\bL\d+\b/);
         const entries = panel.locator('.matchup-build, .raid-moveset-group');
@@ -94,6 +98,7 @@ try {
     await page.evaluate(() => LoadPokedexAndUpdateURL(GetPokeDexMon(800, 'Dawn_wings')));
     await page.waitForFunction(() => current_pkm_obj.id === 800 && document.querySelector('#best-against a'));
     await compare(false);
+    assert.match(await panel.locator('.raid-point-guide').textContent(), /0\.5 points 2 ÷ 4 Deoxys forms/);
     const move = panel.locator('.raid-matchup-moves button').first();
     await move.press('Enter');
     await page.locator('#move-edit[open]').waitFor();

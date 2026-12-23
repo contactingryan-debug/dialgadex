@@ -115,7 +115,12 @@
 .raid-breakdown p { margin:.4rem 0; }
 .raid-boss-link { color:var(--col-text); text-decoration:underline; text-underline-offset:3px; }
 .raid-fixed-note { border-left:3px solid var(--col-accent); padding-left:.6rem; }
-.raid-preview-header { font-size:.95rem; margin:0 0 .55rem; }
+.raid-preview-header { font-size:.95rem; margin:0 0 .3rem; }
+.raid-point-guide {
+    display:flex; flex-wrap:wrap; gap:.2rem 1rem; margin:0 0 .6rem;
+    color:var(--col-text-midkey); font-size:.75rem; line-height:1.35;
+}
+.raid-point-guide b { color:var(--col-accent); margin-right:.15rem; }
 .raid-matchup-groups { --art-height:54px; font-size:.8rem; }
 .raid-moveset-group + .raid-moveset-group { margin-top:.85rem; }
 .raid-matchup-moves { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; font-size:inherit; margin:0 0 .4rem; }
@@ -178,6 +183,9 @@
     .raid-matchup-moves .type-text { padding:.3rem .4rem; }
 }
 @media(max-width:600px) {
+    .raid-point-guide { font-size:.6875rem; gap:.1rem .65rem; margin-bottom:.45rem; }
+    .raid-point-guide:not(.raid-xl-guide) { display:grid; grid-template-columns:auto 1fr; }
+    .raid-point-guide:not(.raid-xl-guide) span { display:grid; grid-column:1/-1; grid-template-columns:subgrid; }
     .raid-matchup-groups { --columns:5; --art-height:40px; }
     .raid-point-group { padding:.12rem 0; }
     .raid-points { font-size:.68rem; }
@@ -187,7 +195,9 @@
     .raid-matchup-moves { margin-bottom:.25rem; gap:.25rem; }
 }
 @media(max-width:384px) {
-    .raid-matchup-groups { --columns:4; --art-height:30px; }
+    .raid-matchup-groups { --art-height:30px; }
+    /* Keep small groups side by side, but wrap large groups after four bosses. */
+    .raid-matchups { grid-template-columns:repeat(min(4,var(--span)),minmax(0,1fr)); }
     .raid-matchup .raid-form { font-size:.625rem; }
     .raid-matchup-moves .type-text { padding:.3rem; }
 }
@@ -211,6 +221,10 @@
     .raid-rank { font-size:.65rem; }
     .raid-tier-band { font-size:.75rem; }
 }
+@media(max-width:349px) {
+    .raid-breakdown { padding-inline:calc(var(--raid-tier-width) + .25rem) .25rem; }
+    .raid-matchup { font-size:.625rem; }
+}
 
 .raid-catch-label, .raid-xl-status { grid-column:1 / -1; font-size:.75rem; overflow-wrap:anywhere; }
 .raid-xl-status { color:var(--col-text-midkey); }
@@ -228,4 +242,4 @@
     border-radius:0 0 var(--card-radius,0) var(--card-radius,0);
 }
 .matchup-build { margin:0 0 .5rem; font-weight:bold; font-size:.95rem; }
-.matchup-build:not(:first-child) { margin-top:1.25rem; }
+.raid-matchup-groups + .matchup-build { margin-top:1.25rem; }

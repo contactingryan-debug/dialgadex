@@ -218,6 +218,9 @@ try {
     const group=entry.locator('.raid-moveset-group').filter({has:page.locator(`[data-boss="${projected.boss}"]`)});
     await group.locator('.raid-matchup-moves .plus-projected').waitFor();
     assert.equal(await entry.locator('.raid-matchup:visible').count(),projected.count);
+    const guide=entry.locator('.raid-point-guide');
+    assert(await guide.isVisible());
+    assert.match(await guide.textContent(),/XL booster.*10 points.*95%.*non-Mega eDPS.*divide the percentage by 95/);
     await group.locator(`[data-boss="${projected.boss}"]`).click();
     assert.equal(await entry.locator('.raid-matchup[aria-pressed=true]').getAttribute('data-boss'),projected.boss);
     assert.equal(new URL(await entry.locator('.raid-pokemon-link').getAttribute('href'),base).searchParams.get('lvl'),'52');
