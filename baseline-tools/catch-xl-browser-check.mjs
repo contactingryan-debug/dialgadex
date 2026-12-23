@@ -71,8 +71,9 @@ try {
     assert.equal(await page.locator('.raid-first,.raid-near,.raid-positive').count(),0);
     await page.locator('.raid-entry > summary').first().click();
     await page.locator('.raid-breakdown .raid-matchup').first().waitFor();
-    assert.match(await page.locator('.raid-breakdown').innerText(),/XL wins:.*weighted at ≥95%/);
-    assert.match(await page.locator('.raid-breakdown').innerText(),/Catch:/);
+    const breakdown = page.locator('.raid-breakdown');
+    assert.doesNotMatch(await breakdown.innerText(), /XL wins:|Catch:|Scoring details|% · eDPS/);
+    assert.equal(await breakdown.locator('.raid-selected, .raid-scoring, .raid-xl-summary').count(), 0);
     for(const width of [320,390,900]){await page.setViewportSize({width,height:844});await fits();}
     // Mewtwo has both strong and weak compatible Megas. Capture the full native
     // result so XL-only percentages can be checked against the unfiltered pool.

@@ -69,7 +69,6 @@
 .raid-muted { color: var(--col-text-midkey); font-size: .8rem; }
 #raid-status { font-size: .85rem; margin-bottom: 0; }
 #raid-progress { width: 100%; height: 8px; accent-color: var(--col-accent); }
-.raid-variants > summary { cursor:pointer; padding:.4rem 0; color:var(--col-text); }
 .raid-grid { display:grid; grid-template-columns:var(--raid-tier-width) var(--rank-width) var(--sprite-width) minmax(0,1fr) 84px; gap:var(--row-gap); align-items:center; padding:0 .75rem 0 0; }
 .raid-grid > :nth-child(n+5) { text-align:center; }
 .raid-grid > :nth-child(4) { text-align:left; }
@@ -113,8 +112,6 @@
 .raid-score strong { position: relative; font-variant-numeric: tabular-nums; }
 .raid-breakdown { padding:.65rem .8rem .8rem calc(var(--raid-tier-width) + .8rem); background:var(--col-bg); font-size:.8rem; }
 .raid-breakdown p { margin:.4rem 0; }
-.raid-boss-link { color:var(--col-text); text-decoration:underline; text-underline-offset:3px; }
-.raid-fixed-note { border-left:3px solid var(--col-accent); padding-left:.6rem; }
 .raid-preview-header { font-size:.95rem; margin:0 0 .55rem; }
 .raid-matchup-groups { --art-height:54px; font-size:.8rem; }
 .raid-moveset-group + .raid-moveset-group { margin-top:.85rem; }
@@ -164,12 +161,7 @@
     border-color:var(--col-accent); box-shadow:inset 0 0 0 1px var(--col-accent);
 }
 .raid-matchup:focus-visible, .raid-matchup-moves button:focus-visible { outline:2px solid var(--col-text); outline-offset:1px; }
-.raid-selected { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.3rem; padding:.65rem; margin:.45rem 0; background:var(--col-row-bg); border-radius:.55rem; }
-.raid-boss-link { font-weight:700; }
-.raid-matchup-rating { color:var(--col-text-midkey); font-size:.75rem; }
 .raid-matchup .raid-form { display:block; }
-.raid-scoring { color:var(--col-text-midkey); font-size:.75rem; }
-.raid-scoring summary { cursor:pointer; padding:.4rem 0; }
 @media(max-width:820px) {
     .raid-matchup-groups { --columns:7; --art-height:46px; font-size:.75rem; }
     .raid-point-groups { gap:.3rem; }
@@ -210,8 +202,6 @@
     .raid-point-group { padding:.08rem 0; }
     .raid-matchup .pokemon-icon { transform:scale(.85); }
 }
-.raid-variants { font-size: .8rem; }
-.raid-variants ul { columns: 2; margin: .4rem 0 1rem; padding-left: 1.2rem; }
 #raid-retry { min-height:40px; padding:.4rem .8rem; }
 #raid-empty { padding: 1rem; }
 @media (max-width:600px) {
@@ -228,8 +218,6 @@
     .raid-breakdown { padding-inline:calc(var(--raid-tier-width) + .25rem) .25rem; }
 }
 
-.raid-catch-label, .raid-xl-status { grid-column:1 / -1; font-size:.75rem; overflow-wrap:anywhere; }
-.raid-xl-status { color:var(--col-text-midkey); }
 .xl-badge { display:inline-block; border:1px solid var(--col-accent); border-radius:3px; padding:.05rem .2rem; font-size:.65rem; line-height:1.3; }
 .xl-projected { font-style:italic; }
 .counter-ratings .xl-badge { font-size:.58rem; }

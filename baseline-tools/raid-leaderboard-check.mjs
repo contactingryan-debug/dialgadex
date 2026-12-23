@@ -255,10 +255,11 @@ try {
     await page.locator('#move-edit[open]').waitFor({state:'hidden'});
     const selected = panel.locator('.raid-matchup[aria-pressed=true]');
     const other = groups.last().locator('.raid-matchup').last();
+    const beforeSelection = await panel.innerText();
     await other.tap();
     assert.equal(await selected.getAttribute('data-boss'), await other.getAttribute('data-boss'));
-    const [id, form] = (await other.getAttribute('data-boss')).split('/');
-    assert.equal(await panel.locator('.raid-boss-link').getAttribute('href'), `?p=${id}&f=${form}`);
+    assert.equal(await panel.innerText(), beforeSelection, 'Highlighting a boss keeps the panel text unchanged.');
+    assert.equal(await panel.locator('.raid-selected, .raid-scoring, .raid-matchup-rating, .raid-catch-label').count(), 0);
     await tiles.first().press('Enter');
     assert.equal(await selected.getAttribute('data-boss'), await tiles.first().getAttribute('data-boss'));
     assert(await panel.locator('.raid-matchups').evaluateAll(grids => grids.every(grid =>
@@ -289,9 +290,13 @@ try {
     const hpIndex=await page.locator('.raid-entry').evaluateAll(elements=>elements.findIndex(el=>
         GetRaidLeaderboardHiddenPowerType(raidLeaderboardResult.rows.find(row=>row.key===el.dataset.key))));
     if(hpIndex>=0){
-        await page.locator('.raid-entry > summary').nth(hpIndex).tap();
-        await page.locator('.raid-fixed-note').waitFor();
-        assert.match(await page.locator('.raid-fixed-note').textContent(), /one fixed Hidden Power/);
+        const entry = page.locator('.raid-entry').nth(hpIndex);
+        await entry.locator('summary').first().tap();
+        await entry.locator('.raid-matchup').first().waitFor();
+        const type = await entry.evaluate(el => TranslatedTypeName(
+            raidLeaderboardResult.rows.find(row => row.key === el.dataset.key).hiddenPowerType));
+        assert((await entry.locator('summary .raid-form').innerText()).includes(type));
+        assert.equal(await entry.locator('.raid-fixed-note, .raid-variants').count(), 0);
     }
     const originalScores = await page.evaluate(() => raidLeaderboardResult.rows.map(row => [row.key,row.score]));
     await openFilters();

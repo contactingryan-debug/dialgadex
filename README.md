@@ -127,9 +127,8 @@ Pokédex pages. Bosses are grouped by moveset, then by displayed point value,
 highest first. Each group explains the award above its point value.
 For example, a 2-point win against one of four Deoxys forms contributes
 0.5 points. Select a move to inspect it. On a leaderboard, select a boss
-for its eDPS, catch encounter and scoring details, or select the expanded
-attacker sprite to open its Pokédex entry. On a Pokédex page, select a boss
-to jump to its raid counters.
+to highlight it. Select the expanded attacker sprite to open its Pokédex
+entry. On a Pokédex page, select a boss to jump to its raid counters.
 
 The funnel in the leaderboard header contains the Species Filters: Unreleased,
 Shadow, and Legendary. Shadow is shown in the Attacker view. Legendary also
@@ -275,23 +274,20 @@ Both views use fixed equal raid-group weights. Shadow and Legendary display
 filters preserve the reference pool and score scale. Both views retain the same
 per-boss eDPS benchmark. The list has no search bar or scoring-options menu;
 the shared header retains calculation settings and species filters.
-Each entry expands to contributing bosses, weighted points, relative eDPS,
-and the optimal moves. Weighted coverage remains part of scoring and the Mega
-breakdown, while the main list displays only Score. Legacy coverage-sort URLs
+Each entry shows the contributing bosses grouped by moveset and weighted
+point value. The main list displays only Score. Legacy coverage-sort URLs
 also use Score order.
-Winning margin uses the strongest other
-non-Mega build; a transformed attacker compares with the best non-Mega build.
+Winning margin uses the strongest other non-Mega build. A transformed
+attacker compares with the best non-Mega build.
 Hidden Power types are separate fixed builds. Attacker displays the best aggregate
 build per form. Mega displays each winning fixed build separately, preserving
 the highest XL option for every boss without combining incompatible types.
-Alternative build totals are available in the breakdown.
 The score measures battle coverage; acquisition costs and roster-aware
 upgrade recommendations remain a separate future step.
 
 Mega/Primal/Ultra forms use their separately selected native team size and Mega
 level. Unreleased also applies the existing forecast +moves and +2 level
-rule, once; placeholder forms and boss-only Eternamax remain excluded. Expanded
-breakdowns show the effective attacker level and clickable move assumptions.
+rule, once; placeholder forms and boss-only Eternamax remain excluded.
 
 ### Battle data and fallback
 
@@ -400,9 +396,8 @@ Chrome. Run `python3 tools/update-assets.py` after changing calculator sources.
 ## Catch XL compatibility
 
 The Mega leaderboard awards only the highest-eDPS XL-boosting option for each
-boss, with weighted ≥95% and >0% coverage in its expanded breakdown. Its quality threshold is fixed
-at 95%; there is no Strong + XL filter. Species display filters preserve the
-winner pool and scores rather than promoting a runner-up. Super Max instead
+boss. Its quality threshold is fixed at 95%. There is no Strong + XL filter.
+Species display filters preserve the winner pool and scores. Super Max
 restricts the competing pool before winners are selected. Legacy `xl` URLs open
 the Mega view; legacy sort parameters and `xl-min` no longer change its order or scoring.
 Fixed Hidden Power builds are never combined to inflate XL coverage.

@@ -366,10 +366,6 @@ function RaidLeaderboardNumber(number, digits = 1) {
     return number.toLocaleString(currentLocale, {minimumFractionDigits: digits, maximumFractionDigits: digits});
 }
 
-function RaidLeaderboardWeight(number) {
-    return number.toLocaleString(currentLocale, {maximumFractionDigits:3});
-}
-
 function RenderRaidLeaderboard() {
     if (!raidLeaderboardResult) return;
     $('#raid-results').toggleClass('raid-mega-view',!!raidLeaderboardState.includeMegas);
@@ -525,68 +521,18 @@ function BuildRaidMatchupGroups(row, bosses, result, createTile) {
 function BuildRaidLeaderboardBreakdown(row) {
     const container = $('<div class="raid-breakdown"></div>');
     const header = $('<h2 class="raid-preview-header"></h2>').text(GetTranslation('dex.counters.best-against', 'Best Against'));
-    const item = $('<div class="raid-selected" aria-live="polite"></div>');
-    container.append(header, item);
-    if (row.transformed) {
-        container.append($('<p class="raid-xl-summary"></p>').text(RaidLeaderboardText('mega-coverage-detail',{
-            strong:RaidLeaderboardWeight(row.near), positive:RaidLeaderboardWeight(row.positive)})));
-        if (row.xlProjected) container.append($('<p class="raid-muted"></p>').text(XLText('projected-count',{count:row.xlProjected})));
-    }
-    if (row.projectedLevel) container.append($('<p class="raid-muted"></p>').text(AuditText('projected-level-note')));
-    if (GetRaidLeaderboardHiddenPowerType(row)) {
-        container.append($('<p class="raid-fixed-note"></p>').text(RaidLeaderboardText('hp-note', {
-            type: TranslatedTypeName(row.hiddenPowerType),
-        })));
-        const variants = $('<details class="raid-variants"></details>');
-        variants.append($('<summary></summary>').text(RaidLeaderboardText('other-hp')));
-        const list = $('<ul></ul>');
-        for (const variant of row.variants) list.append($('<li></li>').text(
-            `${TranslatedTypeName(variant.hiddenPowerType)}: ${RaidLeaderboardNumber(variant.points, 2)} ${RaidLeaderboardText('points')}`));
-        variants.append(list);
-        container.append(variants);
-    }
-    const notes = $('<details class="raid-scoring"></details>');
-    notes.append($('<summary></summary>').text(RaidLeaderboardText('score-details')));
-    if (row.level !== 50) notes.append($('<p></p>').text(RaidLeaderboardText('build-level', {level:row.level})));
-    notes.append($('<p></p>').text(RaidLeaderboardText('entry-summary', {
-        points: RaidLeaderboardNumber(row.points, 2), lead: RaidLeaderboardNumber(row.lead),
-    })));
-    notes.append($('<p class="raid-muted"></p>').text(RaidLeaderboardText('moves-note', {
-        reference: RaidLeaderboardText('reference-non-mega')})));
-    const weight = $('<p></p>');
-    notes.find('summary').after(weight);
-    container.append(notes);
-
     let selected;
-    function select(button, boss, matchup) {
-        selected?.attr('aria-pressed', 'false');
-        selected = button;
-        button.attr('aria-pressed', 'true');
-        const link = $('<a class="raid-boss-link"></a>').attr('href', `?p=${boss.id}&f=${boss.form}`)
-            .append(RaidLeaderboardName(boss));
-        link.on('click', event => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
-            event.preventDefault();
-            LoadPokedexAndUpdateURL(GetPokeDexMon(boss.id, boss.form));
+    const groups = BuildRaidMatchupGroups(row, raidLeaderboardMatrix.bosses, raidLeaderboardResult, () => {
+        const button = $('<button type="button"></button>').attr('aria-pressed', selected ? 'false' : 'true');
+        if (!selected) selected = button;
+        return button.on('click', () => {
+            selected.attr('aria-pressed', 'false');
+            selected = button.attr('aria-pressed', 'true');
         });
-        item.empty().append(link);
-        item.append($('<span class="raid-matchup-rating"></span>').text(
-            `${RaidLeaderboardNumber(100 * matchup.ratio)}% · eDPS ${RaidLeaderboardNumber(matchup.edps, 2)}`));
-        weight.text(RaidLeaderboardText('boss-weight', {
-            weight: RaidLeaderboardNumber(raidLeaderboardResult.weights[matchup.bossIndex], 3),
-            group: GetRaidGroupLabel(boss, raidLeaderboardState.weighting)}));
-        item.append($('<span class="raid-catch-label"></span>').text(XLText('catch-label',{pokemon:RaidCatchEncounterText(boss.catch)})));
-        if (row.xlProfile?.types.length || row.xlProfile?.status === 'unknown')
-            item.append($('<span class="raid-xl-status"></span>').text(CatchXLMatchText(matchup.xl))
-                .toggleClass('xl-projected',!!matchup.xl?.projected));
-        QueueRaidLeaderboardTierLabels();
-    }
-
-    header.after(BuildRaidMatchupGroups(row, raidLeaderboardMatrix.bosses, raidLeaderboardResult, (boss, matchup) => {
-        const button = $('<button type="button" aria-pressed="false"></button>')
-            .on('click', () => select(button, boss, matchup));
-        if (!selected) select(button, boss, matchup);
-        return button;
-    }));
+    });
+    container.append(header, groups);
+    if (row.transformed && row.xlProjected)
+        container.append($('<p class="raid-muted"></p>').text(XLText('projected-count',{count:row.xlProjected})));
+    if (row.projectedLevel) container.append($('<p class="raid-muted"></p>').text(AuditText('projected-level-note')));
     return container;
 }

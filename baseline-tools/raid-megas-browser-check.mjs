@@ -226,7 +226,7 @@ try {
     await group.locator(`[data-boss="${projected.boss}"]`).click();
     assert.equal(await entry.locator('.raid-matchup[aria-pressed=true]').getAttribute('data-boss'),projected.boss);
     assert.equal(new URL(await entry.locator('.raid-pokemon-link').getAttribute('href'),base).searchParams.get('lvl'),'52');
-    assert.match(await entry.locator('.raid-scoring').textContent(),/Attacker level: L52/);
+    assert.equal(await entry.locator('.raid-scoring, .raid-selected, .raid-xl-summary').count(),0);
     assert(!/\[forecast:/.test(await entry.innerText()),'Scoped internal move names must not be shown.');
     for(const width of [320,390,900]){
         await page.setViewportSize({width,height:844});
