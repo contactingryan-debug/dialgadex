@@ -185,28 +185,21 @@ async function LoadBestAgainst(pokemon) {
         section.prop('hidden', !rows.length);
         for (const row of rows) {
             if (rows.length > 1 || row.shadow || GetRaidLeaderboardHiddenPowerType(row)) {
-                body.append($('<div class="matchup-build"></div>').append(RaidLeaderboardName(row), ' · L' + row.level));
+                const build = $('<div class="matchup-build"></div>').append(RaidLeaderboardName(row));
+                if (row.level !== 50) build.append(' · L' + row.level);
+                body.append(build);
             }
-            const grid = $('<div class="matchup-grid"></div>');
-            for (const matchup of RankedRaidMatchups(row)) {
-                const boss = matrix.bosses[matchup.bossIndex];
+            body.append(BuildRaidMatchupGroups(row, matrix.bosses, boss => {
                 const params = new URLSearchParams({p: boss.id, f: boss.form});
                 if (currentLocale !== 'en') params.set('lang', currentLocale);
                 const link = $('<a></a>').attr('href', '?' + params + '#counters');
-                link.on('click', event => {
+                return link.on('click', event => {
                     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
                     event.preventDefault();
                     history.pushState({}, '', link.attr('href'));
                     CheckURLAndAct();
                 });
-                const art = $('<span class="counter-art"></span>');
-                art.append(BuildPokemonSprite(boss.id, boss.form, false, '', () => {}, () => art.remove()));
-                grid.append(link.append(art, RaidLeaderboardName(boss),
-                    $('<strong></strong>').text(RaidLeaderboardText('points-title', {
-                        points: RaidLeaderboardNumber(matchup.weightedPoints, 2),
-                    }))));
-            }
-            body.append(grid);
+            }));
         }
     } catch (error) {
         if (request !== raidLeaderboardRequest || error.name === 'AbortError') return;

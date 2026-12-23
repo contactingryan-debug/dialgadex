@@ -122,10 +122,12 @@ is recorded in `?leaderboard&megas` and remembered for navigation in the tab.
 The current level, team size, Party Power, and relobby settings apply; eDPS
 remains the scoring metric.
 
-Expand an entry on either leaderboard to see all its scoring bosses under
-**Best Against**, grouped by the fast and charged move used against each boss.
-Groups appear in order of their highest-ranked matchup. Select a boss to see
-its eDPS, catch encounter and scoring details, or select a move to inspect it.
+**Best Against** shows every scoring boss on both leaderboards and individual
+Pokédex pages. Bosses are grouped by moveset, then by displayed point value,
+highest first. Select a move to inspect it. On a leaderboard, select a boss
+for its eDPS, catch encounter and scoring details, or select the expanded
+attacker sprite to open its Pokédex entry. On a Pokédex page, select a boss
+to jump to its raid counters.
 
 The funnel in the leaderboard header contains the Species Filters: Unreleased,
 Shadow, and Legendary. Shadow is shown in the Attacker view. Legendary also

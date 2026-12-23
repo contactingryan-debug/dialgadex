@@ -200,10 +200,13 @@ try {
         const groups = Object.groupBy(ranked, m => JSON.stringify([m.fm, m.cm]));
         const expected = Object.values(groups).map(matches => ({
             moves: ['fm','cm'].map(k => GetMoveLink(matches[0][k], matches[0][k+'Type'], matches[0][k+'Elite']).text()),
-            bosses: matches.map(m => {
-                const boss = raidLeaderboardMatrix.bosses[m.bossIndex];
-                return boss.id + '/' + boss.form;
-            }),
+            grids: Object.entries(Object.groupBy(matches, m => m.weightedPoints.toFixed(2))).map(([value, items]) => ({
+                points: Number(value) === 1 ? '1 point' : Number(value) + ' points',
+                bosses: items.map(m => {
+                    const boss = raidLeaderboardMatrix.bosses[m.bossIndex];
+                    return boss.id + '/' + boss.form;
+                }),
+            })),
         }));
         return {expected, count:row.matchups.filter(m => m.points > 1e-10).length,
             sum:row.matchups.reduce((sum, m) => sum + m.weightedPoints, 0), total:row.points};
@@ -211,10 +214,28 @@ try {
     assert.equal(await panel.locator('.raid-matchup:visible').count(), breakdown.count,
         'Opening Dawn Wings must show all scoring bosses at once.');
     assert.equal(await panel.getByRole('button', {name:/^(Previous|Next) bosses$/}).count(), 0);
+    assert.equal(await panel.locator('.raid-preview-header').innerText(), 'Best Against');
+    assert.doesNotMatch(await panel.innerText(), /Open Pokémon details|Attacker level/);
+    const profile = dawn.locator('.raid-pokemon-link');
+    assert.match(await profile.getAttribute('href'), /^\?p=800&f=Dawn_wings(?:&|$)/);
+    assert.match(await profile.getAttribute('aria-label'), /Necrozma.*Dawn Wings/);
+    assert.equal(await dawn.locator('summary .raid-sprite').isVisible(), false);
+    const sprite = profile.locator('img.pokemon-sprite');
+    await sprite.waitFor();
+    assert(await sprite.evaluate(img => GetPokemonSpriteSources(800, 'Dawn_wings').some(src =>
+        img.src === new URL(src, location.href).href) && img.getBoundingClientRect().width >= 72));
     const groups = panel.locator('.raid-moveset-group');
+    assert(await groups.evaluateAll(items => items.every(group => {
+        const moves = group.querySelector('.raid-matchup-moves').cloneNode(true);
+        moves.querySelectorAll('button').forEach(button => button.remove());
+        return !moves.textContent.trim();
+    })), 'Only the moves belong in the moveset heading.');
     assert.deepEqual(await groups.evaluateAll(groups => groups.map(group => ({
         moves: Array.from(group.querySelectorAll('.raid-matchup-moves .type-text'), el => el.textContent),
-        bosses: Array.from(group.querySelectorAll('.raid-matchup'), button => button.dataset.boss),
+        grids: Array.from(group.querySelectorAll('.raid-point-group'), grid => ({
+            points: grid.querySelector('strong').textContent,
+            bosses: Array.from(grid.querySelectorAll('.raid-matchup'), button => button.dataset.boss),
+        })),
     }))), breakdown.expected);
     assert.equal(await tiles.first().getAttribute('aria-pressed'), 'true');
     const move = groups.first().locator('.raid-matchup-moves button').first();
@@ -231,10 +252,13 @@ try {
     assert.equal(await panel.locator('.raid-boss-link').getAttribute('href'), `?p=${id}&f=${form}`);
     await tiles.first().press('Enter');
     assert.equal(await selected.getAttribute('data-boss'), await tiles.first().getAttribute('data-boss'));
-    assert(await groups.evaluateAll(groups => groups.every(group => {
-        const grid = group.querySelector('.raid-matchups');
-        return grid.scrollHeight <= grid.clientHeight + 1 && grid.scrollWidth <= grid.clientWidth + 1;
-    })));
+    assert(await panel.locator('.raid-matchups').evaluateAll(grids => grids.every(grid =>
+        grid.scrollHeight <= grid.clientHeight + 1 && grid.scrollWidth <= grid.clientWidth + 1)));
+    await dawn.locator('summary').first().tap();
+    assert(await dawn.locator('summary .raid-sprite').isVisible());
+    assert(!await profile.isVisible());
+    await dawn.locator('summary').first().tap();
+    assert.equal(await dawn.locator('.raid-pokemon-link').count(), 1);
     assert(Math.abs(breakdown.sum - breakdown.total) < 1e-8);
     await checkTierBands();
     async function fits() {
@@ -275,6 +299,12 @@ try {
         'Species filters must not change Jenks tiers.');
     await checkTierBands();
     await page.locator('#raid-filter-trigger').click();
+    await dawn.locator('summary').first().tap();
+    await profile.press('Enter');
+    await page.waitForFunction(() => current_pkm_obj?.id === 800 && current_pkm_obj.form === 'Dawn_wings');
+    assert.equal(new URL(page.url()).searchParams.get('f'), 'Dawn_wings');
+    await page.goBack();
+    await ready();
     const legacy=new URL(page.url());legacy.searchParams.set('weight','forms');legacy.searchParams.set('floor','70');legacy.searchParams.set('sort','first');
     await page.goto(legacy.toString());
     await ready();

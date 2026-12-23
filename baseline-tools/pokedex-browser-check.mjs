@@ -27,19 +27,51 @@ try {
         const expected = await page.evaluate(mega => {
             const matrix = raidLeaderboardCache.get(JSON.stringify(GetRaidLeaderboardSnapshot(mega))).matrix;
             const {rows} = ScoreRaidMatrix(matrix, {scoring:mega ? 'mega-xl' : 'elite', superMaxOnly:true});
-            return rows.filter(row => row.id === current_pkm_obj.id && row.form === current_pkm_obj.form)
-                .flatMap(row => row.matchups.filter(m => m.points > 1e-10)
-                    .sort((a,b) => b.weightedPoints-a.weightedPoints || b.ratio-a.ratio || a.bossIndex-b.bossIndex)
-                    .map(m => {
+            const builds = rows.filter(row => row.id === current_pkm_obj.id && row.form === current_pkm_obj.form);
+            const points = m => {
+                const value = m.weightedPoints.toLocaleString('en-US', {maximumFractionDigits:2});
+                return value + (value === '1' ? ' point' : ' points');
+            };
+            return builds.flatMap(row => {
+                const ranked = row.matchups.filter(m => m.points > 1e-10)
+                    .sort((a,b) => b.weightedPoints-a.weightedPoints || b.ratio-a.ratio || a.bossIndex-b.bossIndex);
+                const groups = Object.values(Object.groupBy(ranked, m => JSON.stringify([m.fm,m.cm])));
+                const entries = groups.map(matches => ({
+                    moves:['fm','cm'].map(k => GetMoveLink(matches[0][k], matches[0][k+'Type'], matches[0][k+'Elite']).text()),
+                    grids:Object.values(Object.groupBy(matches, points)).map(grid => grid.map(m => {
                         const boss = matrix.bosses[m.bossIndex];
-                        return [String(boss.id),boss.form,m.weightedPoints.toFixed(2) + ' points'];
-                    }));
+                        return [boss.id+'/'+boss.form, String(boss.id), boss.form, '#counters', points(m)];
+                    })),
+                }));
+                if (builds.length > 1 || row.shadow || GetRaidLeaderboardHiddenPowerType(row))
+                    entries.unshift({build:RaidLeaderboardName(row).text()});
+                return entries;
+            });
         }, mega);
         assert(expected.length);
-        assert.deepEqual(await links.evaluateAll(items => items.map(item => {
-            const params = new URL(item.href).searchParams;
-            return [params.get('p'),params.get('f'),item.querySelector('strong').textContent];
-        })), expected);
+        assert.equal(await panel.locator('.card-header').innerText(), 'Best Against');
+        assert.equal(await panel.locator('.raid-moveset-count, .raid-preview-header').count(), 0);
+        assert.doesNotMatch(await panel.innerText(), /\bL\d+\b/);
+        const entries = panel.locator('.matchup-build, .raid-moveset-group');
+        assert.deepEqual(await entries.evaluateAll(items => items.map(item => {
+            if (item.matches('.matchup-build')) return {build:item.textContent.trim()};
+            const heading = item.querySelector('.raid-matchup-moves');
+            const moves = Array.from(heading.querySelectorAll('button .type-text'), el => el.textContent);
+            if (heading.textContent.replace(/\s/g,'') !== moves.join('').replace(/\s/g,''))
+                throw new Error('Expected only the two moves in the heading: ' + heading.textContent);
+            const grids = Array.from(item.querySelectorAll('.raid-matchups'), grid =>
+                Array.from(grid.querySelectorAll('a.raid-matchup[data-boss]'), link => {
+                    const {searchParams,hash} = new URL(link.href);
+                    return [link.dataset.boss, searchParams.get('p'), searchParams.get('f'), hash,
+                        grid.closest('.raid-point-group').querySelector('strong').textContent];
+                }));
+            return {moves, grids};
+        })), expected, 'Keep each build, moveset and displayed point value separate.');
+        assert.equal(await panel.locator('a:visible').count(), expected.flatMap(entry => entry.grids?.flat() || []).length);
+        assert(await panel.locator('.raid-matchups').evaluateAll(grids => grids.every(grid =>
+            grid.scrollWidth <= grid.clientWidth + 1 && grid.scrollHeight <= grid.clientHeight + 1
+            && getComputedStyle(grid).gridTemplateColumns.split(' ').length === Math.min(4,grid.children.length))),
+            'Mobile matchup grids must fit four columns including gaps.');
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     }
     await compare(true);
@@ -52,17 +84,25 @@ try {
     await compare(false);
     assert.equal(await page.locator('#main-container .container-selected').count(), 1);
     assert.equal(await page.locator('#pokedex h1').innerText(), 'Mewtwo');
-    for (const selector of ['#counters-grid', '.matchup-grid', '#additional-containers']) {
+    for (const selector of ['#counters-grid', '#additional-containers']) {
         const grid = page.locator(selector).first();
         assert(await grid.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
         const first = grid.locator(':scope > *').first();
         assert(Math.abs((await first.boundingBox()).width / (await grid.boundingBox()).width - .25) < .01);
     }
     assert.equal(await page.locator('#containers-father .img-container:visible').count(), 3);
+    await page.evaluate(() => LoadPokedexAndUpdateURL(GetPokeDexMon(800, 'Dawn_wings')));
+    await page.waitForFunction(() => current_pkm_obj.id === 800 && document.querySelector('#best-against a'));
+    await compare(false);
+    const move = panel.locator('.raid-matchup-moves button').first();
+    await move.press('Enter');
+    await page.locator('#move-edit[open]').waitFor();
+    await page.locator('#move-edit .dialog-close').click();
+    await page.locator('#move-edit[open]').waitFor({state:'hidden'});
     await page.evaluate(() => LoadPokedexAndUpdateURL(GetPokeDexMon(10, 'Normal')));
     await page.waitForFunction(() => current_pkm_obj.id === 10 && document.querySelector('#best-against').hidden
         && document.querySelector('.counters-rat-row'));
     assert.equal(await links.count(), 0);
     assert.deepEqual(errors, []);
-    console.log('Pokédex matchups, points, counter links, Shadow builds and empty results passed.');
+    console.log('Pokédex movesets, point groups, counter links, Shadow builds and empty results passed.');
 } finally { await browser.close(); }
