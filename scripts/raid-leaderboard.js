@@ -477,12 +477,6 @@ function RaidPointDescription(matchup, boss, result) {
     return RaidLeaderboardText(matchup.points === 2 ? 'best-edps' : 'near-edps');
 }
 
-function BuildRaidMoveButton(name, type, elite, role) {
-    const element = type && type !== 'None' && type !== 'any-type' ? TranslatedTypeName(type) : '';
-    return GetMoveLink(name, type, elite, true)
-        .attr('aria-description', [role, element].filter(Boolean).join(' · '));
-}
-
 // The two views share the same ranking and artwork. Only the tile action differs.
 function BuildRaidMatchupGroups(row, bosses, result, createTile) {
     const groups = $('<div class="raid-matchup-groups"></div>');
@@ -491,8 +485,8 @@ function BuildRaidMatchupGroups(row, bosses, result, createTile) {
     for (const matches of byMoveset.values()) {
         const first = matches[0];
         const moves = $('<h3 class="raid-matchup-moves"></h3>').append(
-            BuildRaidMoveButton(first.fm, first.fmType, first.fmElite, GetTranslation('terms.fast-move')),
-            BuildRaidMoveButton(first.cm, first.cmType, first.cmElite, GetTranslation('terms.charged-move')));
+            GetMoveLink(first.fm, first.fmType, first.fmElite, true),
+            GetMoveLink(first.cm, first.cmType, first.cmElite, true));
         const bands = $('<div class="raid-point-groups"></div>');
         groups.append($('<section class="raid-moveset-group"></section>').append(moves, bands));
 
