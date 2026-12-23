@@ -167,10 +167,9 @@ One category is visible at a time. Empty categories remain selectable.
 Koraidon and Miraidon appear once under Legendary.
 [Type: Null](https://www.pokemongo.com/news/type-null-and-silvally) is the announced five-star boss. All 18 Silvally forms are excluded from current and projected boss pools.
 
-Raid Bosses starts on **Released**. Where both groups exist, switch to
-**Unreleased** to see forms that have yet to debut in raids. The choice carries
-across tiers and categories. Bookmark it with `?bosses&tier=super-mega&release=unreleased`.
-On desktop, hover over an egg, five-star category or release tab to switch views.
+Each roster shows released and unreleased bosses together. Forms that have
+yet to debut in raids appear at 60% opacity, like the neighboring Pokémon in
+the Pokédex carousel. On desktop, hover over an egg or five-star category to switch views.
 Each grid follows National Pokédex order with forms together. All rosters use
 the same sprite sizes at a given screen width, with four columns on phones
 and six on wider screens. On phones, a picker appears as you scroll.
@@ -180,7 +179,7 @@ Tap another sprite to compare forms, or tap the selected sprite again to
 open its Pokémon page. Back returns to the selected form and scroll position.
 Links retain accessible names and normal new-tab behavior. The page uses the same
 supported, usable boss pool as the rankings.
-Release views use the current raid pool even when Data Preview projects a
+Dimming follows the current raid pool even when Data Preview projects a
 future release. Incomplete learnsets and Max Battle-only forms remain excluded.
 The roster includes both release states independently of the leaderboard's
 Unreleased toggle.

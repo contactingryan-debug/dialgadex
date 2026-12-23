@@ -81,7 +81,7 @@
     color:var(--col-accent);
     box-shadow:inset 0 -3px currentColor;
 }
-.boss-category-tab:focus-visible, .boss-release-tab:focus-visible, .boss-tier-rosters:focus-visible {
+.boss-category-tab:focus-visible, .boss-tier-rosters:focus-visible {
     outline:2px solid var(--col-text);
     outline-offset:-3px;
 }
@@ -89,36 +89,7 @@
     #boss-list [role="tab"][aria-selected="true"] { outline:3px solid Highlight; outline-offset:-4px; }
     #boss-list [role="tab"][aria-selected="true"]:focus-visible { outline-style:double; }
 }
-.boss-release-strip, .boss-release-only {
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    padding:.7rem .5rem;
-    border-bottom:1px solid var(--col-outline);
-}
-.boss-release-tabs {
-    display:flex;
-    width:min(100%, 19rem);
-    padding:3px;
-    border:1px solid var(--col-outline);
-    border-radius:2rem;
-    background:var(--col-alt-bg);
-}
-.boss-release-tab {
-    flex:1;
-    min-height:38px;
-    border:0;
-    border-radius:2rem;
-    box-shadow:none;
-    background:transparent;
-    color:var(--col-text-midkey);
-    font-size:.82rem;
-    font-weight:700;
-}
-.boss-release-tab:hover { background:var(--col-widget-back-hover); box-shadow:none; }
-.boss-release-tab[aria-selected="true"] { background:var(--col-widget); color:var(--col-text); }
-.boss-release-only { min-height:2.75rem; font-size:.8rem; color:var(--col-text-midkey); }
-.boss-release-panel { padding:.5rem .65rem; }
+.boss-tier-rosters { padding:.5rem .65rem; }
 #boss-jump-bar::after {
     content:"";
     width:.45rem;
@@ -165,6 +136,8 @@
 .icon-sheet-unavailable .boss-entry > .boss-name { display:block; }
 /* Scale the existing 40 × 30 icon after cropping it from the sheet. */
 .boss-sprite { display:block; flex:none; image-rendering:pixelated; scale:1.5; }
+/* Match the neighboring Pokémon in the Pokédex carousel. */
+.boss-entry[data-availability="unreleased"] .boss-sprite { opacity:.6; }
 @container (min-width:80px) {
     .boss-sprite { scale:2; }
 }
@@ -258,10 +231,7 @@
 .boss-preview-actions a:active { opacity:.8; }
 @media (max-width:600px) {
     .boss-category-tab { min-width:26%; font-size:.75rem; }
-    .boss-release-panel { padding:.4rem .5rem; }
-    .boss-release-strip { padding:.5rem; }
-    .boss-release-tabs { max-width:16rem; }
-    .boss-release-tab { min-height:44px; font-size:.78rem; }
+    .boss-tier-rosters { padding:.4rem .5rem; }
     .boss-entry { scroll-margin-top:calc(var(--header-height) + 50px); }
     .boss-roster { grid-template-columns:repeat(4,minmax(0,1fr)); row-gap:.5rem; }
     .boss-list-note { padding:.75rem; }
