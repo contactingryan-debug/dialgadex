@@ -328,6 +328,42 @@ function JumpToBossSection() {
     UpdateBossJumpBar();
 }
 
+let bossHoverOrigin = null;
+
+function ActivateBossTab(tab, hover = false) {
+    const same = tab.getAttribute('aria-selected') === 'true';
+    if (same && (hover || !bossHoverOrigin || !tab.dataset.category)) return;
+    const tier = tab.dataset.tier || tab.closest('.boss-tier-group').dataset.category;
+    const category = tab.dataset.category;
+    const url = new URL(location.href);
+    url.searchParams.set('tier', tier);
+    if (category) url.searchParams.set('category', category);
+    else url.searchParams.delete('category');
+
+    if (hover) {
+        // Keep the tab strip still if a short (or empty) roster would clamp scrollY.
+        const panel = tab.closest('.boss-tier-group');
+        panel.style.minHeight = scrollY > 0 ? Math.ceil(innerHeight - panel.getBoundingClientRect().top) + 'px' : '';
+        bossHoverOrigin ??= {
+            tab:panel.querySelector('.boss-category-tab[aria-selected="true"]'),
+            url:location.href, state:history.state,
+        };
+        if (tab === bossHoverOrigin.tab) {
+            history.replaceState(bossHoverOrigin.state, '', bossHoverOrigin.url);
+            bossHoverOrigin = null;
+        } else {
+            history.replaceState({...history.state, bossView:null}, '', url);
+        }
+    } else {
+        // A click usually follows a mouse move. Back should go to the last explicit choice.
+        if (bossHoverOrigin)
+            history.replaceState(bossHoverOrigin.state, '', bossHoverOrigin.url);
+        bossHoverOrigin = null;
+        UpdateURL(url.searchParams);
+    }
+    if (!same) SelectBossListTier(tier, category);
+}
+
 function BindBossList() {
     $('#boss-jump').on('change', JumpToBossSection);
     $('#boss-preview-close').on('click', DismissBossPreview);
@@ -336,15 +372,14 @@ function BindBossList() {
         event.preventDefault();
         OpenBossEntry(bossListTouchTarget, this.id === 'boss-view-counters');
     });
+    // An enter event can also fire when scrolling brings a tab under a stationary mouse.
+    const canHover = matchMedia('(any-hover:hover) and (any-pointer:fine)');
+    $('#boss-list-groups').on('pointermove', '.boss-category-tab', function(event) {
+        if (event.pointerType === 'mouse' && !event.buttons && canHover.matches)
+            ActivateBossTab(this, true);
+    });
     $('#boss-tier-tabs, #boss-list-groups').on('click', '[role="tab"]', function() {
-        if (this.getAttribute('aria-selected') === 'true') return;
-        const params = new URLSearchParams(location.search);
-        const tier = this.dataset.tier || this.closest('.boss-tier-group').dataset.category;
-        params.set('tier', tier);
-        if (this.dataset.category) params.set('category', this.dataset.category);
-        else params.delete('category');
-        UpdateURL(params);
-        SelectBossListTier(tier, this.dataset.category);
+        ActivateBossTab(this);
     }).on('keydown', '[role="tab"]', function(event) {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const tabs = Array.from(this.parentElement.children);
@@ -446,6 +481,7 @@ function SelectBossListTier(key, category) {
 }
 
 function RenderBossList() {
+    bossHoverOrigin = null;
     const tabs = $('#boss-tier-tabs').empty().attr('aria-label', BossListText('raid-tiers'));
     const container = $('#boss-list-groups').empty();
     const groups = GetBossListGroups();
