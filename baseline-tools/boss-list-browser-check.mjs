@@ -221,6 +221,55 @@ try {
     assert(await mewtwoX.locator('.boss-sprite').isVisible(),'The preview must leave the static sprite in place.');
     await page.mouse.move(0,0);
     await popup.waitFor({state:'hidden'});
+    // Sweep across the actual egg images, then continue into a category and its grid.
+    const egg = key => tab(key).locator('.boss-egg');
+    await tab('super-mega').focus();
+    const eggHistory = await page.evaluate(() => history.length);
+    await egg('mega').dispatchEvent('pointermove', {pointerType:'touch'});
+    await egg('mega').dispatchEvent('pointermove', {pointerType:'mouse', buttons:1});
+    await selected('super-mega');
+    for (const key of ['legendary-mega','five-star','mega','five-star','legendary-mega','super-mega','five-star']) {
+        await egg(key).hover();
+        assert.equal(new URL(page.url()).searchParams.get('tier') || 'super-mega', key);
+        await selected(key);
+        await selectedRelease('released');
+        assert(await tab('super-mega').evaluate(el => el === document.activeElement));
+        assert.equal(await page.evaluate(() => history.length), eggHistory);
+    }
+    // A diagonal path to either edge of the category row crosses another egg.
+    for (const key of ['paradox','legendary']) {
+        await egg('five-star').hover();
+        const box = await category(key).boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {steps:20});
+        assert.equal(new URL(page.url()).searchParams.get('tier'), 'five-star');
+        await selectedCategory(key);
+    }
+    await category('mythical').hover();
+    await selectedCategory('mythical');
+    await roster().locator('.boss-entry:visible').first().hover();
+    await popup.waitFor({state:'visible'});
+    await selectedCategory('mythical');
+    assert.equal(await page.evaluate(() => history.length), eggHistory);
+    await egg('mega').hover();
+    await selected('mega');
+    await tab('mega').click();
+    await page.goBack();
+    await selected('super-mega');
+    await page.goForward();
+    await selected('mega');
+    // Scroll the first egg underneath a still pointer before moving onto the image.
+    const firstEgg = await egg('super-mega').boundingBox();
+    await page.mouse.move(firstEgg.x + 10, firstEgg.y + firstEgg.height / 2 - 50);
+    await page.evaluate(() => window.scrollTo({top:50,behavior:'instant'}));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await selected('mega');
+    await egg('super-mega').hover();
+    await selected('super-mega');
+    assert.equal(await page.evaluate(() => scrollY), 50, 'Hovering a shorter tier must keep the strip still.');
+    await page.mouse.move(0,0);
+    await page.goto(start.toString(), {waitUntil:'domcontentloaded'});
+    await selected('super-mega');
+
     // Desktop hover changes the view without taking focus, scrolling or growing history.
     await tab('super-mega').focus();
     const initialLength = await page.evaluate(() => history.length);
@@ -330,6 +379,10 @@ try {
     await page.goBack();
     await selectedCategory('paradox');
     await page.goForward();
+    await selectedCategory('mythical');
+    await egg('legendary-mega').hover();
+    await selected('legendary-mega');
+    await egg('five-star').hover();
     await selectedCategory('mythical');
     await release('unreleased').hover();
     await selectedRelease('unreleased');

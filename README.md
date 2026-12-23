@@ -171,7 +171,7 @@ Koraidon and Miraidon appear once under Legendary.
 Raid Bosses starts on **Released**. Where both groups exist, switch to
 **Unreleased** to see forms that have yet to debut in raids. The choice carries
 across tiers and categories. Bookmark it with `?bosses&tier=super-mega&release=unreleased`.
-On desktop, hover over a five-star category or release tab to switch views.
+On desktop, hover over an egg, five-star category or release tab to switch views.
 Each grid follows National Pokédex order with forms together. Five-boss grids
 show names in two centered rows. Other grids show four sprites per row on
 phones and six on wider screens. On phones, a picker appears as you scroll.

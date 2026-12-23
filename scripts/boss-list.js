@@ -341,14 +341,18 @@ let bossHoverOrigin = null;
 
 function ActivateBossTab(tab, hover = false) {
     const same = tab.getAttribute('aria-selected') === 'true';
-    if (same && (hover || !bossHoverOrigin || tab.dataset.tier)) return;
     const {tier, category, release} = tab.dataset;
+    if (same && (hover || !bossHoverOrigin || tier === bossHoverOrigin.tier)) return;
     const url = new URL(location.href);
     const params = url.searchParams;
     const previousRelease = params.get('release') === 'unreleased' ? 'unreleased' : 'released';
     if (tier) {
         params.set('tier', tier);
-        params.delete('category');
+        // Returning across the egg strip should bring back the original five-star category.
+        if (tier === bossHoverOrigin?.tier && bossHoverOrigin.category)
+            params.set('category', bossHoverOrigin.category);
+        else if (!same)
+            params.delete('category');
     } else if (category) {
         params.set('category', category);
     } else if (release === 'unreleased') {
@@ -359,12 +363,18 @@ function ActivateBossTab(tab, hover = false) {
 
     if (hover) {
         // Keep the tab strip still if a short (or empty) roster would clamp scrollY.
-        const panel = tab.closest('.boss-tier-group');
-        panel.style.minHeight = scrollY > 0 ? Math.ceil(innerHeight - panel.getBoundingClientRect().top) + 'px' : '';
-        // Category and release can both change during a single pass of the mouse.
+        const panel = document.querySelector('.boss-tier-group:not([hidden])');
+        const next = tier ? document.getElementById(tab.getAttribute('aria-controls')) : panel;
+        next.style.minHeight = scrollY > 0 ? Math.ceil(innerHeight - panel.getBoundingClientRect().top) + 'px' : '';
+        // A single pass of the mouse can cross all three rows of tabs.
         const active = panel.querySelector('.boss-category-tab[aria-selected="true"]')?.dataset.category;
-        bossHoverOrigin ??= {category:active, release:previousRelease, url:location.href, state:history.state};
-        if ((category || active) === bossHoverOrigin.category && (release || previousRelease) === bossHoverOrigin.release) {
+        bossHoverOrigin ??= {
+            tier:panel.dataset.category, category:active, release:previousRelease,
+            url:location.href, state:history.state,
+        };
+        const nextCategory = tier ? params.get('category') || undefined : category || active;
+        if (next.dataset.category === bossHoverOrigin.tier && nextCategory === bossHoverOrigin.category
+                && (release || previousRelease) === bossHoverOrigin.release) {
             history.replaceState(bossHoverOrigin.state, '', bossHoverOrigin.url);
             bossHoverOrigin = null;
         } else {
@@ -390,21 +400,27 @@ function BindBossList() {
     });
     // An enter event can also fire when scrolling brings a tab under a stationary mouse.
     const canHover = matchMedia('(any-hover:hover) and (any-pointer:fine)');
-    let releaseTimer;
-    $('#boss-list-groups').on('pointermove', '.boss-category-tab, .boss-release-tab', function(event) {
+    let hoverTimer;
+    $('#boss-tier-tabs, #boss-list-groups').on('pointermove', '[role="tab"]', function(event) {
         if (event.pointerType !== 'mouse' || event.buttons || !canHover.matches) return;
-        if (this.dataset.category) {
+        if (this.getAttribute('aria-selected') === 'true') return;
+        // Moving diagonally down to a category can cross the bottom of another egg.
+        // Switch immediately across the strip, but let the pointer pass through that edge.
+        const egg = this.dataset.tier && this.getBoundingClientRect();
+        const crossing = egg && event.clientY > egg.top + egg.height / 2
+            && (event.originalEvent.movementY > 0 || hoverTimer);
+        if (!this.dataset.release && !crossing) {
             ActivateBossTab(this, true);
-        } else if (!releaseTimer && this.getAttribute('aria-selected') !== 'true') {
-            // Ignore a quick crossing on the way from a category to a sprite.
-            releaseTimer = setTimeout(() => {
-                releaseTimer = null;
+        } else if (!hoverTimer || crossing) {
+            clearTimeout(hoverTimer);
+            hoverTimer = setTimeout(() => {
+                hoverTimer = null;
                 if (this.matches(':hover') && this.offsetWidth) ActivateBossTab(this, true);
             }, 75);
         }
-    }).on('pointerleave pointerdown keydown', '.boss-release-tab', () => {
-        clearTimeout(releaseTimer);
-        releaseTimer = null;
+    }).on('pointerleave pointerdown keydown', '[role="tab"]', () => {
+        clearTimeout(hoverTimer);
+        hoverTimer = null;
     });
     $('#boss-tier-tabs, #boss-list-groups').on('click', '[role="tab"]', function() {
         ActivateBossTab(this);
