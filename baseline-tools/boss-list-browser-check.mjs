@@ -16,25 +16,45 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     const tab = (key, target = page) => target.locator('#boss-tab-' + key);
     const panel = (key, target = page) => target.locator('#boss-tier-' + key);
+    const category = (key, target = page) => target.locator('#boss-category-' + key);
+    async function selectedCategory(key, target = page) {
+        const tier = panel('five-star', target);
+        const active = category(key, target);
+        await active.waitFor();
+        assert.equal(await tier.getByRole('tab', {selected:true}).count(), 1);
+        assert.equal(await active.getAttribute('aria-selected'), 'true');
+        assert.equal(await active.getAttribute('tabindex'), '0');
+        assert.equal(await tier.locator('[role="tab"][tabindex="0"]').count(), 1);
+        const visible = tier.getByRole('tabpanel');
+        assert.equal(await visible.count(), 1);
+        assert.equal(await visible.getAttribute('id'), await active.getAttribute('aria-controls'));
+        assert.equal(await visible.getAttribute('aria-labelledby'), await active.getAttribute('id'));
+        assert.equal(await visible.getAttribute('data-category'), key);
+    }
     async function selected(key, target = page) {
         await panel(key, target).waitFor({timeout:120000});
-        assert.equal(await target.getByRole('tabpanel').count(),1);
+        assert.equal(await target.locator('.boss-tier-group:visible').count(),1);
+        assert.equal(await target.locator('.boss-tier-rosters:visible').count(),1);
         assert.equal(await tab(key, target).getAttribute('aria-selected'),'true');
         assert.equal(await tab(key, target).getAttribute('tabindex'),'0');
         assert.equal(await target.locator('.boss-egg-tab[tabindex="-1"]').count(),3);
         assert(await tab(key, target).evaluate(tab => {
-            const heading = document.getElementById(tab.getAttribute('aria-controls')).querySelector('.boss-tier-heading');
-            const strip = getComputedStyle(heading);
+            const tier = document.getElementById(tab.getAttribute('aria-controls'));
+            const strip = getComputedStyle(tier);
             const selected = getComputedStyle(tab);
-            const fill = strip.backgroundColor;
-            return Math.abs(tab.getBoundingClientRect().bottom - heading.getBoundingClientRect().top) < 1
-                && selected.backgroundColor === fill && strip.borderTopWidth === '0px'
+            const fill = strip.borderTopColor;
+            return Math.abs(tab.getBoundingClientRect().bottom - tier.getBoundingClientRect().top) < 1
+                && selected.backgroundColor === fill && strip.borderTopWidth !== '0px'
                 && (selected.borderBottomWidth === '0px' || selected.borderBottomColor === 'rgba(0, 0, 0, 0)')
                 && [...tab.parentElement.children].every(other => other === tab || getComputedStyle(other).backgroundColor !== fill);
         }), 'Only the selected egg tab should join the matching tier strip.');
     }
     const start = new URL(base); start.search = '?bosses';
     await page.goto(start.toString(), {waitUntil:'domcontentloaded'});
+    await page.locator('.boss-entry').first().waitFor({timeout:120000});
+    assert.doesNotMatch(await page.locator('#boss-list').innerText(), /\bHP\b|\btotal\b|\bReleased\b|PokeMiners|Serebii/);
+    assert.equal((await page.locator('#footer').innerText()).trim(),
+        'PalkiaDex is not affiliated with The Pokémon Company, Niantic, Scopely, Pokémon Go, or any other such entities.');
     await selected('super-mega');
     assert.equal(await page.title(), 'Raid Bosses - PalkiaDex');
     assert.equal(await page.locator('#boss-list .raid-page-links, #boss-list .card-header').count(),0);
@@ -51,33 +71,38 @@ try {
     ]);
     await page.locator('.boss-egg').evaluateAll(images => Promise.all(images.map(image => image.decode())));
     const report = await page.evaluate(() => {
-        const readRoster = () => [...document.querySelectorAll('.boss-tier-group')].flatMap(tier =>
-            [...tier.querySelectorAll('.boss-release-roster')].flatMap(roster =>
-                [...roster.querySelectorAll('.boss-entry')].map(link => ({key:link.dataset.key,
-                    hp:Number(tier.dataset.hp), availability:roster.dataset.availability}))));
+        const readRoster = () => [...document.querySelectorAll('.boss-entry')].map(link => ({
+            key:link.dataset.key, hp:Number(link.closest('.boss-tier-group').dataset.hp),
+            availability:link.dataset.availability,
+        }));
         const rendered = readRoster();
-        const groups = GetBossListGroups();
-        const expected = groups.flatMap(group => ['released','unreleased'].flatMap(availability =>
-            group[availability].map(pokemon => ({key:PokemonDataKey(pokemon),hp:group.hp,availability}))));
-        if (JSON.stringify(rendered) !== JSON.stringify(expected)) throw new Error('Rendered roster differs from the calculation pools.');
-        const pool = new Set(GetRaidBosses(null,null,false).concat(GetRaidBosses(null,null,true)).map(PokemonDataKey));
-        if (pool.size !== rendered.length || rendered.some(row => !pool.has(row.key))) throw new Error('Bosses missing or duplicated.');
-        for (const tier of document.querySelectorAll('.boss-tier-group')) {
-            const count = tier.querySelectorAll('.boss-entry').length;
-            if (tier.querySelector('.boss-tier-heading .boss-total-count').textContent !== count + ' total')
-                throw new Error('Tier totals must include all subsection rosters.');
-        }
-        for (const group of groups) for (const availability of ['released','unreleased']) {
-            const roster = document.querySelector(`[data-category="${group.key}"].boss-tier-rosters > [data-availability="${availability}"]`);
-            if (!!roster !== !!group[availability].length)
-                throw new Error('Only populated availability groups should appear.');
-            if (roster) {
-                const label = document.getElementById(roster.getAttribute('aria-labelledby'));
-                if (!label?.textContent.endsWith(BossListText(availability)))
-                    throw new Error('Each roster needs a readable availability label.');
+        const released = GetRaidBosses(null,null,false);
+        const current = new Set(released.map(PokemonDataKey));
+        const pool = new Map(GetRaidBosses(null,null,true).concat(released).map(p => [PokemonDataKey(p),p]));
+        if (pool.size !== rendered.length || new Set(rendered.map(row=>row.key)).size !== pool.size)
+            throw new Error('Bosses missing or duplicated.');
+        for (const group of document.querySelectorAll('.boss-tier-rosters')) {
+            const entries = group.querySelectorAll('.boss-entry');
+            if (group.querySelectorAll('.boss-roster').length !== (entries.length ? 1 : 0))
+                throw new Error('Expected a single grid per populated category.');
+            let prev;
+            for (const link of entries) {
+                const key = link.dataset.key;
+                const pokemon = pool.get(key);
+                if (!pokemon || GetBossListCategory(pokemon) !== group.dataset.category
+                        || GetRaidStats(pokemon).hp !== Number(group.closest('.boss-tier-group').dataset.hp))
+                    throw new Error('Wrong roster for ' + key);
+                if (prev && (pokemon.id < prev.id || (pokemon.id === prev.id &&
+                        GetPokemonForms(pokemon.id).indexOf(pokemon.form) < GetPokemonForms(prev.id).indexOf(prev.form))))
+                    throw new Error('Out of Pokédex or form order at ' + key);
+                prev = pokemon;
+                const status = current.has(key) ? '' : 'Unreleased';
+                if (link.dataset.availability !== (status ? 'unreleased' : 'released')
+                        || (link.querySelector('.boss-status')?.textContent || '') !== status
+                        || link.getAttribute('aria-label').includes('Unreleased') !== !!status)
+                    throw new Error('Incorrect release label for ' + key);
             }
         }
-        const released = GetRaidBosses(null,null,false);
         for (const id of [791,792,894,895,905]) {
             const boss = released.find(p => p.id === id && (id !== 905 || p.form === 'Incarnate'));
             if (!boss || boss.raid_tier !== 5 || GetRaidStats(boss).hp !== 15000) throw new Error('Missing current five-star profile: ' + id);
@@ -139,17 +164,17 @@ try {
             unreleased:rendered.filter(row=>row.availability==='unreleased').length};
     });
     for (const key of ['894/Normal','895/Normal','905/Incarnate'])
-        assert.equal(await page.locator(`.boss-tier-group[data-hp="15000"] .boss-release-roster[data-availability="released"] .boss-entry[data-key="${key}"]`).count(), 1);
+        assert.equal(await page.locator(`.boss-tier-group[data-hp="15000"] .boss-entry[data-availability="released"][data-key="${key}"]`).count(), 1);
     for (const id of [791,792])
-        assert.equal(await page.locator(`.boss-tier-rosters[data-category="legendary"] .boss-release-roster[data-availability="released"] .boss-entry[data-id="${id}"]`).count(), 1);
+        assert.equal(await page.locator(`.boss-tier-rosters[data-category="legendary"] .boss-entry[data-availability="released"][data-id="${id}"]`).count(), 1);
     for (const key of ['15/Mega','26/Mega','26/MegaY','71/Mega','80/Mega','121/Mega','149/Mega','227/Mega','229/Mega','302/Mega','310/Mega','687/Mega','870/Mega'])
-        assert.equal(await page.locator(`.boss-tier-group[data-category="mega"] .boss-release-roster[data-availability="released"] .boss-entry[data-key="${key}"]`).count(),report.promoted.includes(key) ? 0 : 1);
+        assert.equal(await page.locator(`.boss-tier-group[data-category="mega"] .boss-entry[data-availability="released"][data-key="${key}"]`).count(),report.promoted.includes(key) ? 0 : 1);
     for (const key of report.promoted)
-        assert.equal(await page.locator(`.boss-tier-group[data-category="super-mega"] .boss-release-roster[data-availability="released"] .boss-entry[data-key="${key}"]`).count(),1);
+        assert.equal(await page.locator(`.boss-tier-group[data-category="super-mega"] .boss-entry[data-availability="released"][data-key="${key}"]`).count(),1);
     for (const id of [652,655,658]) {
         const debuted = report.promoted.includes(id+'/Mega');
-        assert.equal(await page.locator(`.boss-release-roster[data-availability="released"] .boss-entry[data-key="${id}/Mega"]`).count(),debuted ? 1 : 0);
-        assert.equal(await page.locator(`.boss-release-roster[data-availability="unreleased"] .boss-entry[data-key="${id}/Mega"]`).count(),debuted ? 0 : 1);
+        assert.equal(await page.locator(`.boss-entry[data-availability="released"][data-key="${id}/Mega"]`).count(),debuted ? 1 : 0);
+        assert.equal(await page.locator(`.boss-entry[data-availability="unreleased"][data-key="${id}/Mega"]`).count(),debuted ? 0 : 1);
     }
     assert.equal(await page.locator('.boss-entry[data-key="800/Ultra"],.boss-entry[data-key="890/Eternamax"]').count(), 0);
     assert(!await page.locator('.boss-name .raid-species').evaluateAll(names=>names.some(name=>name.textContent.startsWith('Shadow '))),
@@ -170,20 +195,60 @@ try {
     await popup.waitFor({state:'hidden'});
     await tab('legendary-mega').click();
     await selected('legendary-mega');
-    assert.equal(await panel('legendary-mega').locator('.boss-hp').textContent(),'22,500 HP');
     assert.equal(new URL(page.url()).searchParams.get('tier'),'legendary-mega');
     await tab('legendary-mega').focus();
     await page.keyboard.press('ArrowRight');
     await selected('five-star');
     assert(await tab('five-star').evaluate(tab=>tab===document.activeElement));
-    assert.deepEqual(await panel('five-star').locator('.boss-subsection-heading h3').allTextContents(),
-        ['Legendary','Sub-Legendary','Mythical','Ultra Beasts','Paradox Pokémon']);
-    assert.equal(await panel('five-star').locator('[data-category="ultra-beasts"] [data-id="793"]').count(), 1);
-    const paradox = panel('five-star').locator('.boss-subsection-heading').filter({hasText:'Paradox Pokémon'});
-    if (await paradox.locator('.boss-total-count').textContent() === '0 total')
-        assert.equal(await paradox.locator('+ .boss-list-note').textContent(), 'No eligible raid bosses in this category yet.');
+    const categories = ['Legendary','Sub-Legendary','Mythical','Ultra Beasts','Paradox Pokémon'];
+    if (await panel('five-star').locator('.boss-tier-rosters[data-category="other"] .boss-entry').count())
+        categories.push('Other');
+    assert.deepEqual(await panel('five-star').getByRole('tab').allTextContents(), categories);
+    await selectedCategory('legendary');
+    await page.emulateMedia({forcedColors:'active'});
+    for (const active of [tab('five-star'),category('legendary')]) {
+        assert(await active.evaluate(el => {
+            const style = getComputedStyle(el);
+            return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2;
+        }), 'The selected tab needs a visible indicator in forced colors.');
+    }
+    await page.emulateMedia({forcedColors:'none'});
+    await page.keyboard.press('Tab');
+    assert(await category('legendary').evaluate(tab => tab === document.activeElement));
+    await page.keyboard.press('ArrowLeft');
+    if (categories.includes('Other')) {
+        await selectedCategory('other');
+        await page.keyboard.press('ArrowLeft');
+    }
+    await selectedCategory('paradox');
+    const paradox = panel('five-star').getByRole('tabpanel');
+    if (!await paradox.locator('.boss-entry').count())
+        assert.equal(await paradox.innerText(), 'No eligible raid bosses in this category yet.');
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowRight');
+    await selectedCategory('sub-legendary');
+    await category('mythical').click();
+    await selectedCategory('mythical');
+    assert.equal(new URL(page.url()).searchParams.get('category'),'mythical');
+    await page.goBack();
+    await selectedCategory('sub-legendary');
+    await page.goForward();
+    await selectedCategory('mythical');
+    await page.reload({waitUntil:'domcontentloaded'});
+    await selectedCategory('mythical');
+    await category('ultra-beasts').click();
+    await selectedCategory('ultra-beasts');
+    assert(await panel('five-star').locator('[data-id="793"]').isVisible());
+    assert(!await panel('five-star').locator('[data-id="150"]').first().isVisible());
+    const invalid = new URL(start);
+    invalid.search = '?bosses&tier=five-star&category=unknown';
+    await page.goto(invalid.toString(), {waitUntil:'domcontentloaded'});
+    await selected('five-star');
+    await selectedCategory('legendary');
+    await tab('five-star').focus();
     await page.keyboard.press('End');
     await selected('mega');
+    assert(!new URL(page.url()).searchParams.has('category'));
     await page.keyboard.press('Home');
     await selected('super-mega');
     await page.goBack();
@@ -225,14 +290,12 @@ try {
     await page.unroute(missingAnimation);
 
     async function superMegaRow(columns) {
-        const row = await panel('super-mega').locator('.boss-roster').evaluateAll(rosters => {
-            const largest = rosters.sort((a, b) => b.childElementCount - a.childElementCount)[0];
-            const entries = [...largest.querySelectorAll('.boss-entry')];
+        const row = await panel('super-mega').locator('.boss-entry').evaluateAll(entries => {
             const top = entries[0].getBoundingClientRect().top;
             return entries.filter(entry => entry.getBoundingClientRect().top === top).map(entry => {
-                const {left, height} = entry.getBoundingClientRect();
+                const {left} = entry.getBoundingClientRect();
                 const spriteWidth = entry.querySelector('.boss-sprite').getBoundingClientRect().width;
-                return {left, height, spriteWidth};
+                return {left, spriteWidth};
             });
         });
         assert.equal(row.length,columns);
@@ -248,41 +311,35 @@ try {
                 .every((rect,i,rects)=>rect.bottom===rects[0].bottom&&rect.left>=0&&rect.right<=innerWidth
                     &&(!i || Math.abs(rect.left - rects[i-1].right) <= 1)
                     &&rect.width>=44&&rect.height>=44),
-            fullWidth:[...document.querySelectorAll('.boss-tier-group:not([hidden]) .boss-tier-rosters')].every(group => {
-                const bounds = group.getBoundingClientRect();
-                const [first, second] = [...group.children].map(roster => roster.getBoundingClientRect());
-                return [...group.children].every(roster => {
-                    const rect = roster.getBoundingClientRect();
-                    return Math.abs(rect.width - bounds.width) < 1 && Math.abs(rect.left - bounds.left) < 1;
-                }) && (!second || first.bottom <= second.top + 1);
-            }),
             namesHidden:[...document.querySelectorAll('.boss-entry > .boss-name')]
                 .every(name=>getComputedStyle(name).display==='none'),
             accessible:[...document.querySelectorAll('.boss-entry')].every(link=>link.getAttribute('aria-label')),
         }));
         assert.equal(layout.overflow, false, `Page overflow at ${width}px.`);
         assert(layout.tabsFit, `The egg tabs must meet edge to edge at ${width}px.`);
-        assert(layout.fullWidth, `Availability groups must stack and use the full width at ${width}px.`);
         assert(layout.namesHidden&&layout.accessible,`Names should be hidden visually and remain accessible at ${width}px.`);
         const columns = width <= 600 ? 4 : 6;
         const reference = await superMegaRow(columns);
         for (const key of ['legendary-mega','five-star','mega','super-mega']) {
             await tab(key).click();
-            assert(await panel(key).locator('.boss-entry').evaluateAll(links =>
-                links.every(link => !link.innerText.trim() && link.getAttribute('aria-label'))),
-                `${key} should show sprites alone and keep accessible names at ${width}px.`);
+            assert.doesNotMatch(await panel(key).innerText(), /\bHP\b|\btotal\b|\bReleased\b/);
             const aligned = await panel(key).evaluate((tier, reference) => {
-                return [...tier.querySelectorAll('.boss-roster')].every(roster => {
+                return [...tier.querySelectorAll('.boss-tier-rosters:not([hidden]) .boss-roster')].every(roster => {
                     const bounds = roster.getBoundingClientRect();
                     const entries = [...roster.querySelectorAll('.boss-entry')];
                     return entries.every((entry, i) => {
                         const cell = entry.getBoundingClientRect();
                         const icon = entry.querySelector('.boss-sprite').getBoundingClientRect();
+                        const style = getComputedStyle(entry.querySelector('.boss-sprite'));
+                        const tag = entry.querySelector('.boss-status')?.getBoundingClientRect();
                         const col = i % reference.length;
                         const expected = reference[col];
                         const previous = entries[i-1]?.getBoundingClientRect();
                         return (!previous || (col ? cell.top === previous.top : cell.top >= previous.bottom))
-                            && cell.left === expected.left && cell.height === expected.height
+                            && cell.left === expected.left && style.opacity === '1' && style.filter === 'none'
+                            && (entry.innerText.trim() === (tag ? 'Unreleased' : ''))
+                            && (!tag || (tag.top >= icon.bottom && tag.bottom <= cell.bottom
+                                && tag.left >= cell.left - 1 && tag.right <= cell.right + 1))
                             && cell.left >= bounds.left - 1 && cell.right <= bounds.right + 1
                             && !entry.querySelector('img') && icon.width === expected.spriteWidth
                             && icon.width <= cell.width + 1 && icon.height <= cell.height + 1;
@@ -304,6 +361,7 @@ try {
     }
     await page.setViewportSize({width:1100,height:900});
     await tab('five-star').click();
+    await category('sub-legendary').click();
     await page.locator('.boss-entry[data-key="905/Incarnate"]').focus();
     await page.keyboard.press('Tab');
     await page.waitForFunction(() => {
@@ -317,6 +375,8 @@ try {
     await page.locator('#boss-name-popup').waitFor({state:'hidden'});
     await page.locator('.boss-entry[data-key="905/Incarnate"]').click();
     await page.waitForFunction(() => document.querySelector('#pokedex-page')?.checkVisibility());
+    assert(await page.locator('#footer-links').isVisible());
+    assert.match(await page.locator('#footer').innerText(), /trademark of Nintendo/);
     assert.equal(new URL(page.url()).searchParams.get('p'), '905');
     assert.equal(new URL(page.url()).searchParams.get('f'), 'Incarnate');
     await page.goBack();
@@ -329,6 +389,8 @@ try {
     await selected('five-star');
     await page.reload({waitUntil:'domcontentloaded'});
     await selected('five-star');
+    await selectedCategory('sub-legendary');
+    assert(!await page.locator('#footer-links').isVisible());
     assert.equal(new URL(page.url()).searchParams.get('tier'),'five-star');
     assert.equal(await page.locator('.boss-entry').count(), report.released + report.unreleased);
     const sections = page.locator('.raid-page-links');
@@ -339,6 +401,7 @@ try {
     await page.locator('#section-leaderboard').click();
     await page.waitForFunction(() => document.querySelector('#raid-leaderboard')?.checkVisibility());
     assert.equal(await sections.locator('[aria-current="page"]').innerText(), 'Leaderboard');
+    assert(await page.locator('#footer-links').isVisible());
     await page.locator('#raid-boss-list').click();
     await selected('super-mega');
     assert(new URL(page.url()).searchParams.has('bosses'));
@@ -358,13 +421,14 @@ try {
     assert.equal(await touch.locator('.boss-roster img').count(),0);
     await tab('five-star',touch).tap();
     await selected('five-star',touch);
-    assert.equal(await panel('five-star',touch).locator('.boss-hp').textContent(),'15.000 PS');
+    await selectedCategory('legendary',touch);
     await touch.reload({waitUntil:'domcontentloaded'});
     await selected('five-star',touch);
     await touch.goBack();
     await selected('mega',touch);
     await touch.goForward();
     await selected('five-star',touch);
+    await category('sub-legendary',touch).tap();
     const touchBoss=touch.locator('.boss-entry[data-key="905/Incarnate"]');
     const preview=touch.locator('#boss-preview');
     const entry=key=>touch.locator('.boss-entry[data-key="'+key+'"]');
@@ -387,21 +451,28 @@ try {
     assert.match(await preview.locator('#boss-weaknesses').innerText(),/Eléctrico.*Hielo/);
     assert(new URL(touch.url()).searchParams.has('bosses'),'The first tap previews the boss.');
     await jump.waitFor();
-    await jump.selectOption('boss-ultra-beasts-released-roster');
-    assert.match(await touch.locator('#boss-jump-bar span').innerText(),/Ultraentes/);
-    await jump.selectOption('boss-mythical-unreleased-roster');
-    assert.match(await touch.locator('#boss-jump-bar span').innerText(),/Singulares · No disponibles/);
+    assert.match(await touch.locator('#boss-jump-bar span').innerText(),/Sublegendarios/);
+    await jump.selectOption('ultra-beasts');
+    await selectedCategory('ultra-beasts',touch);
+    assert(!await preview.isVisible());
+    await category('mythical',touch).tap();
+    await selectedCategory('mythical',touch);
+    const fireReleased = await touch.evaluate(() =>
+        GetRaidBosses().some(p => p.id === 493 && p.form === 'Fire'));
     assert.match(await entry('493/Fire').getAttribute('aria-label'),/Fuego/);
-    const mythical=touch.locator('#boss-mythical-unreleased-roster');
-    await mythical.locator('summary').tap();
-    assert(!await entry('493/Fire').isVisible());
-    await mythical.locator('summary').tap();
-    assert(await entry('493/Fire').isVisible());
+    assert.deepEqual(await entry('493/Fire').locator('.boss-status').allInnerTexts(), fireReleased ? [] : ['Sin debut']);
     await entry('493/Fire').tap();
     await previewFits(entry('493/Fire'));
     assert.match(await preview.locator('h2').innerText(),/Arceus.*Fuego/);
     await preview.locator('#boss-preview-close').tap();
     await preview.waitFor({state:'hidden'});
+    await touch.evaluate(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'instant'}));
+    await jump.waitFor();
+    assert.match(await touch.locator('#boss-jump-bar span').innerText(),/Singulares/);
+    await jump.selectOption('five-star');
+    await selectedCategory('mythical',touch);
+    assert.equal(await jump.inputValue(), 'mythical', 'Returning to the top must keep the picker in sync.');
+    await touch.evaluate(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'instant'}));
     await jump.selectOption('super-mega');
     await selected('super-mega',touch);
     const x=entry('150/Mega'), y=entry('150/MegaY');
@@ -482,6 +553,7 @@ try {
     await selected('super-mega',touch);
     await tab('five-star',touch).tap();
     await selected('five-star',touch);
+    await category('sub-legendary',touch).tap();
     await touchBoss.tap();
     await preview.waitFor();
     const selectedTop=await touch.evaluate(()=>window.scrollY);
@@ -494,6 +566,7 @@ try {
     await touch.goBack();
     await preview.waitFor();
     await previewFits(touchBoss);
+    await selectedCategory('sub-legendary',touch);
     assert(Math.abs(await touch.evaluate(()=>window.scrollY)-selectedTop)<2,'Back should return to the same row.');
     await touchBoss.tap();
     await touch.waitForFunction(()=>document.querySelector('#pokedex-page')?.checkVisibility());

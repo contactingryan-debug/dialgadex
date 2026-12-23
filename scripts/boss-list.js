@@ -1,4 +1,4 @@
-/* The same eligible boss forms used by raid rankings, split by current availability. GPL-3.0. */
+/* The same eligible boss forms used by raid rankings, shown in Pokédex order. GPL-3.0. */
 const OPTIONAL_BOSS_GROUPS = ['other'];
 const BOSS_LIST_TIERS = [
     {key: 'super-mega', hp: 25000, egg: 'super-mega-egg.png'},
@@ -91,10 +91,6 @@ function GetBossListGroups() {
             const group = byCategory.get(GetBossListCategory(pokemon));
             if (group) group[availability].push(pokemon);
         }
-    }
-    for (const group of groups) for (const availability of ['released', 'unreleased']) {
-        group[availability].sort((a, b) => a.id - b.id
-            || GetPokemonForms(a.id).indexOf(a.form) - GetPokemonForms(b.id).indexOf(b.form));
     }
     return groups.filter(group => !OPTIONAL_BOSS_GROUPS.includes(group.key)
         || group.released.length || group.unreleased.length);
@@ -276,10 +272,7 @@ function FitBossPreview(restoreTop) {
 
 function OpenBossEntry(entry, counters = false) {
     if (bossListTouchTarget) {
-        const closed = [...entry.closest('.boss-tier-group').querySelectorAll('details:not([open])')];
-        history.replaceState({...history.state, bossView:{
-            key:entry.dataset.key, top:scrollY, closed:closed.map(el => el.id),
-        }}, '');
+        history.replaceState({...history.state, bossView:{key:entry.dataset.key, top:scrollY}}, '');
     }
     HideBossListPopup();
     if (counters) {
@@ -301,57 +294,37 @@ function BuildBossJumpMenu(tier) {
     const tiers = document.createElement('optgroup');
     tiers.label = BossListText('raid-tiers');
     for (const option of BOSS_LIST_TIERS) tiers.append(new Option(BossListText(option.key), option.key));
-    const sections = document.createElement('optgroup');
-    sections.label = label;
-    for (const roster of tier.querySelectorAll('.boss-release-roster')) {
-        const group = roster.parentElement.dataset.category;
-        const prefix = key === group ? '' : BossListText(group) + ' · ';
-        sections.append(new Option(prefix + BossListText(roster.dataset.availability), roster.id));
+    menu.replaceChildren(tiers);
+    const categories = tier.querySelectorAll('.boss-category-tab');
+    if (categories.length) {
+        const sections = document.createElement('optgroup');
+        sections.label = label;
+        for (const tab of categories) sections.append(new Option(tab.textContent, tab.dataset.category));
+        menu.append(sections);
     }
-    menu.replaceChildren(tiers, sections);
+    const active = tier.querySelector('.boss-category-tab[aria-selected="true"]');
+    menu.value = active?.dataset.category || key;
+    bar.children('span').text(active?.textContent || '');
     UpdateBossJumpBar();
 }
 
 function UpdateBossJumpBar() {
     const bar = document.getElementById('boss-jump-bar');
-    const tier = document.querySelector('.boss-tier-group:not([hidden])');
-    if (!tier || !tier.offsetWidth || !matchMedia('(max-width:600px)').matches) {
-        bar.hidden = true;
-        return;
-    }
-    const header = document.querySelector('header').getBoundingClientRect().bottom;
-    const title = tier.querySelector('.boss-tier-heading');
-    bar.hidden = title.getBoundingClientRect().top > header;
-    if (bar.hidden) return;
-    // The last group may be too short to reach the fixed bar before the page ends.
-    const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
-    const boundary = bar.getBoundingClientRect().bottom + 8;
-    const menu = document.getElementById('boss-jump');
-    let current = '';
-    for (const section of tier.querySelectorAll('.boss-release-roster')) {
-        if (!atEnd && current && section.getBoundingClientRect().top > boundary) break;
-        current = section.id;
-    }
-    if (bar.dataset.section !== current || menu.value !== current) {
-        bar.dataset.section = current;
-        menu.value = current;
-        bar.querySelector('span').textContent = menu.selectedOptions[0]?.text || '';
-    }
+    const roster = document.querySelector('.boss-tier-group:not([hidden]) .boss-tier-rosters:not([hidden])');
+    bar.hidden = !matchMedia('(max-width:600px)').matches || !roster?.offsetWidth
+        || roster.getBoundingClientRect().top > document.querySelector('header').getBoundingClientRect().bottom;
 }
 
 function JumpToBossSection() {
-    const tab = document.getElementById('boss-tab-' + this.value);
+    const tab = document.getElementById('boss-tab-' + this.value)
+        || document.getElementById('boss-category-' + this.value);
     HideBossListPopup();
-    if (tab) {
-        tab.click();
-        window.scrollTo({top:0, behavior:'instant'});
-        tab.focus({preventScroll:true});
-    } else {
-        const roster = document.getElementById(this.value);
-        roster.open = true;
-        roster.scrollIntoView({block:'start', behavior:'instant'});
-        roster.querySelector('summary').focus({preventScroll:true});
-    }
+    // Picking the current tier jumps to the top without losing its active category.
+    if (tab.matches('.boss-egg-tab[aria-selected="true"]'))
+        BuildBossJumpMenu(document.getElementById(tab.getAttribute('aria-controls')));
+    else tab.click();
+    window.scrollTo({top:0, behavior:'instant'});
+    tab.focus({preventScroll:true});
     UpdateBossJumpBar();
 }
 
@@ -363,13 +336,16 @@ function BindBossList() {
         event.preventDefault();
         OpenBossEntry(bossListTouchTarget, this.id === 'boss-view-counters');
     });
-    $('#boss-tier-tabs').on('click', '.boss-egg-tab', function() {
+    $('#boss-tier-tabs, #boss-list-groups').on('click', '[role="tab"]', function() {
         if (this.getAttribute('aria-selected') === 'true') return;
         const params = new URLSearchParams(location.search);
-        params.set('tier', this.dataset.tier);
+        const tier = this.dataset.tier || this.closest('.boss-tier-group').dataset.category;
+        params.set('tier', tier);
+        if (this.dataset.category) params.set('category', this.dataset.category);
+        else params.delete('category');
         UpdateURL(params);
-        SelectBossListTier(this.dataset.tier);
-    }).on('keydown', '.boss-egg-tab', function(event) {
+        SelectBossListTier(tier, this.dataset.category);
+    }).on('keydown', '[role="tab"]', function(event) {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const tabs = Array.from(this.parentElement.children);
         const current = tabs.indexOf(this);
@@ -437,9 +413,9 @@ async function LoadBossList() {
     const saved = history.state?.bossView;
     if (saved) {
         const tier = document.querySelector('.boss-tier-group:not([hidden])');
-        const entry = [...tier.querySelectorAll('.boss-entry')].find(el => el.dataset.key === saved.key);
+        const entry = [...tier.querySelectorAll('.boss-tier-rosters:not([hidden]) .boss-entry')]
+            .find(el => el.dataset.key === saved.key);
         if (!entry) return;
-        for (const section of tier.querySelectorAll('details')) section.open = !saved.closed.includes(section.id);
         // Browsers can restore the previous scroll offset after popstate handlers run.
         // Fit the card once that step is over and the correct roster is laid out.
         const request = pageRequest;
@@ -449,103 +425,90 @@ async function LoadBossList() {
     }
 }
 
-function SelectBossListTier(key) {
+function SelectBossTab(tabs, active) {
+    for (const tab of tabs) {
+        const selected = tab === active;
+        tab.setAttribute('aria-selected', selected);
+        tab.tabIndex = selected ? 0 : -1;
+        document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+    }
+}
+
+function SelectBossListTier(key, category) {
     HideBossListPopup();
-    $('#boss-tier-tabs .boss-egg-tab').each(function() {
-        const selected = this.dataset.tier === key;
-        this.setAttribute('aria-selected', selected);
-        this.tabIndex = selected ? 0 : -1;
-    });
-    $('#boss-list-groups .boss-tier-group').each(function() {
-        this.hidden = this.dataset.category !== key;
-    });
-    BuildBossJumpMenu(document.getElementById('boss-tier-' + key));
+    const tabs = [...document.querySelectorAll('.boss-egg-tab')];
+    const active = tabs.find(tab => tab.dataset.tier === key) || tabs[0];
+    SelectBossTab(tabs, active);
+    const tier = document.getElementById(active.getAttribute('aria-controls'));
+    const categories = [...tier.querySelectorAll('.boss-category-tab')];
+    SelectBossTab(categories, categories.find(tab => tab.dataset.category === category) || categories[0]);
+    BuildBossJumpMenu(tier);
 }
 
 function RenderBossList() {
     const tabs = $('#boss-tier-tabs').empty().attr('aria-label', BossListText('raid-tiers'));
     const container = $('#boss-list-groups').empty();
     const groups = GetBossListGroups();
-    const requestedTier = new URLSearchParams(location.search).get('tier');
-    const selectedTier = BOSS_LIST_TIERS.find(tier => tier.key === requestedTier) || BOSS_LIST_TIERS[0];
     for (const tier of BOSS_LIST_TIERS) {
         const tierGroups = groups.filter(group => group.hp === tier.hp);
-        const total = tierGroups.reduce((sum, group) => sum + group.released.length + group.unreleased.length, 0);
         const tabID = 'boss-tab-' + tier.key;
         const panelID = 'boss-tier-' + tier.key;
         const tierName = BossListText(tier.key);
         tabs.append($('<button type="button" class="boss-egg-tab" role="tab"></button>').attr({
-            id: tabID, 'data-tier': tier.key, 'aria-controls': panelID, 'aria-label': tierName,
+            id: tabID, 'data-tier': tier.key, 'aria-controls': panelID, 'aria-label': tierName, title: tierName,
         }).append(
             $('<img class="boss-egg" width="56" height="56" alt="">').attr('src', 'imgs/raids/' + tier.egg)));
-        const section = $('<section class="boss-tier-group" role="tabpanel" tabindex="0"></section>').attr({
+        const section = $('<section class="boss-tier-group" role="tabpanel"></section>').attr({
             id: panelID, 'data-hp': tier.hp, 'data-category': tier.key, 'aria-labelledby': tabID,
         });
-        section.append($('<h2 class="boss-tier-heading boss-tier-title"></h2>').append(
-            $('<span></span>').text(tierName),
-            $('<span class="boss-tier-meta"></span>').append(
-                $('<span class="boss-hp"></span>').text(BossListText('hp', {
-                    hp: tier.hp.toLocaleString(currentLocale),
-                })),
-                $('<span class="boss-total-count"></span>').text(BossListText('total-count', {
-                    count: total.toLocaleString(currentLocale),
-                })))));
-        if (!total) section.append($('<p class="boss-list-note"></p>').text(BossListText('empty-tier')));
-        for (const group of tierGroups) {
-            const optional = OPTIONAL_BOSS_GROUPS.includes(group.key);
-            if (tier.categories && !optional) {
-                const count = group.released.length + group.unreleased.length;
-                section.append($('<div class="boss-subsection-heading boss-tier-title"></div>').append(
-                    $('<h3></h3>').text(BossListText(group.key)),
-                    $('<span class="boss-total-count"></span>').text(BossListText('total-count', {
-                        count: count.toLocaleString(currentLocale),
-                    }))));
-                if (!count) {
-                    section.append($('<p class="boss-list-note"></p>').text(BossListText('empty-category')));
-                    continue;
-                }
+        if (tier.categories) {
+            const categories = $('<div class="boss-categories" role="tablist"></div>')
+                .attr('aria-label', tierName).appendTo(section);
+            for (const group of tierGroups) {
+                const categoryID = 'boss-category-' + group.key;
+                const rosterID = 'boss-roster-' + group.key;
+                categories.append($('<button type="button" class="boss-category-tab" role="tab"></button>').attr({
+                    id: categoryID, 'data-category': group.key, 'aria-controls': rosterID,
+                }).text(BossListText(group.key)));
+                section.append(BuildBossRoster(group, 'empty-category').attr({
+                    id: rosterID, role: 'tabpanel', 'aria-labelledby': categoryID,
+                }));
             }
-            section.append(BuildBossRosters(group, optional));
+        } else {
+            section.append(BuildBossRoster(tierGroups[0], 'empty-tier'));
         }
         container.append(section);
     }
-    SelectBossListTier(selectedTier.key);
+    const params = new URLSearchParams(location.search);
+    SelectBossListTier(params.get('tier'), params.get('category'));
 }
 
-function BuildBossRosters(group, optional) {
-    const rosters = $('<div class="boss-tier-rosters"></div>').attr('data-category', group.key)
-        .toggleClass('boss-extra-roster', optional);
-    for (const availability of ['released', 'unreleased']) {
-        const pokemonList = group[availability];
-        if (!pokemonList.length) continue;
-
-        const labelID = 'boss-' + group.key + '-' + availability;
-        const label = BossListText(availability);
-        const groupLabel = optional ? BossListText(group.key) + ' · ' + label : label;
-        const section = $('<details class="boss-release-roster" open></details>').attr({
-            id: labelID + '-roster',
-            'data-availability': availability,
-            'aria-labelledby': labelID,
-        });
-        const heading = $('<summary class="boss-release-heading"></summary>').append(
-            $('<span class="boss-release-label"></span>').attr('id', labelID).text(groupLabel),
-            $('<span></span>').text(pokemonList.length.toLocaleString(currentLocale)));
-        const roster = $('<ul class="boss-roster"></ul>');
-        for (const pokemon of pokemonList) {
-            const name = BossListPokemonName(pokemon).attr('aria-hidden', 'true');
-            const query = new URLSearchParams({p: pokemon.id, f: pokemon.form});
-            if (currentLocale !== 'en') query.set('lang', currentLocale);
-            const link = $('<a class="boss-entry"></a>').attr({
-                href: '?' + query,
-                'data-key': PokemonDataKey(pokemon), 'data-id': pokemon.id, 'data-form': pokemon.form,
-                'aria-label': name.text(),
-            });
-            const sprite = $('<span class="pokemon-icon boss-sprite" aria-hidden="true"></span>');
-            SetPokemonIcon(sprite, pokemon.id, pokemon.form);
-            link.data('boss', pokemon).append(sprite, name);
-            roster.append($('<li></li>').append(link));
-        }
-        rosters.append(section.append(heading, roster));
+function BuildBossRoster(group, emptyMessage) {
+    const panel = $('<div class="boss-tier-rosters"></div>').attr('data-category', group.key);
+    const bosses = group.released.concat(group.unreleased).sort((a, b) => a.id - b.id
+        || GetPokemonForms(a.id).indexOf(a.form) - GetPokemonForms(b.id).indexOf(b.form));
+    if (!bosses.length) {
+        return panel.attr('tabindex', 0).append($('<p class="boss-list-note"></p>').text(BossListText(emptyMessage)));
     }
-    return rosters;
+    // Raid availability can differ from a form's availability as an attacker.
+    const unreleased = new Set(group.unreleased);
+    const roster = $('<ul class="boss-roster"></ul>').appendTo(panel);
+    for (const pokemon of bosses) {
+        const name = BossListPokemonName(pokemon).attr('aria-hidden', 'true');
+        const status = unreleased.has(pokemon) ? BossListText('unreleased') : '';
+        const query = new URLSearchParams({p: pokemon.id, f: pokemon.form});
+        if (currentLocale !== 'en') query.set('lang', currentLocale);
+        const link = $('<a class="boss-entry"></a>').attr({
+            href: '?' + query,
+            'data-key': PokemonDataKey(pokemon), 'data-id': pokemon.id, 'data-form': pokemon.form,
+            'data-availability': status ? 'unreleased' : 'released',
+            'aria-label': status ? name.text() + ', ' + status : name.text(),
+        });
+        const sprite = $('<span class="pokemon-icon boss-sprite" aria-hidden="true"></span>');
+        SetPokemonIcon(sprite, pokemon.id, pokemon.form);
+        link.data('boss', pokemon).append($('<span class="boss-art"></span>').append(sprite), name);
+        if (status) link.append($('<span class="boss-status"></span>').text(status));
+        roster.append($('<li></li>').append(link));
+    }
+    return panel;
 }

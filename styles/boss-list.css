@@ -8,8 +8,6 @@
     clip-path:inset(50%);
     white-space:nowrap;
 }
-.boss-art-credit { margin:0; padding:0 1rem .85rem; color:var(--col-text-midkey); font-size:.7rem; }
-.boss-art-credit a { text-decoration:underline; text-underline-offset:2px; }
 /* Let the tab outlines form the top of the card, sharing each adjoining edge. */
 #boss-tier-tabs {
     display:grid;
@@ -53,37 +51,43 @@
 .boss-egg-tab:focus:not(:focus-visible) { outline:none; }
 .boss-egg-tab:focus-visible { outline:2px solid var(--col-text); outline-offset:-4px; }
 .boss-egg { width:clamp(38px,12vw,56px); height:auto; aspect-ratio:1; object-fit:contain; }
-.boss-tier-group:focus-visible { outline:2px solid var(--col-accent); outline-offset:-2px; }
-.boss-tier-heading { margin:0; padding:.6rem .75rem; background:var(--col-widget); font-size:1rem; }
-.boss-tier-title { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.3rem .75rem; }
-.boss-tier-meta { display:flex; align-items:baseline; gap:.75rem; margin-left:auto; }
-.boss-hp { font-size:.8rem; font-weight:400; color:var(--col-text-midkey); white-space:nowrap; }
-.boss-total-count { margin-left:auto; color:var(--col-text-midkey); font-size:.75rem; font-weight:400; white-space:nowrap; }
-.boss-subsection-heading { padding:.4rem .75rem; border-top:1px solid var(--col-outline); background:var(--col-alt-bg); }
-.boss-subsection-heading h3 { margin:0; font-size:.85rem; font-weight:700; }
-.boss-release-roster { padding:.45rem .65rem; background:var(--col-row-bg); }
-.boss-release-roster[data-availability="unreleased"] { background:var(--col-alt-bg); }
-.boss-extra-roster, .boss-release-roster + .boss-release-roster { border-top:1px solid var(--col-outline); }
-.boss-release-heading {
+.boss-tier-group {
+    border-top:5px solid var(--col-widget);
+    border-radius:0 0 var(--card-radius, 0) var(--card-radius, 0);
+    background:var(--col-row-bg);
+}
+.boss-categories {
     display:flex;
-    align-items:center;
-    gap:.45rem;
-    padding:0 .15rem;
-    min-height:1.75rem;
-    color:var(--col-text-midkey);
+    flex-wrap:wrap;
+    background:var(--col-alt-bg);
+    border-bottom:1px solid var(--col-outline);
+}
+.boss-category-tab {
+    flex:1 1 auto;
+    min-height:44px;
+    padding:.4rem .3rem;
+    -webkit-tap-highlight-color:transparent;
+    border:0;
+    border-radius:0;
+    box-shadow:none;
+    background:transparent;
     font-size:.8rem;
-    list-style:none;
-    cursor:pointer;
+    font-weight:700;
+    color:var(--col-text-midkey);
 }
-.boss-release-heading::-webkit-details-marker { display:none; }
-.boss-release-heading span + span {
-    background:var(--col-widget-back-hover);
-    font-variant-numeric:tabular-nums;
-    font-size:.7rem;
-    padding:.05rem .45rem;
-    border-radius:1rem;
+.boss-category-tab:hover { background:var(--col-widget-back-hover); box-shadow:none; }
+.boss-category-tab[aria-selected="true"] {
+    background:var(--col-row-bg);
+    color:var(--col-accent);
+    box-shadow:inset 0 -3px currentColor;
 }
-.boss-release-heading::after, #boss-jump-bar::after {
+.boss-category-tab:focus-visible, .boss-tier-rosters:focus-visible { outline:2px solid var(--col-text); outline-offset:-3px; }
+@media (forced-colors:active) {
+    #boss-list [role="tab"][aria-selected="true"] { outline:3px solid Highlight; outline-offset:-4px; }
+    #boss-list [role="tab"][aria-selected="true"]:focus-visible { outline-style:double; }
+}
+.boss-tier-rosters { padding:.5rem .65rem; }
+#boss-jump-bar::after {
     content:"";
     width:.45rem;
     height:.45rem;
@@ -93,8 +97,6 @@
     border-width:0 2px 2px 0;
     transform:rotate(45deg);
 }
-.boss-release-roster:not([open]) .boss-release-heading::after { transform:rotate(-45deg); margin-bottom:0; }
-.boss-release-label { font-weight:700; }
 .boss-roster {
     display:grid;
     grid-template-columns:repeat(6,minmax(0,1fr));
@@ -103,25 +105,37 @@
     padding:0;
     list-style:none;
 }
+.boss-roster li { display:flex; min-width:0; }
 .boss-entry {
     display:flex;
+    flex-direction:column;
     align-items:center;
-    justify-content:center;
+    width:100%;
+    padding:.25rem 0;
+    border-radius:.5rem;
+    color:var(--col-text);
+    text-align:center;
+    text-decoration:none;
+}
+.boss-art {
+    display:grid;
+    place-items:center;
     container-type:size;
     width:100%;
     aspect-ratio:4/3;
     max-height:clamp(76px,12vw,104px);
-    box-sizing:content-box;
-    padding:.35rem 0;
-    border-radius:.25rem;
-    color:var(--col-text);
-    text-decoration:none;
+}
+.boss-status {
+    color:var(--col-text-lowkey);
+    font:500 .75rem/1.35 system-ui,sans-serif;
+    overflow-wrap:anywhere;
+    max-width:100%;
 }
 .boss-entry:hover, .boss-entry.boss-selected { background:var(--col-widget-back-hover); }
 .boss-entry.boss-selected { box-shadow:inset 0 0 0 2px var(--col-accent); border-radius:.7rem; }
 .boss-entry:focus-visible { outline:2px solid var(--col-text); outline-offset:-2px; }
 .boss-entry > .boss-name { display:none; }
-.icon-sheet-unavailable .boss-entry > .boss-sprite { display:none; }
+.icon-sheet-unavailable .boss-art { display:none; }
 .icon-sheet-unavailable .boss-entry > .boss-name { display:block; }
 /* Scale the existing 40 × 30 icon after cropping it from the sheet. */
 .boss-sprite { display:block; flex:none; image-rendering:pixelated; scale:1.5; }
@@ -158,6 +172,7 @@
 }
 #boss-jump-bar img { margin:0; }
 #boss-jump-bar strong { font-size:.8rem; flex:none; }
+#boss-jump-bar span:empty { display:none; }
 #boss-jump-bar span { border-left:1px solid var(--col-outline); padding-left:.6rem; }
 #boss-jump-bar:focus-within { outline:2px solid var(--col-text); outline-offset:-3px; }
 #boss-jump { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:1rem; }
@@ -216,17 +231,14 @@
 #boss-view-counters { background:var(--col-accent); border-color:var(--col-accent); color:var(--col-bg); }
 .boss-preview-actions a:active { opacity:.8; }
 @media (max-width:600px) {
-    .boss-tier-heading { padding:.55rem .6rem; }
-    .boss-subsection-heading { padding:.4rem .6rem; }
-    .boss-release-roster { padding:0 .5rem .35rem; scroll-margin-top:calc(var(--header-height) + 47px); }
-    .boss-release-roster:not([open]) { padding-bottom:0; }
-    .boss-release-heading { min-height:44px; }
+    .boss-category-tab { min-width:26%; font-size:.75rem; }
+    .boss-tier-rosters { padding:.4rem .5rem; }
     .boss-entry { scroll-margin-top:calc(var(--header-height) + 50px); }
     .boss-roster { grid-template-columns:repeat(4,minmax(0,1fr)); row-gap:.5rem; }
     .boss-list-note { padding:.75rem; }
-    .boss-art-credit { padding-inline:.75rem; }
 }
 @media (max-width:360px) {
+    .boss-status { font-size:.6875rem; }
     #boss-preview { padding-inline:.65rem; }
     .boss-preview-info { gap:.45rem; }
     #boss-view-counters svg { display:none; }

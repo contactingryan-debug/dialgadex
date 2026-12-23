@@ -155,29 +155,29 @@ remain compact. This emphasis follows the relative Jenks tiers, rather than
 defining a fixed performance or investment threshold.
 Calculation notes appear below the list. The species funnel opens and closes
 on hover, matching Type Rankings, and retains touch and keyboard controls.
-**Raid Bosses →** opens Super Mega raids at `?bosses`. Select one of the four
-eggs to see its roster, HP, and boss count for Super Mega (25,000 HP), Legendary
-Mega (22,500 HP), five-star (15,000 HP), or Mega (9,000 HP) raids. The selection
-is bookmarkable, for example at `?bosses&tier=five-star`.
+**Raid Bosses** opens Super Mega raids at `?bosses`. Select an egg for Super
+Mega, Legendary Mega, five-star or Mega raids. Each tier and five-star category
+can be bookmarked, for example at `?bosses&tier=five-star&category=mythical`.
 The five-star tier follows [Serebii’s special Pokémon categories](https://www.serebii.net/pokemon/specialpokemon.shtml)
-with sections for Legendary, Sub-Legendary, Mythical, Ultra Beasts and Paradox Pokémon.
-Koraidon and Miraidon count once under Legendary. Empty sections remain visible.
+with tabs for Legendary, Sub-Legendary, Mythical, Ultra Beasts and Paradox Pokémon.
+One category is visible at a time. Empty categories remain selectable.
+Koraidon and Miraidon appear once under Legendary.
 [Type: Null](https://www.pokemongo.com/news/type-null-and-silvally) is the announced five-star boss. All 18 Silvally forms are excluded from current and projected boss pools.
 
-Bosses are grouped into full-width Released and Unreleased rows.
-Every tier shows large static sprites, four per row on phones and six on
-wider screens. Tap a Released or Unreleased heading to fold or expand its
-roster. On phones, the tier strip becomes a section picker as you scroll.
+Each grid follows National Pokédex order, with forms together and **Unreleased**
+below forms that have yet to debut in raids. Sprites appear four per row on
+phones and six on wider screens. On phones, a tier and category picker
+appears as you scroll.
 Hover or focus a sprite to preview its name and form. On touch, tap a sprite
 to see its weaknesses and open the Pokédex or jump directly to Raid Counters.
 Tap another sprite to compare forms, or tap the selected sprite again to
 open its Pokémon page. Back returns to the selected form and scroll position.
 Links retain accessible names and normal new-tab behavior. The page uses the same
 supported, usable boss pool as the rankings.
-The Unreleased group shows forms absent from the current pool. Release status
-uses current data even when Data Preview projects a future release. Incomplete
-learnsets and Max Battle-only forms remain excluded. The roster shows both
-availability groups independently of the leaderboard's Unreleased toggle.
+Release labels use the current raid pool even when Data Preview projects a
+future release. Incomplete learnsets and Max Battle-only forms remain excluded.
+The roster includes both release states independently of the leaderboard's
+Unreleased toggle.
 
 Enamorus (Incarnate), Regidrago, and Regieleki use their later five-star raid
 profile (15,000 HP). Narrow, sourced corrections replace stale Elite tags;
