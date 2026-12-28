@@ -12,6 +12,48 @@ exactly for all three reference bosses. See the
 [validation summary](baseline-tools/validation-summary.json). The hosted copy is
 [available here](https://contactingryan-debug.github.io/dialgadex/).
 
+## GO Battle League
+
+Open [Great League filters](https://contactingryan-debug.github.io/dialgadex/?gbl)
+from the **GO Battle League** tab. The searches use English Pokémon GO terms.
+
+- **Transfer review** opens first. Copy one numbered search at a time. You can
+  start here without scanning or tagging. Progress records successful copies
+  in this tab. Expand a row to select the full text manually.
+- **IV scans** find possible keepers. Choose one to three scans, a top IV rank
+  and level 50, 51 (Best Buddy) or both. The defaults are two scans, the top
+  100 IV spreads and both caps. The review count adjusts to fit each search
+  within 1,950 characters. Scans and reviews cover the same ranked stages.
+- **Families** shows or hides whole evolution families without IV or CP limits.
+  Search the directory by name, earlier evolution or Dex number to inspect one
+  target's IV table and searches. **All targets** returns to the combined set.
+
+The [Open Great League Overall](https://pvpoke.com/rankings/all/1500/overall/)
+top 100 includes Shadows and forms in their ranked slots. Only Mega Evolutions
+from the [Mega Great League Overall](https://pvpoke.com/rankings/mega/1500/overall/)
+top 100 join those searches. Expand the Open ranking label to see their ranks.
+The bundled roster has 68 families and 76 IV targets, including Mega Sableye
+and Mega Malamar. A shared stage such as Inkay retains candidate spreads for
+each ranked destination. The game groups IVs into ranges, so extra spreads
+can also stay out of review.
+
+Review searches exclude favorites, tagged Pokémon, shinies, luckies, costumes,
+perfect IVs and 0/0/0. Check that every paste ends with `&!favorite` and test a
+known keeper before acting. Inspect form, level, CP, moves and other uses yourself.
+The app cannot see your collection or verify how your client interprets a search.
+
+**Refresh** checks [PvPoke data](https://github.com/pvpoke/pvpoke/tree/master/src/data)
+([MIT license](data/PvPoke-LICENSE.txt)) and [PvP IVs](https://pvpivs.com/).
+A failed ranking update retains the last good roster and date. Unverified IV
+settings pause affected reviews. The bundled roster works without reaching
+those services. Raid settings and projections never change these searches.
+
+To replace the bundled roster, run `node tools/gbl-snapshot.mjs <full-pvpoke-commit>`
+from the repository root. Review paths, form rules, pinned expectations and
+the reference comparison before committing. Run `python3 -B tools/update-assets.py`
+after edits and the GBL checks below. Revert the feature commit to roll back
+the tab and its assets together.
+
 ## Default settings
 
 New page loads use **eDPS, L50, Super Mega L4, 6-Stack, Type Affinity on,
@@ -619,6 +661,8 @@ npx playwright install chromium
 FORK_URL=http://localhost:8000/ npm run compare
 FORK_URL=http://localhost:8000/ npm run check:each-counters
 FORK_URL=http://localhost:8000/ npm run check:search-string
+FORK_URL=http://localhost:8000/ npm run check:gbl
+npm run check:gbl-source
 npm run check:raid-points
 npm run check:raid-tiers
 npm run check:release-filter
@@ -640,6 +684,13 @@ FORK_URL=http://localhost:8000/ npm run check:catch-xl-browser
 The local search check exercises keyboard navigation, narrow screens and
 clipboard recovery in English, Spanish and French. It simulates clipboard
 access, so it leaves the system clipboard untouched.
+
+The GBL checks simulate the emitted search strings for all supported rank,
+level and scan settings. Browser checks also cover history, mobile copying
+and refresh failures. For WebKit, install it with `npx playwright install webkit`
+and run `GBL_BROWSER=webkit FORK_URL=http://localhost:8000/ node --test gbl/browser.mjs`
+from `baseline-tools`. The separate source check needs the public PvPoke files
+and PvP IVs tables.
 
 Results are written to `baseline-tools/results/baseline-results.json`.
 Matching settings and input-data hashes are required before numerical parity

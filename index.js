@@ -14,11 +14,12 @@ const pages = [
     {id: 'strongest', template_path: 'templates/rankings.html?v=889850049abc', binder: BindRankings},
     {id: 'raid-leaderboard', template_path: 'templates/raid-leaderboard.html?v=fee76ffa7c48', binder: BindRaidLeaderboard},
     {id: 'boss-list', template_path: 'templates/boss-list.html?v=9fbb67477141', binder: BindBossList},
+    {id: 'gbl', template_path: 'templates/gbl.html?v=51020ceaf5e7'},
     {id: 'data-audit', template_path: 'templates/data-audit.html?v=0f94bd0f83b1', binder: BindDataAudit},
     {id: 'move-data', template_path: 'templates/moves.html', binder: BindMoveData},
     {id: 'type-matrix', template_path: 'templates/typechart.html', binder: BuildTypeChart},
     {id: 'faq', template_path: 'templates/faq.html?v=d9aea58e4212'},
-    {id: 'about', template_path: 'templates/about.html?v=0d6622a53d5a'}
+    {id: 'about', template_path: 'templates/about.html?v=0366f51b3f2c'}
 ];
 
 /**
@@ -31,6 +32,11 @@ async function Main() {
     // Bind Event Handlers
     BindAll();
 
+    // The GBL roster is independent of raid data. A direct link can
+    // display its searches even while the battle dataset is downloading.
+    const startGBL = new URLSearchParams(location.search).has('gbl');
+    if (startGBL) LoadBattleLeague();
+
     // Load Data
     let loadPromises = [];
     loadPromises.push(LoadJSONData());
@@ -41,8 +47,8 @@ async function Main() {
 
         TranslateElement($('body'));
         DisplaySelectedLang();
-        CheckURLAndAct();
-        InitializePokemonSearch();
+        if (!startGBL || !new URLSearchParams(location.search).has('gbl')) CheckURLAndAct();
+        if (jb_pkm) InitializePokemonSearch();
     }
     catch (err) {
         console.error("Fatal error in JSON data load.");
@@ -73,6 +79,12 @@ function BindAll() {
  * Binds links in the primary navigation
  */
 function BindNavigation() {
+    $('#section-gbl').click(function(event) {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        UpdateURL('?gbl');
+        LoadBattleLeague();
+    });
     $('#raid-boss-list').click(function(event) {
         event.preventDefault();
         LoadBossListAndUpdateURL();
@@ -198,6 +210,10 @@ function OnDocumentClick(event)  {
 function CheckURLAndAct() {
 
     const params = new URLSearchParams(location.search);
+    if (params.has('gbl')) {
+        LoadBattleLeague();
+        return;
+    }
     if (params.has('bosses')) {
         LoadBossList();
         return;
@@ -302,6 +318,21 @@ function CheckURLAndAct() {
 
     // The raid leaderboard is the site's home page.
     LoadRaidLeaderboardAndUpdateURL();
+}
+
+async function LoadBattleLeague() {
+    try {
+        if (!await LoadPage('gbl')) return;
+        document.title = 'Great League filters - PalkiaDex';
+        $('meta[name=description]').attr('content', 'Review Pokémon GO storage with Great League IV scans, transfer searches and ranked families.');
+        const request = pageRequest;
+        const {show} = await import('./scripts/gbl/page.js?v=b246b40a5a43');
+        if (request === pageRequest) await show();
+    } catch {
+        if (!new URLSearchParams(location.search).has('gbl')) return;
+        $('#gbl').empty().show().append($('<p role="alert">').text('Could not load Great League filters. '),
+            $('<a href="?gbl">').text('Reload filters'));
+    }
 }
 
 /**

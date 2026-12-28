@@ -529,3 +529,12 @@ The calculation formulas and upstream data sources are unchanged.
   and Roaming Gimmighoul.
 - Check every supported form and test missing images, shiny colors and
   motion changes in the browser.
+
+## December 27, 2026 — Great League storage searches
+
+- Enable the GO Battle League tab with a searchable Open and Mega Great League
+  roster, evolution family searches, IV ranks and numbered transfer reviews.
+- Load the IV calculator on demand. Keep raid data, preferences and projections
+  independent of Great League searches.
+- Check the source data and IV tables, simulate search membership for shared
+  stages, and exercise copying and refresh recovery at mobile and desktop sizes.

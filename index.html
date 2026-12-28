@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="styles/raid-leaderboard.css?v=637eef6f005e">
     <link rel="stylesheet" href="styles/data-audit.css?v=3e8d06ca41a1">
     <link rel="stylesheet" href="styles/boss-list.css?v=fed85b792c01">
+    <link rel="stylesheet" href="styles/gbl.css?v=9f0aa8c5f375">
 
     <link rel="preload" href="locales/en.json?v=e84688199249" as="fetch" crossorigin />
     <link rel="preload" href="locales/pokedata/en.json" as="fetch" crossorigin />
@@ -49,7 +50,7 @@
     <script src="scripts/data-audit.js?v=0ca45ce5a8a0"></script>
     <script src="scripts/raid-leaderboard.js?v=d4de0db50fd5"></script>
     <script src="scripts/boss-list.js?v=0ab5afb314be"></script>
-    <script src="index.js?v=6bc2f6f496a9"></script>
+    <script src="index.js?v=c996213c0257"></script>
     
     <script src="components/type-selector.js?v=9ea0ae6e6f65"></script>
 </head>
@@ -538,16 +539,17 @@
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2h4v2h2v2h2V4h2V2h4v3h-2v2h-2v2h2v2h2v3h-4v-2H9v-2H7v2H5v2H1v-3h2V9h2V7H3V5H1z"/></svg>
             <span data-i18n="raid-leaderboard.max">Max Battles</span>
         </span>
-        <span aria-disabled="true">
+        <a id="section-gbl" href="?gbl" aria-controls="gbl">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M1 2h14v5h-2v2h-3v2H9v2h3v2H4v-2h3v-2H6V9H3V7H1zM3 4v2h2V4zm8 0v2h2V4z"/></svg>
             <span data-i18n="raid-leaderboard.gbl">GO Battle League</span>
-        </span>
+        </a>
     </nav>
 
     <div id=pokedex-page class="page"></div>
     <div id=strongest class="page"></div>
     <div id="raid-leaderboard" class="page"></div>
     <div id="boss-list" class="page"></div>
+    <div id="gbl" class="page" lang="en"></div>
     <div id="data-audit" class="page"></div>
     <div id=move-data class="page"></div>
     <div id=type-matrix class="page"></div>

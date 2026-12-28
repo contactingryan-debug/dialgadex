@@ -509,7 +509,8 @@ try {
     const sections = page.locator('.raid-page-links');
     assert.deepEqual(await sections.locator(':scope > *').allInnerTexts(),
         ['Leaderboard','Raid Bosses','Max Battles','GO Battle League']);
-    assert.equal(await sections.locator('[aria-disabled="true"]:not(a)').count(), 2);
+    assert.deepEqual(await sections.locator('[aria-disabled="true"]:not(a)').allInnerTexts(), ['Max Battles']);
+    assert.equal(await sections.getByRole('link', {name:'GO Battle League'}).getAttribute('href'), '?gbl');
     assert.equal(await sections.locator('[aria-current="page"]').innerText(), 'Raid Bosses');
     await page.locator('#section-leaderboard').click();
     await page.waitForFunction(() => document.querySelector('#raid-leaderboard')?.checkVisibility());

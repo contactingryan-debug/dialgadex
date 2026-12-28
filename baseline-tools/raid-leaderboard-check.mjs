@@ -424,7 +424,8 @@ try {
     assert.equal(await desktop.locator('#strongest-raid-link').count(),0);
     await desktop.locator('#header-left').click();
     await desktop.waitForFunction(()=>document.querySelector('#raid-leaderboard')?.checkVisibility());
-    assert.equal(await desktop.locator('.raid-page-links [aria-disabled="true"]').count(),2);
+    assert.deepEqual(await desktop.locator('.raid-page-links [aria-disabled="true"]').allInnerTexts(),['Max Battles']);
+    assert.equal(await desktop.locator('#section-gbl').getAttribute('href'),'?gbl');
     const left=await desktop.locator('.raid-page-links [aria-current="page"]').boundingBox();
     const right=await desktop.locator('#raid-boss-list').boundingBox();assert(right.x>left.x+left.width);
     await desktop.locator('#raid-boss-list').click();

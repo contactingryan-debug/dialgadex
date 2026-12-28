@@ -10,6 +10,8 @@
     "check:game-data": "node --test game-master-map-check.mjs game-data-check.mjs game-announcements-check.mjs game-live-source-check.mjs game-release-proof-check.mjs game-release-review-check.mjs game-release-window-check.mjs",
     "check:each-counters": "node each-counters-check.mjs",
     "check:search-string": "node search-string-browser-check.mjs",
+    "check:gbl": "node --test gbl/*.test.mjs gbl/browser.mjs",
+    "check:gbl-source": "node --test gbl/source.mjs gbl/reference.mjs",
     "check:raid-points": "node --test raid-points-check.mjs",
     "check:raid-tiers": "node --test raid-tiers-check.mjs",
     "check:release-filter": "node --test release-filter-check.mjs",

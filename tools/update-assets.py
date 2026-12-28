@@ -31,11 +31,27 @@ rewrite('scripts/raid-leaderboard-worker.js', lambda text: versions(text,
 rewrite('scripts/raid-leaderboard.js', lambda text: re.sub(r"raid-leaderboard-worker.js\?v=[^']+",
     'raid-leaderboard-worker.js?v=' + digest('scripts/raid-leaderboard-worker.js'), text))
 def template_versions(text):
-    for name in ['pokedex', 'rankings', 'raid-leaderboard', 'boss-list', 'data-audit', 'faq', 'about']:
+    for name in ['pokedex', 'rankings', 'raid-leaderboard', 'boss-list', 'gbl', 'data-audit', 'faq', 'about']:
         path = 'templates/' + name + '.html'
         text = re.sub(re.escape(path) + r"(?:\?v=[^']+)?", path + '?v=' + digest(path), text)
     return text
 rewrite('index.js', template_versions)
+
+def module_versions(file, paths):
+    def update(text):
+        for path in paths:
+            relative = Path(file).parent if path.startswith('./') else Path()
+            version = digest(relative / path)
+            text = re.sub(re.escape(path) + r"(?:\?v=[0-9a-f]+)?(?=')", path + '?v=' + version, text)
+        return text
+    rewrite(file, update)
+
+# Version dependencies before their importers, including the module worker.
+module_versions('scripts/gbl/planner.js', ['./iv.js'])
+module_versions('scripts/gbl/worker.js', ['./planner.js'])
+module_versions('scripts/gbl/page.js', ['./filters.js', './iv.js', './planner.js', './copy.js',
+    './worker.js', 'data/gbl.json'])
+module_versions('index.js', ['./scripts/gbl/page.js'])
 
 def asset_versions(text, paths, directory=''):
     for path in paths:
@@ -52,7 +68,7 @@ def entry_versions(text):
     paths += ['index.js', 'imgs/palkia-origin.png', 'res/favicon-96x96.png', 'res/favicon.ico',
         'res/apple-touch-icon.png', 'res/site.webmanifest']
     paths += ['styles/' + name + '.css' for name in ['style', 'darkmode', 'mobile', 'switch', 'togglebutton',
-        'autocomplete', 'raid-leaderboard', 'data-audit', 'boss-list']]
+        'autocomplete', 'raid-leaderboard', 'data-audit', 'boss-list', 'gbl']]
     text = asset_versions(text, paths)
     return re.sub(r'locales/en.json\?v=[^"]+', 'locales/en.json?v=' + locale, text)
 rewrite('index.html', entry_versions)

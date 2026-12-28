@@ -1,0 +1,132 @@
+<section class="gbl-head card" aria-labelledby="gbl-title">
+    <div class="gbl-heading">
+        <svg class="gbl-emblem" viewBox="0 0 48 54" aria-hidden="true" shape-rendering="crispEdges">
+            <path fill="#162544" d="M4 4h12V2h16v2h12v2h3v23h-2v6h-3v5h-4v4h-5v4h-5v3h-8v-3h-5v-4h-5v-4H6v-5H3v-6H1V6h3z"/>
+            <path fill="#ffc458" d="M4 7h14V5h12v2h14v21h-2v6h-3v4h-4v4h-5v3h-4v3h-4v-3h-4v-3h-5v-4H9v-4H6v-6H4z"/>
+            <path fill="#3e92db" d="M7 10h13V8h8v2h13v16h-2v6h-3v4h-4v3h-5v3h-6v-3h-5v-3h-4v-4H9v-6H7z"/>
+            <path fill="#2459a6" d="M24 8h4v2h13v16h-2v6h-3v4h-4v3h-5v3h-3z"/>
+            <path fill="#fff5da" d="M7 19h34v6H7zM17 15h14v3h3v8h-3v3H17v-3h-3v-8h3z"/>
+            <path fill="#203968" d="M19 18h10v2h2v4h-2v2H19v-2h-2v-4h2z"/>
+            <path fill="#ffca60" d="M21 20h6v4h-6z"/>
+        </svg>
+        <div>
+            <h1 id="gbl-title">Great League <small>1,500 CP</small></h1>
+            <button id="gbl-source-toggle" class="gbl-text" type="button" aria-expanded="false" aria-controls="gbl-source">
+                <span>Open top 100</span><span id="gbl-mega-count"></span>
+                <svg class="gbl-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+            </button>
+        </div>
+        <div class="gbl-fresh">
+            <button id="gbl-refresh" type="button" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>
+                Refresh
+            </button>
+            <time id="gbl-time"></time>
+        </div>
+    </div>
+    <p id="gbl-refresh-status" role="status"></p>
+    <div id="gbl-source" hidden>
+        <p id="gbl-origin"></p>
+        <div id="gbl-megas"></div>
+        <p><a href="https://pvpoke.com/rankings/all/1500/overall/" target="_blank" rel="noopener noreferrer">PvPoke Open</a> ·
+        <a href="https://pvpoke.com/rankings/mega/1500/overall/" target="_blank" rel="noopener noreferrer">Mega Great League</a> ·
+        <a id="gbl-revision" target="_blank" rel="noopener noreferrer">Source data</a></p>
+    </div>
+</section>
+
+<p id="gbl-boot" role="status">Loading Great League filters…</p>
+<div class="gbl-layout" hidden>
+    <div class="gbl-main">
+        <section class="card gbl-work" aria-label="Storage searches">
+            <div class="gbl-views" role="group" aria-label="Search type">
+                <button type="button" data-view="review">Transfer review</button>
+                <button type="button" data-view="scan">IV scans</button>
+                <button type="button" data-view="families">Families</button>
+            </div>
+            <div class="gbl-pad">
+                <div id="gbl-scope">
+                    <div class="gbl-scope-line">
+                        <h2 id="gbl-scope-name"></h2>
+                        <button class="gbl-text" type="button" id="gbl-target"></button>
+                    </div>
+                    <p id="gbl-lineage"></p>
+                    <details id="gbl-settings">
+                        <summary>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 18h10m4 0h4M8 3v6h4V3zM13 15v6h4v-6z"/></svg>
+                            <span></span>
+                            <svg class="gbl-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+                        </summary>
+                        <div class="gbl-fields">
+                            <label>IV rank
+                                <select id="gbl-limit">
+                                    <option value="1">Rank 1</option><option value="10">Top 10</option>
+                                    <option value="25">Top 25</option><option value="50">Top 50</option>
+                                    <option value="100" selected>Top 100</option><option value="200">Top 200</option>
+                                </select>
+                            </label>
+                            <label>Level cap
+                                <select id="gbl-cap">
+                                    <option value="both">50 + 51</option><option value="50">50 only</option><option value="51">51 only</option>
+                                </select>
+                            </label>
+                            <label>IV scans
+                                <select id="gbl-parts">
+                                    <option value="1">1 scan</option><option value="2" selected>2 scans</option><option value="3">3 scans</option>
+                                </select>
+                            </label>
+                        </div>
+                        <p>Level 51 includes the Best Buddy boost. More scans narrow the matches and can change how many reviews you need.</p>
+                        <button type="button" class="gbl-text" id="gbl-defaults">Restore defaults</button>
+                    </details>
+                </div>
+                <h2 id="gbl-family-title" hidden></h2>
+                <p id="gbl-purpose"></p>
+                <p id="gbl-shared"></p>
+                <p id="gbl-warning" role="alert"></p>
+                <div id="gbl-tracker" hidden>
+                    <span id="gbl-count"></span>
+                    <div id="gbl-progress" aria-hidden="true"></div>
+                    <button type="button" class="gbl-text" id="gbl-reset">Reset</button>
+                </div>
+                <div id="gbl-searches"></div>
+                <p class="gbl-sr" id="gbl-status" role="status" aria-atomic="true"></p>
+                <p id="gbl-safety">Confirm each paste ends in <code>&amp;!favorite</code>. Check a known keeper before transferring.</p>
+                <details id="gbl-tips">
+                    <summary>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5zM8 11l3 3 5-5"/></svg>
+                        What stays out of the review?
+                        <svg class="gbl-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+                    </summary>
+                    <p>Each search excludes candidates within your IV settings, including earlier evolutions, shared stages and qualifying Megas. It also skips favorites, tags, shinies, lucky Pokémon, costumes, perfect IVs and 0/0/0.</p>
+                    <p>GO uses appraisal ranges, so extra candidates can be protected. Check forms, CP, actual level and value in other leagues yourself. A review match is never a transfer recommendation.</p>
+                </details>
+            </div>
+        </section>
+        <details id="gbl-ranks" class="card" hidden>
+            <summary><span></span><svg class="gbl-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></summary>
+            <div class="gbl-pad">
+                <div class="gbl-scope-line">
+                    <strong id="gbl-rank-note"></strong>
+                    <button class="gbl-text" id="gbl-swap" type="button"></button>
+                </div>
+                <div class="gbl-table" tabindex="0" role="region" aria-label="IV ranks">
+                    <table><thead><tr><th>Rank</th><th>Atk</th><th>Def</th><th>HP</th><th>Level</th><th>CP</th></tr></thead><tbody></tbody></table>
+                </div>
+                <a id="gbl-reference" target="_blank" rel="noopener noreferrer">Compare on PvP IVs ↗</a>
+            </div>
+        </details>
+    </div>
+    <section class="card gbl-directory" aria-labelledby="gbl-directory-title">
+        <div class="gbl-scope-line">
+            <h2 id="gbl-directory-title">Ranked Pokémon</h2>
+            <button id="gbl-mega-only" type="button" aria-pressed="false">Megas</button>
+        </div>
+        <label class="gbl-find">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+            <input type="search" id="gbl-query" placeholder="Name, evolution or Dex number" aria-label="Search ranked Pokémon and earlier evolutions" autocomplete="off" spellcheck="false">
+        </label>
+        <div class="gbl-cols"><span>Rank</span><span id="gbl-results"></span><span id="gbl-best"></span></div>
+        <div id="gbl-list"></div>
+        <p id="gbl-empty" hidden>No matching Pokémon.</p>
+    </section>
+</div>
