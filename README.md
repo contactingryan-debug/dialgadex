@@ -406,8 +406,11 @@ worker and scoring versions, and file contents before scoring. The Last updated
 time shows when that file was generated. The live Web Worker handles changed
 inputs, Unreleased, missing or invalid files, and browsers without gzip support.
 The tab remembers four recent matrices. Where browser storage is available,
-PalkiaDex also keeps one verified compressed file per board across reloads.
-It rechecks the current inputs and digest on every read. The saved board never
+PalkiaDex keeps a verified compressed file per board in IndexedDB across reloads.
+It also accepts earlier downloads in Cache Storage. A stalled storage operation
+times out after 350 ms. A temporary download failure gets one retry through
+GitHub's public API. If neither source works the browser can still calculate.
+PalkiaDex rechecks current inputs and the digest on every read. A saved board never
 grants a release or overrides game data. Filters, sorting and details still use
 the same scoring code.
 
@@ -691,6 +694,10 @@ and refresh failures. For WebKit, install it with `npx playwright install webkit
 and run `GBL_BROWSER=webkit FORK_URL=http://localhost:8000/ node --test gbl/browser.mjs`
 from `baseline-tools`. The separate source check needs the public PvPoke files
 and PvP IVs tables.
+
+To check both leaderboard downloads and reloads in WebKit, run
+`BOARD_BROWSER=webkit FORK_URL=http://localhost:8000/ node board-delivery-browser-check.mjs`
+from the same directory.
 
 Results are written to `baseline-tools/results/baseline-results.json`.
 Matching settings and input-data hashes are required before numerical parity

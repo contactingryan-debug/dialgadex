@@ -1,11 +1,11 @@
 // Use an isolated browser and synthetic matrices. Do not depend on live GitHub files.
 import assert from 'node:assert/strict';
 import {gzipSync} from 'node:zlib';
-import {chromium} from 'playwright';
+import {chromium, webkit} from 'playwright';
 
 const base = process.env.FORK_URL;
 if (!base) throw new Error('FORK_URL is required.');
-const browser = await chromium.launch();
+const browser = await (process.env.BOARD_BROWSER === 'webkit' ? webkit : chromium).launch();
 try {
     const page = await browser.newPage({serviceWorkers:'block'});
     const requests = [], errors = [];
@@ -45,6 +45,9 @@ try {
     body = pack(valid);
     assert.deepEqual((await read())?.matrix, valid.matrix, '503 should recover through GitHub Contents');
     assert.deepEqual(requests.splice(0), ['raw/mega.json.gz','api/mega.json.gz']);
+    // A browser can lose Cache Storage on navigation even when a write appeared
+    // to succeed. A verified file must survive in IndexedDB in this case.
+    await page.evaluate(() => caches.delete('palkiadex-raid-boards-v1'));
     await page.reload();
     assert.equal((await read())?.updated, valid.updated);
     assert.deepEqual(requests, [], 'a reload can reuse only a matching verified board');
@@ -79,19 +82,54 @@ try {
     assert.deepEqual(requests, [], 'both modes fit independently');
     // Cached bytes get the same validation as downloads. A bad digest
     // must force another fetch even with identical settings and version.
-    await page.evaluate(async bytes => {
-        const cache = await caches.open('palkiadex-raid-boards-v1');
-        const key = (await cache.keys()).find(r => r.url.endsWith('/mega.json.gz'));
-        await cache.put(key, new Response(new Uint8Array(bytes)));
-    }, [...pack({...valid,digest:'bad'})]);
+    assert.equal(await page.evaluate(bytes => RaidBoardBytes('mega', new Uint8Array(bytes).buffer),
+        [...pack({...valid,digest:'bad'})]), true);
     primary = 200;
     body = pack(valid);
     assert.deepEqual((await read())?.matrix, valid.matrix);
     assert.deepEqual(requests.splice(0), ['raw/mega.json.gz']);
     body = pack(other);
-    await page.evaluate(() => Object.defineProperty(window, 'caches', {get(){ throw Error('denied'); }}));
+    // Retain Cache Storage for browsers denying IndexedDB. A corrupt legacy
+    // file must also fail verification and be replaced by a fresh download.
+    await page.evaluate(() => Object.defineProperty(window, 'indexedDB', {
+        configurable:true, get(){ throw Error('denied'); }
+    }));
     assert.deepEqual((await read(attacker))?.matrix, other.matrix);
     assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
+    await page.evaluate(async bytes => {
+        const cache = await caches.open('palkiadex-raid-boards-v1');
+        const key = (await cache.keys()).find(r => r.url.endsWith('/attacker.json.gz'));
+        await cache.put(key, new Response(new Uint8Array(bytes)));
+    }, [...pack({...other,digest:'bad'})]);
+    assert.deepEqual((await read(attacker))?.matrix, other.matrix);
+    assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
+    await page.evaluate(() => Object.defineProperty(window, 'caches', {
+        configurable:true, get(){ throw Error('denied'); }
+    }));
+    assert.deepEqual((await read(attacker))?.matrix, other.matrix);
+    assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
+    await page.evaluate(() => Object.defineProperty(window, 'indexedDB', {value:{open:() => ({})}}));
+    assert.deepEqual((await read(attacker))?.matrix, other.matrix, 'a stalled database cannot block rendering');
+    assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
+    for (const stall of ['open','match','put']) {
+        await page.evaluate(stall => {
+            Object.defineProperty(window, 'indexedDB', {value:null});
+            const blocked = () => new Promise(() => {});
+            Object.defineProperty(window, 'caches', {value:{
+                open:stall === 'open' ? blocked : async () => ({
+                    match:stall === 'match' ? blocked : async () => null,
+                    put:stall === 'put' ? blocked : async () => {},
+                }),
+            }});
+        },stall);
+        let timer;
+        try {
+            const result = await Promise.race([read(attacker),
+                new Promise((_,reject) => {timer = setTimeout(() => reject(Error('Stalled ' + stall)), 3000);})]);
+            assert.deepEqual(result?.matrix, other.matrix);
+            assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
+        } finally { clearTimeout(timer); }
+    }
     assert.deepEqual(errors, []);
     console.log('Verified both boards, reload, disabled storage, changed inputs, invalid data, timeout and bounded retries.');
 } finally {

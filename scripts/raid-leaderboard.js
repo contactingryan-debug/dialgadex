@@ -95,27 +95,62 @@ async function VerifyRaidBoard(response, version, settings) {
     }
 }
 
+// Optional browser storage must never hold up a download or render indefinitely.
+async function WithRaidStorage(operation) {
+    let timer;
+    try {
+        return await Promise.race([operation(),
+            new Promise(resolve => { timer = setTimeout(resolve, 350); })]);
+    } catch { return null; }
+    finally { clearTimeout(timer); }
+}
+
+// Some WebKit sessions lose Cache Storage on reload. Keep the compressed
+// public files in IndexedDB with one key per mode.
+function RaidBoardBytes(mode, bytes) {
+    return new Promise(resolve => {
+        let open;
+        try { open = indexedDB.open('palkiadex-raid-boards', 1); }
+        catch { resolve(); return; }
+        open.onerror = open.onblocked = () => resolve();
+        open.onupgradeneeded = () => open.result.createObjectStore('boards');
+        open.onsuccess = () => {
+            const db = open.result;
+            try {
+                const tx = db.transaction('boards', bytes ? 'readwrite' : 'readonly');
+                const store = tx.objectStore('boards');
+                const request = bytes ? store.put(bytes, mode) : store.get(mode);
+                tx.oncomplete = () => resolve(bytes ? true : request.result);
+                tx.onabort = () => resolve();
+            } catch { resolve(); }
+            finally { db.close(); }
+        };
+    });
+}
+
 async function ReadRaidSnapshot(snapshot) {
     if (snapshot.settings.includeUnreleased || !window.DecompressionStream || !window.crypto?.subtle) return null;
     const mode = snapshot.settings.includeMegas ? 'mega' : 'attacker';
     const url = RAID_SNAPSHOT_ROOT + mode + '.json.gz';
     try {
         const version = await RaidInputVersion(snapshot);
-        // Keep only one compressed board per mode. Never use a stored board
-        // as release evidence or without checking the current battle inputs.
+        // Recheck the current inputs and digest regardless of storage backend.
         let cache;
-        try {
+        const stored = await WithRaidStorage(async () => {
+            const bytes = await RaidBoardBytes(mode);
+            if (bytes instanceof ArrayBuffer) return new Response(bytes);
+            // Keep working with earlier downloads and browsers that block IndexedDB.
             cache = await window.caches?.open('palkiadex-raid-boards-v1');
-            const response = await cache?.match(url);
-            const hit = response && await VerifyRaidBoard(response, version, snapshot.settings);
-            if (hit) return hit;
-        } catch { /* Storage is optional. */ }
+            return cache?.match(url);
+        });
+        const hit = stored && await VerifyRaidBoard(stored, version, snapshot.settings);
+        if (hit) return hit;
         const bytes = await FetchRaidFile(url, 2500);
         if (!bytes) return null;
         const board = await VerifyRaidBoard(new Response(bytes), version, snapshot.settings);
-        if (board && cache) {
-            try { await cache.put(url, new Response(bytes)); } catch { /* Quota or storage restrictions. */ }
-        }
+        if (board) await WithRaidStorage(async () => {
+            if (!await RaidBoardBytes(mode, bytes)) await cache?.put(url, new Response(bytes));
+        });
         return board;
     } catch {
         // Missing, outdated or unreadable files must never prevent a live calculation.
