@@ -17,7 +17,8 @@ const PLUS_PREDICTIONS_URL = 'data/plus-move-projections.json?v=020149956aa7';
 const AUDIT_MANIFEST_URL = 'data/audit-overrides.json?v=167a805640b0';
 
 // The refresh job publishes one complete, checked battle dataset beside both boards.
-const GAME_DATA_URL = 'https://raw.githubusercontent.com/contactingryan-debug/dialgadex/leaderboard-data/game-data.json.gz';
+const RAID_SNAPSHOT_ROOT = 'https://raw.githubusercontent.com/contactingryan-debug/dialgadex/leaderboard-data/';
+const GAME_DATA_URL = RAID_SNAPSHOT_ROOT + 'game-data.json.gz';
 // A first visit during an outage must not ingest a prerelease roster.
 const FALLBACK_REVISION = 'b9614b928c2e4f0942fc1932c840595ace151109';
 const BATTLE_FILES = ['pogo_pkm.min.json', 'pogo_pkm_manual_announced.json', 'pogo_fm.json', 'pogo_cm.json'];
@@ -172,14 +173,36 @@ function ValidGameSnapshot(payload) {
         && preview.every(validForm) && fast.every(validMove) && charged.every(validMove);
 }
 
+// Retry transport failures once using GitHub's other public representation
+// of the same file. A missing file or failed validation must still fall back.
+async function FetchRaidFile(url, timeout) {
+    const api = 'https://api.github.com/repos/contactingryan-debug/dialgadex/contents/' +
+        url.slice(RAID_SNAPSHOT_ROOT.length) + '?ref=leaderboard-data';
+    for (const source of [url, api]) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), source === url ? timeout : 2000);
+        try {
+            const response = await fetch(source, {
+                signal:controller.signal, credentials:'omit', referrerPolicy:'no-referrer',
+                headers:source === api ? {Accept:'application/vnd.github.raw+json'} : {},
+            });
+            if (response.ok) return await response.arrayBuffer();
+            if (response.status < 500) return null;
+        } catch {
+            // Network errors and aborted downloads both use the bounded retry.
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+    return null;
+}
+
 async function ReadGameSnapshot() {
     if (!globalThis.DecompressionStream || !globalThis.crypto?.subtle) return null;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4000);
     try {
-        const response = await fetch(GAME_DATA_URL, {signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer'});
-        if (!response.ok) return null;
-        const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+        const bytes = await FetchRaidFile(GAME_DATA_URL, 4000);
+        if (!bytes) return null;
+        const stream = new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'));
         const {digest, ...payload} = await new Response(stream).json();
         if (!ValidGameSnapshot(payload)) return null;
         const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(payload)));
@@ -189,8 +212,6 @@ async function ReadGameSnapshot() {
         return {origin:{kind:'master', master, resources, coverage, conflicts, seasonRaids, superMegaRaids, releaseReviews, digest}, data};
     } catch {
         return null;
-    } finally {
-        clearTimeout(timer);
     }
 }
 

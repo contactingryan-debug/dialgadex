@@ -344,7 +344,9 @@ retain their evidence during a news outage.
 
 The site requests one compressed file, `game-data.json.gz`, from the
 `leaderboard-data` branch. It checks the source revisions, schema, coverage
-and SHA-256 digest. An unavailable, invalid or timed-out file, or missing
+and SHA-256 digest. A network error, timeout or server failure on this file
+or a leaderboard triggers one short retry through the GitHub Contents API
+on the same branch. An unavailable or invalid file, or missing
 browser support, switches the whole load to the four DialgaDex inputs.
 The browser uses the reviewed revision in `FALLBACK_REVISION` on both GitHub
 and jsDelivr. It can lag current data during an outage. Advance the pin and
@@ -361,7 +363,10 @@ public `leaderboard-data` branch. The browser checks the calculation inputs,
 worker and scoring versions, and file contents before scoring. The Last updated
 time shows when that file was generated. The live Web Worker handles changed
 inputs, Unreleased, missing or invalid files, and browsers without gzip support.
-The tab remembers four recent matrices. Filters, sorting and details still use
+The tab remembers four recent matrices. Where browser storage is available,
+PalkiaDex also keeps one verified compressed file per board across reloads.
+It rechecks the current inputs and digest on every read. The saved board never
+grants a release or overrides game data. Filters, sorting and details still use
 the same scoring code.
 
 **Refresh raid leaderboards** checks at 6 AM and 6 PM Pacific, including

@@ -68,7 +68,6 @@ function GetRaidLeaderboardSnapshot(includeMegas = GetRaidLeaderboardIncludeMega
 }
 
 const RAID_WORKER_URL = 'scripts/raid-leaderboard-worker.js?v=b5e4f85db685';
-const RAID_SNAPSHOT_ROOT = 'https://raw.githubusercontent.com/contactingryan-debug/dialgadex/leaderboard-data/';
 
 async function RaidFingerprint(value) {
     const bytes = new TextEncoder().encode(JSON.stringify(value, (key, item) =>
@@ -82,29 +81,45 @@ function RaidInputVersion(snapshot) {
     return RaidFingerprint([RAID_WORKER_URL, scoring, snapshot]);
 }
 
-async function ReadRaidSnapshot(snapshot) {
-    if (snapshot.settings.includeUnreleased || !window.DecompressionStream || !window.crypto?.subtle) return null;
-    const mode = snapshot.settings.includeMegas ? 'mega' : 'attacker';
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2500);
+async function VerifyRaidBoard(response, version, settings) {
     try {
-        const response = await fetch(RAID_SNAPSHOT_ROOT + mode + '.json.gz', {
-            signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer',
-        });
-        if (!response.ok) return null;
         const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
         const saved = await new Response(stream).json();
-        if (saved.version !== await RaidInputVersion(snapshot)
-            || !Number.isFinite(Date.parse(saved.updated))
+        if (saved.version !== version || !Number.isFinite(Date.parse(saved.updated))
             || !saved.matrix?.bosses?.length || !saved.matrix.attackers?.length
-            || JSON.stringify(saved.matrix.settings) !== JSON.stringify(snapshot.settings)
+            || JSON.stringify(saved.matrix.settings) !== JSON.stringify(settings)
             || saved.digest !== await RaidFingerprint(saved.matrix)) return null;
         return {matrix: saved.matrix, updated: saved.updated};
     } catch {
+        return null;
+    }
+}
+
+async function ReadRaidSnapshot(snapshot) {
+    if (snapshot.settings.includeUnreleased || !window.DecompressionStream || !window.crypto?.subtle) return null;
+    const mode = snapshot.settings.includeMegas ? 'mega' : 'attacker';
+    const url = RAID_SNAPSHOT_ROOT + mode + '.json.gz';
+    try {
+        const version = await RaidInputVersion(snapshot);
+        // Keep only one compressed board per mode. Never use a stored board
+        // as release evidence or without checking the current battle inputs.
+        let cache;
+        try {
+            cache = await window.caches?.open('palkiadex-raid-boards-v1');
+            const response = await cache?.match(url);
+            const hit = response && await VerifyRaidBoard(response, version, snapshot.settings);
+            if (hit) return hit;
+        } catch { /* Storage is optional. */ }
+        const bytes = await FetchRaidFile(url, 2500);
+        if (!bytes) return null;
+        const board = await VerifyRaidBoard(new Response(bytes), version, snapshot.settings);
+        if (board && cache) {
+            try { await cache.put(url, new Response(bytes)); } catch { /* Quota or storage restrictions. */ }
+        }
+        return board;
+    } catch {
         // Missing, outdated or unreadable files must never prevent a live calculation.
         return null;
-    } finally {
-        clearTimeout(timeout);
     }
 }
 

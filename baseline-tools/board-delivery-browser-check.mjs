@@ -1,0 +1,99 @@
+// Use an isolated browser and synthetic matrices. Do not depend on live GitHub files.
+import assert from 'node:assert/strict';
+import {gzipSync} from 'node:zlib';
+import {chromium} from 'playwright';
+
+const base = process.env.FORK_URL;
+if (!base) throw new Error('FORK_URL is required.');
+const browser = await chromium.launch();
+try {
+    const page = await browser.newPage({serviceWorkers:'block'});
+    const requests = [], errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const headers = {'Access-Control-Allow-Origin':'*'};
+    let primary = 503, alternate = 200, body;
+    await page.route('**/*', route => {
+        const url = new URL(route.request().url());
+        if (url.origin === new URL(base).origin) {
+            if (url.search === '?test-boards') return route.fulfill({contentType:'text/html',
+                body:'<script src="scripts/dataload.js"></script><script src="scripts/raid-points.js"></script>' +
+                    '<script src="scripts/raid-leaderboard.js"></script>'});
+            return route.continue();
+        }
+        const api = url.host === 'api.github.com';
+        if (api) {
+            assert.equal(url.searchParams.get('ref'), 'leaderboard-data');
+            assert.equal(route.request().headers().accept, 'application/vnd.github.raw+json');
+            assert.ok(url.pathname.startsWith('/repos/contactingryan-debug/dialgadex/contents/'));
+        } else assert.equal(url.host, 'raw.githubusercontent.com');
+        requests.push((api ? 'api/' : 'raw/') + url.pathname.split('/').at(-1));
+        const status = api ? alternate : primary;
+        if (status === 'abort') return route.abort();
+        if (status === 'timeout') return;
+        return route.fulfill({headers, status, body:status === 200 ? body : ''});
+    });
+    await page.goto(new URL('?test-boards', base).href);
+    const defaults = {settings:{party:1, includeUnreleased:false, includeMegas:true}, moves:[1,2]};
+    const read = (snapshot = defaults) => page.evaluate(data => ReadRaidSnapshot(data), snapshot);
+    const make = snapshot => page.evaluate(async data => {
+        const matrix = {settings:data.settings, bosses:[1], attackers:[1]};
+        return {updated:'2026-01-01T00:00:00Z', version:await RaidInputVersion(data),
+            digest:await RaidFingerprint(matrix), matrix};
+    }, snapshot);
+    const pack = data => gzipSync(JSON.stringify(data));
+    const valid = await make(defaults);
+    body = pack(valid);
+    assert.deepEqual((await read())?.matrix, valid.matrix, '503 should recover through GitHub Contents');
+    assert.deepEqual(requests.splice(0), ['raw/mega.json.gz','api/mega.json.gz']);
+    await page.reload();
+    assert.equal((await read())?.updated, valid.updated);
+    assert.deepEqual(requests, [], 'a reload can reuse only a matching verified board');
+    assert.equal(await read({...defaults, settings:{...defaults.settings,includeUnreleased:true}}), null);
+    assert.deepEqual(requests, []);
+    primary = 200;
+    for (const changed of [{...defaults, moves:[2]}, {...defaults, settings:{...defaults.settings,party:2}}]) {
+        assert.equal(await read(changed), null);
+        assert.deepEqual(requests.splice(0), ['raw/mega.json.gz']);
+    }
+    const attacker = {...defaults,settings:{...defaults.settings,includeMegas:false}};
+    const other = await make(attacker);
+    for (const invalid of [pack(valid), pack({...other,digest:'bad'}), pack({...other,updated:'bad'}),
+            pack({...other,matrix:valid.matrix,digest:valid.digest}), body.subarray(0,20)]) {
+        body = invalid;
+        assert.equal(await read(attacker), null);
+        assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
+    }
+    body = pack(other);
+    primary = 404;
+    assert.equal(await read(attacker), null, 'a missing candidate must still allow a forced rebuild');
+    assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
+    primary = 'abort';
+    alternate = 503;
+    assert.equal(await read(attacker), null);
+    assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz','api/attacker.json.gz']);
+    alternate = 200;
+    primary = 'timeout';
+    assert.deepEqual((await read(attacker))?.matrix, other.matrix);
+    assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz','api/attacker.json.gz']);
+    assert.deepEqual((await read())?.matrix, valid.matrix);
+    assert.deepEqual(requests, [], 'both modes fit independently');
+    // Cached bytes get the same validation as downloads. A bad digest
+    // must force another fetch even with identical settings and version.
+    await page.evaluate(async bytes => {
+        const cache = await caches.open('palkiadex-raid-boards-v1');
+        const key = (await cache.keys()).find(r => r.url.endsWith('/mega.json.gz'));
+        await cache.put(key, new Response(new Uint8Array(bytes)));
+    }, [...pack({...valid,digest:'bad'})]);
+    primary = 200;
+    body = pack(valid);
+    assert.deepEqual((await read())?.matrix, valid.matrix);
+    assert.deepEqual(requests.splice(0), ['raw/mega.json.gz']);
+    body = pack(other);
+    await page.evaluate(() => Object.defineProperty(window, 'caches', {get(){ throw Error('denied'); }}));
+    assert.deepEqual((await read(attacker))?.matrix, other.matrix);
+    assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
+    assert.deepEqual(errors, []);
+    console.log('Verified both boards, reload, disabled storage, changed inputs, invalid data, timeout and bounded retries.');
+} finally {
+    await browser.close();
+}

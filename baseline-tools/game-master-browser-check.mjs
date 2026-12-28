@@ -55,6 +55,7 @@ for (const file of feeds.slice(2)) fallback[file] = fallback[file].filter(move =
 fallback[feeds[0]].find(p => p.id === 51 && p.form === 'Normal').stats.baseDefense = 134;
 const cases = [
     ['verified candidate', candidate, 'master', ordinary(payload.data).power],
+    ['temporary outage', candidate, 'master', ordinary(payload.data).power],
     ['confirmed raid', pack(promoted), 'master', 119],
     ['invalid raid source', pack({...promoted,superMegaRaids:[{...raid,sources:['https://example.com/']}]}), 'fallback', 121],
     ['unsubstantiated release', pack({...changed,releaseReviews:[{key:'80/Mega',name:'Mega Slowbro',kind:'form',
@@ -82,9 +83,15 @@ try {
             const url = new URL(route.request().url());
             if (url.origin + url.pathname === primary) {
                 requests.push('master');
+                if (name === 'temporary outage') return route.fulfill({headers,status:503,body:''});
                 if (name === 'timeout') return; // Hold until the loader gives up.
                 if (name === 'GitHub offline') return route.abort();
                 return route.fulfill({headers, status:body ? 200 : 404, body:body || ''});
+            }
+            if (url.host === 'api.github.com' && url.pathname.endsWith('/game-data.json.gz')) {
+                if (name !== 'temporary outage') return route.abort();
+                requests.push('mirror');
+                return route.fulfill({headers, body:candidate});
             }
             const file = url.pathname.split('/').at(-1);
             if (feeds.includes(file)) {
@@ -106,6 +113,7 @@ try {
         } else assert.match(label, /DialgaDex fallback/i, name);
         assert.equal(requests[0], 'master', name);
         const expected = kind === 'master' ? [] : feeds.map(file => backup + file);
+        if (name === 'temporary outage') expected.push('mirror');
         if (name === 'GitHub offline') expected.push(...feeds.map(file => cdn + file));
         assert.deepEqual(requests.slice(1).sort(), expected.sort(), name);
         if (name === 'verified candidate') {
