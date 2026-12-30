@@ -198,10 +198,10 @@ async function FetchRaidFile(url, timeout, {priority = 'auto', fullRef = false} 
     return null;
 }
 
-async function ReadGameSnapshot() {
+async function ReadGameSnapshot(priority) {
     if (!globalThis.DecompressionStream || !globalThis.crypto?.subtle) return null;
     try {
-        const bytes = await FetchRaidFile(GAME_DATA_URL, 4000);
+        const bytes = await FetchRaidFile(GAME_DATA_URL, 4000, {priority});
         if (!bytes) return null;
         const stream = new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'));
         const {digest, ...payload} = await new Response(stream).json();
@@ -219,13 +219,7 @@ async function ReadGameSnapshot() {
 async function LoadBattleData() {
     const snapshot = await ReadGameSnapshot();
     if (snapshot) {
-        // Only cache exclusions. A browser cache can never grant a release.
-        if (snapshot.origin.seasonRaids) {
-            try {
-                localStorage.setItem('pending-season-raids', JSON.stringify(snapshot.origin.seasonRaids
-                    .filter(e => !e.priorAttacker).map(e => e.key)));
-            } catch { /* Storage is optional. */ }
-        }
+        RememberSeasonExclusions(snapshot.origin);
         return snapshot;
     }
     // Discard the entire failed candidate before requesting the fallback set.
@@ -286,56 +280,33 @@ function ConfirmScheduledRaids(audit, origin, roster) {
     return {...audit, corrections, superMegaRaids};
 }
 
+function RememberSeasonExclusions(origin) {
+    // Only cache exclusions. A browser cache can never grant a release.
+    if (origin.seasonRaids) {
+        try {
+            localStorage.setItem('pending-season-raids', JSON.stringify(origin.seasonRaids
+                .filter(e => !e.priorAttacker).map(e => e.key)));
+        } catch { /* Storage is optional. */ }
+    }
+}
+
+let battleRules;
+
+async function LoadBattleRules(onLoad) {
+    const local = url => FetchJSON(url, null, onLoad);
+    const [names, audit, predictions, catchProfiles] = await Promise.all([
+        local('locales/pokedata/en.json'), local(AUDIT_MANIFEST_URL),
+        local(PLUS_PREDICTIONS_URL), local(CATCH_XL_URL)
+    ]);
+    jb_names = names.species;
+    jb_catch_profiles = catchProfiles;
+    battleRules = {audit, predictions};
+}
+
 async function LoadJSONData() {
-    const local = url => FetchJSON(url, null, IncreaseLoadingVal);
     try {
-        const [battle, names, audit, predictions, catchProfiles] = await Promise.all([
-            LoadBattleData(), local('locales/pokedata/en.json'), local(AUDIT_MANIFEST_URL),
-            local(PLUS_PREDICTIONS_URL), local(CATCH_XL_URL)
-        ]);
-        jb_names = names.species;
-        jb_plus_predictions = predictions;
-        // An exact official and GM match replaces an estimate for this form only.
-        for (const review of battle.origin.releaseReviews || []) {
-            if (review.kind !== 'mega' || review.reviewed || !review.baseMove ||
-                    !['Live','Scheduled'].includes(review.status) && !review.awaitingProof) continue;
-            const [id,form] = review.key.split('/');
-            const prior = predictions.assignments.find(r => r.id === +id && r.form === form);
-            const rule = {id:+id, form, pokemon:review.name, move:review.move, publishedPower:review.power,
-                type:review.type, baseMove:review.baseMove, hypothesis:false,
-                registryRow:prior?.registryRow ?? 10000 + predictions.assignments.length,
-                sources:['https://www.pokemongo.com/en/news/' + review.slug]};
-            if (prior) Object.assign(prior,rule);
-            else predictions.assignments.push(rule);
-        }
-        jb_catch_profiles = catchProfiles;
-        jb_data_origin = battle.origin;
-        const [roster, announced, fast, charged] = BATTLE_FILES.map(file => battle.data[file]);
-        jb_audit_manifest = ConfirmScheduledRaids(audit, battle.origin, roster);
-        jb_source_pkm = structuredClone(roster);
-        jb_source_spec = structuredClone(announced);
-        jb_source_cm = charged;
-        const definitions = battle.origin.kind === 'fallback'
-            ? StageFallbackReleases(roster, announced, charged) : charged;
-        // DialgaDex can still supply the generic Dugtrio stats. Preserve the raw
-        // input for comparisons and leave future Game Master updates alone.
-        if (battle.origin.kind === 'fallback') {
-            const dugtrio = roster.find(p => p.id === 51 && p.form === 'Normal' && p.name === 'Dugtrio');
-            const stats = dugtrio?.stats;
-            if (stats?.baseAttack === 167 && stats.baseDefense === 134 && stats.baseStamina === 111)
-                stats.baseDefense = 136;
-        }
-        jb_max_id = roster.at(-1).id;
-        jb_pkm = roster.filter(p => GetPokemonForms(p.id).includes(p.form));
-        jb_spec = announced;
-        jb_future_moves = [...fast, ...definitions].filter(m => m._unreleased);
-        jb_fm = fast.filter(m => !m._unreleased);
-        jb_fm.find(move => move.name === 'Hidden Power').type = 'None';
-        jb_cm = ApplyChargedMoveCorrections(definitions.filter(m => !m._unreleased), jb_audit_manifest, jb_plus_predictions.assignments);
-        ApplyPokemonReleaseReviews(jb_pkm, jb_spec, jb_audit_manifest);
-        ApplyPokemonAuditOverrides(jb_pkm, jb_audit_manifest);
-        if (settings_speculative) PatchSpeculative(settings_speculative);
-        RefreshPlusMoveProjections(settings_include_unreleased);
+        const [battle] = await Promise.all([LoadBattleData(), LoadBattleRules(IncreaseLoadingVal)]);
+        ApplyBattleData(battle);
         IncreaseLoadingVal();
         $("#loading-bar").css("display", "none");
         return true;
@@ -343,6 +314,67 @@ async function LoadJSONData() {
         console.error("Fatal error in JSON data load.", err);
         return false;
     }
+}
+
+// Keep local rules pristine. A later review can supersede or withdraw an assignment.
+function ApplyBattleData(battle) {
+    const {audit} = battleRules;
+    const predictions = structuredClone(battleRules.predictions);
+    jb_unpatch = undefined;
+    projectedPlusMoveCache = new Map();
+    jb_plus_predictions = predictions;
+    // An exact official and GM match replaces an estimate for this form only.
+    for (const review of battle.origin.releaseReviews || []) {
+        if (review.kind !== 'mega' || review.reviewed || !review.baseMove ||
+                !['Live','Scheduled'].includes(review.status) && !review.awaitingProof) continue;
+        const [id,form] = review.key.split('/');
+        const prior = predictions.assignments.find(r => r.id === +id && r.form === form);
+        const rule = {id:+id, form, pokemon:review.name, move:review.move, publishedPower:review.power,
+            type:review.type, baseMove:review.baseMove, hypothesis:false,
+            registryRow:prior?.registryRow ?? 10000 + predictions.assignments.length,
+            sources:['https://www.pokemongo.com/en/news/' + review.slug]};
+        if (prior) Object.assign(prior,rule);
+        else predictions.assignments.push(rule);
+    }
+    jb_data_origin = battle.origin;
+    const [roster, announced, fast, charged] = BATTLE_FILES.map(file => battle.data[file]);
+    jb_audit_manifest = ConfirmScheduledRaids(audit, battle.origin, roster);
+    jb_source_pkm = structuredClone(roster);
+    jb_source_spec = structuredClone(announced);
+    jb_source_cm = charged;
+    const definitions = battle.origin.kind === 'fallback'
+        ? StageFallbackReleases(roster, announced, charged) : charged;
+    // DialgaDex can still supply the generic Dugtrio stats. Preserve the raw
+    // input for comparisons and leave future Game Master updates alone.
+    if (battle.origin.kind === 'fallback') {
+        const dugtrio = roster.find(p => p.id === 51 && p.form === 'Normal' && p.name === 'Dugtrio');
+        const stats = dugtrio?.stats;
+        if (stats?.baseAttack === 167 && stats.baseDefense === 134 && stats.baseStamina === 111)
+            stats.baseDefense = 136;
+    }
+    jb_max_id = roster.at(-1).id;
+    jb_pkm = roster.filter(p => GetPokemonForms(p.id).includes(p.form));
+    jb_spec = announced;
+    jb_future_moves = [...fast, ...definitions].filter(m => m._unreleased);
+    jb_fm = fast.filter(m => !m._unreleased);
+    jb_fm.find(move => move.name === 'Hidden Power').type = 'None';
+    jb_cm = ApplyChargedMoveCorrections(definitions.filter(m => !m._unreleased), jb_audit_manifest, jb_plus_predictions.assignments);
+    ApplyPokemonReleaseReviews(jb_pkm, jb_spec, jb_audit_manifest);
+    ApplyPokemonAuditOverrides(jb_pkm, jb_audit_manifest);
+    if (settings_speculative) PatchSpeculative(settings_speculative);
+    RefreshPlusMoveProjections(settings_include_unreleased);
+}
+
+// Calculation helpers read these globals synchronously. Capture references so
+// preparing new inputs never exposes a half-updated roster during a download.
+function BattleDataState() {
+    return {jb_data_origin, jb_plus_predictions, jb_audit_manifest, jb_source_pkm, jb_source_spec,
+        jb_source_cm, jb_max_id, jb_pkm, jb_spec, jb_future_moves, jb_fm, jb_cm, jb_unpatch, projectedPlusMoveCache};
+}
+
+function UseBattleData(state) {
+    ({jb_data_origin, jb_plus_predictions, jb_audit_manifest, jb_source_pkm, jb_source_spec,
+        jb_source_cm, jb_max_id, jb_pkm, jb_spec, jb_future_moves, jb_fm, jb_cm, jb_unpatch, projectedPlusMoveCache} = state);
 }
 
 /**

@@ -3,11 +3,13 @@ let raidLeaderboardReject = null;
 let raidLeaderboardRequest = 0;
 let raidLeaderboardCache = new Map();
 // Keep the other half of each download ready for the first filter switch.
-const raidBoardPreloads = new Map();
+let raidBoardPreloads = new Map();
 const raidBoardReads = new Map();
 let raidLeaderboardMatrix = null;
 let raidLeaderboardResult = null;
 let raidLeaderboardPreview = null;
+let raidUpdateInProgress = false;
+let pendingRaidUpdate;
 let raidLeaderboardTiers = new Map();
 let raidLeaderboardTierFrame = 0;
 let raidLeaderboardTierObserver = null;
@@ -137,10 +139,11 @@ function CompactRaidResult(matrix, superMaxOnly, moves) {
     return {...result, rows};
 }
 
-async function SaveRaidPreview(board, settings, paired = false) {
+async function SaveRaidPreview(board, settings, paired = false, origin = jb_data_origin) {
     try {
         const last = await ReadRaidPreview(settings);
-        const source = jb_data_origin.digest;
+        if (origin !== jb_data_origin) return;
+        const source = origin.digest;
         if (last && last.version === board.version && last.digest === board.digest && last.source === source) return;
         // A change may affect only the opposite release state. Send that half
         // through the same input check and shared download as a tab selection.
@@ -156,6 +159,7 @@ async function SaveRaidPreview(board, settings, paired = false) {
             result:CompactRaidResult(matrix, false, moves)};
         if (settings.includeMegas && !settings.includeUnreleased) saved.superMax = CompactRaidResult(matrix, true, moves);
         const checksum = await RaidFingerprint(saved);
+        if (origin !== jb_data_origin) return;
         localStorage.setItem(RaidPreviewKey(settings), JSON.stringify({...saved, checksum}));
     } catch { /* A denied write, full storage or invalid sibling must not interrupt the page. */ }
 }
@@ -167,11 +171,12 @@ function RememberRaidRankings(board) {
     SaveRaidPreview(board, settings);
     if (other && other.matrix?.settings?.includeUnreleased === !settings.includeUnreleased) {
         const sibling = GetRaidLeaderboardSettings(settings.includeMegas, !settings.includeUnreleased);
-        if (CanReadRaidSnapshot({settings:sibling})) setTimeout(() => SaveRaidPreview(other, sibling, true), 0);
+        const origin = jb_data_origin;
+        if (CanReadRaidSnapshot({settings:sibling})) setTimeout(() => SaveRaidPreview(other, sibling, true, origin), 0);
     }
 }
 
-async function ReadRaidBoardFile(response, mode, version, settings) {
+async function ReadRaidBoardFile(response, mode, version, settings, preloads) {
     try {
         const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
         // Released stays at the root so earlier downloads and older clients still work.
@@ -181,7 +186,7 @@ async function ReadRaidBoardFile(response, mode, version, settings) {
                 && JSON.stringify(selected.matrix?.settings) === JSON.stringify(settings)) return {stale:true};
         const board = await VerifyRaidBoard(selected, version, settings);
         const other = settings.includeUnreleased ? released : unreleased;
-        if (board && other?.version) raidBoardPreloads.set(mode, other);
+        if (board && other?.version) preloads.set(mode, other);
         return {board};
     } catch {
         return {};
@@ -225,16 +230,17 @@ function CanReadRaidSnapshot({settings}) {
     return window.DecompressionStream && window.crypto?.subtle && (!settings.includeUnreleased || settings.preview);
 }
 
-async function ReadRaidSnapshot(snapshot, priority) {
+async function ReadRaidSnapshot(snapshot, priority, preloads = raidBoardPreloads) {
     if (!CanReadRaidSnapshot(snapshot)) return null;
+    const cacheAtStart = raidLeaderboardCache;
     const mode = snapshot.settings.includeMegas ? 'mega' : 'attacker';
     const url = RAID_SNAPSHOT_ROOT + mode + '.json.gz';
     try {
         const version = await RaidInputVersion(snapshot);
         // The other pool has its own inputs and digest. Verify it only when requested.
-        const preload = raidBoardPreloads.get(mode);
+        const preload = preloads.get(mode);
         if (preload?.version === version) {
-            raidBoardPreloads.delete(mode);
+            preloads.delete(mode);
             const board = await VerifyRaidBoard(preload, version, snapshot.settings);
             if (board) return board;
         }
@@ -247,21 +253,21 @@ async function ReadRaidSnapshot(snapshot, priority) {
             cache = await window.caches?.open('palkiadex-raid-boards-v1');
             return cache?.match(url);
         });
-        const hit = stored && await ReadRaidBoardFile(stored, mode, version, snapshot.settings);
+        const hit = stored && await ReadRaidBoardFile(stored, mode, version, snapshot.settings, preloads);
         if (hit?.board) return hit.board;
         // Mega includes all XL matchups and is several times larger than Attacker.
         let bytes = await FetchRaidFile(url, snapshot.settings.includeMegas ? 6000 : 2500, {priority});
         if (!bytes) return null;
-        let result = await ReadRaidBoardFile(new Response(bytes), mode, version, snapshot.settings);
+        let result = await ReadRaidBoardFile(new Response(bytes), mode, version, snapshot.settings, preloads);
         // The short branch URL can lag behind a release. Check the full ref once,
         // with the same input and digest requirements, before calculating locally.
         if (result.stale && jb_data_origin?.kind === 'master') {
             bytes = await FetchRaidFile(url, 2000, {priority, fullRef:true});
             if (!bytes) return null;
-            result = await ReadRaidBoardFile(new Response(bytes), mode, version, snapshot.settings);
+            result = await ReadRaidBoardFile(new Response(bytes), mode, version, snapshot.settings, preloads);
         }
         const {board} = result;
-        if (board) await WithRaidStorage(async () => {
+        if (board && cacheAtStart === raidLeaderboardCache) await WithRaidStorage(async () => {
             if (!await RaidBoardBytes(mode, bytes)) await cache?.put(url, new Response(bytes));
         });
         return board || null;
@@ -269,6 +275,98 @@ async function ReadRaidSnapshot(snapshot, priority) {
         // Missing, outdated or unreadable files must never prevent a live calculation.
         return null;
     }
+}
+
+// Prepare the same inputs used on a fresh visit, without replacing the active
+// calculator while its matching files are still in flight.
+function PrepareRaidUpdate(battle) {
+    const current = BattleDataState();
+    try {
+        ApplyBattleData(battle);
+        const inputs = raidFileSettings.filter(settings => !settings.includeUnreleased || settings_speculative)
+            .map(settings => ({...GetRaidLeaderboardSnapshot(false, settings.includeUnreleased), settings}));
+        return {state:BattleDataState(), inputs, speculative:settings_speculative};
+    } finally {
+        UseBattleData(current);
+    }
+}
+
+async function CheckRaidUpdates() {
+    if (raidUpdateInProgress || battleDataEdited || !navigator.onLine) return;
+    raidUpdateInProgress = true;
+    try {
+        ApplyPendingRaidUpdate();
+        const battle = await ReadGameSnapshot('low');
+        const previous = pendingRaidUpdate?.state.jb_data_origin || jb_data_origin;
+        if (!battle || battleDataEdited || battle.origin.digest === previous?.digest) return;
+        // A different CDN edge can still be serving an earlier import.
+        if (previous?.kind === 'master' && ['master', 'resources'].some(key =>
+            Date.parse(battle.origin[key].committedAt) < Date.parse(previous[key].committedAt))) return;
+        if (!battleRules) await LoadBattleRules();
+        const {state, inputs, speculative} = PrepareRaidUpdate(battle);
+        const boards = new Map();
+        const preloads = new Map();
+        // Check both halves independently, even if only Unreleased changed.
+        // A failed speculative download must never start a calculator worker.
+        await Promise.all([false, true].map(async includeMegas => {
+            for (const input of inputs) {
+                const snapshot = {...input, settings:{...input.settings, includeMegas}};
+                const key = JSON.stringify(snapshot);
+                const saved = raidLeaderboardCache?.get(key);
+                const board = saved?.updated ? saved : await ReadRaidSnapshot(snapshot, 'low', preloads);
+                if (!board) return;
+                boards.set(key, board);
+            }
+        }));
+        if (boards.size !== 2 * inputs.length || battleDataEdited) return;
+        pendingRaidUpdate = {state, boards, speculative};
+        ApplyPendingRaidUpdate();
+    } catch {
+        // Keep the last complete set. A later return or reconnect can retry.
+    } finally {
+        raidUpdateInProgress = false;
+    }
+}
+
+function ApplyPendingRaidUpdate(navigating = false) {
+    if (!pendingRaidUpdate || battleDataEdited || made_edits || document.hidden
+            || document.querySelector('#move-edit[open], #moveset-edit[open]')) return;
+    const {state, boards, speculative} = pendingRaidUpdate;
+    const params = new URLSearchParams(location.search);
+    // Detail views and running searches hold references to their own roster.
+    // Keep their results intact and switch data on the next navigation.
+    if (!navigating && ['p','bosses','audit','strongest','moves'].some(key => params.has(key))) return;
+    const showing = !navigating && params.has('leaderboard');
+    if (showing && (!$('#raid-leaderboard').is(':visible') || $('#raid-leaderboard').attr('aria-busy') === 'true')) return;
+    const settings = GetRaidLeaderboardSettings(GetRaidLeaderboardIncludeMegas(), GetIncludeUnreleased());
+    const selected = [...boards.values()].find(board =>
+        JSON.stringify(board.matrix.settings) === JSON.stringify(settings));
+    // Keep custom calculations on screen until the next explicit navigation.
+    if (showing && !selected) return;
+    const old = raidLeaderboardPreview || [...raidLeaderboardCache.values()].find(board => board.matrix === raidLeaderboardMatrix);
+    // A preview is interactive while the initial matrix is still loading. That
+    // older request must not calculate or render over the new verified results.
+    if (showing && raidLeaderboardPreview) CancelRaidLeaderboardLoad();
+    pendingRaidUpdate = null;
+    UseBattleData(state);
+    if (speculative !== settings_speculative) PatchSpeculative(settings_speculative);
+    else RefreshPlusMoveProjections(settings_include_unreleased);
+    RememberSeasonExclusions(jb_data_origin);
+    ClearTypeTiers();
+    ClearMoveUserMap();
+    ClearMoveData();
+    InitializePokemonSearch();
+    initialDataLoad = Promise.resolve(true);
+    $('#loading-bar').hide();
+    raidLeaderboardCache = boards;
+    raidBoardPreloads = new Map();
+    for (const board of boards.values()) SaveRaidPreview(board, board.matrix.settings);
+    if (!showing) return;
+    raidLeaderboardPreview = null;
+    raidLeaderboardMatrix = selected.matrix;
+    RefreshRaidLeaderboardScores({unchanged:old?.digest === selected.digest, restore:true});
+    $('#raid-saved, #raid-retry').prop('hidden', true);
+    ShowRaidResults();
 }
 
 function BindRaidLeaderboard() {
@@ -324,6 +422,7 @@ function BindRaidLeaderboard() {
         RenderRaidLeaderboard();
     });
     $('#raid-retry').on('click', () => LoadRaidLeaderboard());
+    $('#move-edit, #moveset-edit').on('close', () => ApplyPendingRaidUpdate());
     $('#raid-super-max').on('change', function() {
         SetRaidLeaderboardSuperMaxOnly(this.checked);
         raidLeaderboardState.superMaxOnly = this.checked;
@@ -393,7 +492,9 @@ async function GetSavedRaidBoard(snapshot, key, priority) {
 function QueueRaidBoardPreload(selected, request) {
     // Let the opening page paint and apply URL filters. Startup covers both tabs
     // across navigation. Later filter changes only need the unselected tab.
+    const origin = jb_data_origin;
     requestAnimationFrame(() => setTimeout(() => {
+        if (origin !== jb_data_origin) return;
         if (request !== undefined && request !== raidLeaderboardRequest) return;
         if (!selected) LoadPokemonIconSheet('low');
         const snapshot = selected || GetRaidLeaderboardSnapshot();
@@ -523,6 +624,8 @@ async function LoadRaidLeaderboard() {
         $('#raid-retry').prop('hidden', false);
         $('#raid-leaderboard').attr('aria-busy', 'false');
         console.error('Raid leaderboard:', error);
+    } finally {
+        if (request === raidLeaderboardRequest) ApplyPendingRaidUpdate();
     }
 }
 
@@ -625,7 +728,12 @@ function RaidLeaderboardNumber(number, digits = 1) {
 function RenderRaidLeaderboard(restore = false) {
     const result = DisplayedRaidResult();
     if (!result) return;
-    const open = new Set(restore ? $('#raid-list .raid-entry[open]').map((_, el) => el.dataset.key).get() : []);
+    const open = new Map();
+    const focus = restore && document.activeElement;
+    const focusKey = focus && focus.closest('.raid-entry')?.dataset.key;
+    if (restore) for (const entry of document.querySelectorAll('#raid-list .raid-entry[open]')) {
+        open.set(entry.dataset.key, entry.querySelector('[aria-pressed="true"]')?.dataset.boss);
+    }
     const showLower = restore && !$('#raid-lower-tiers').prop('hidden');
     $('#raid-results').toggleClass('raid-mega-view',!!raidLeaderboardState.includeMegas);
     const rows = result.rows.filter(row => {
@@ -667,6 +775,7 @@ function RenderRaidLeaderboard(restore = false) {
         summary.append(score);
         entry.append(summary);
         let restoring = open.has(row.key);
+        if (restoring) entry.append(BuildRaidProfileLink(row), BuildRaidLeaderboardBreakdown(row, open.get(row.key)));
         entry.prop('open', restoring).on('toggle', function() {
             if (this.open) {
                 if (!this.querySelector('.raid-breakdown'))
@@ -677,6 +786,11 @@ function RenderRaidLeaderboard(restore = false) {
             QueueRaidLeaderboardTierLabels();
         });
         group.append(entry);
+        if (row.key === focusKey) {
+            const target = focus.matches('.raid-pokemon-link') ? entry.find('.raid-pokemon-link')[0]
+                : entry.find('.raid-matchup').toArray().find(el => el.dataset.boss === focus.dataset.boss);
+            (target || summary[0]).focus({preventScroll:true});
+        }
     }
     $('#raid-tier-toggle').prop('hidden', !lower.children().length).attr('aria-expanded', String(!!showLower));
     $('#raid-empty').prop('hidden', rows.length > 0);
@@ -785,19 +899,20 @@ function BuildRaidMatchupGroups(row, bosses, result, createTile, savedMoves) {
     return groups;
 }
 
-function BuildRaidLeaderboardBreakdown(row) {
+function BuildRaidLeaderboardBreakdown(row, selectedBoss) {
     const container = $('<div class="raid-breakdown"></div>');
     const header = $('<h2 class="raid-preview-header"></h2>').text(GetTranslation('dex.counters.best-against', 'Best Against'));
     let selected;
     const bosses = raidLeaderboardPreview?.bosses || raidLeaderboardMatrix.bosses;
-    const groups = BuildRaidMatchupGroups(row, bosses, DisplayedRaidResult(), () => {
-        const button = $('<button type="button"></button>').attr('aria-pressed', selected ? 'false' : 'true');
-        if (!selected) selected = button;
+    const groups = BuildRaidMatchupGroups(row, bosses, DisplayedRaidResult(), boss => {
+        const button = $('<button type="button"></button>').attr('aria-pressed', 'false');
+        if (!selected || selectedBoss === boss.id + '/' + boss.form) selected = button;
         return button.on('click', () => {
             selected.attr('aria-pressed', 'false');
             selected = button.attr('aria-pressed', 'true');
         });
     }, raidLeaderboardPreview?.moves);
+    selected?.attr('aria-pressed', 'true');
     container.append(header, groups);
     if (row.transformed && row.xlProjected)
         container.append($('<p class="raid-muted"></p>').text(XLText('projected-count',{count:row.xlProjected})));

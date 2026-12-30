@@ -446,6 +446,18 @@ If the check fails, the saved rankings remain visible with their date.
 The first visit, cleared storage or a change to the scoring rules can
 require a fresh load.
 
+Returning to an open tab, restoring it from browser history or reconnecting
+while the page is visible checks the published battle data in the background.
+Overlapping return events share a check. There is no polling timer. An
+unchanged import requires no board downloads or calculations.
+
+When the data changes, PalkiaDex verifies both boards and their applicable
+release states before replacing the rankings. It keeps the previous set if
+a file is missing, invalid or older. Matching rows stay open and keep the
+selected boss when that matchup still exists. On a Pokémon page, in a
+running search or during a custom calculation, the new data waits for
+navigation. Local move and Shadow edits stay in effect for the session.
+
 PalkiaDex shows the page you opened first. Once verified battle data is
 available, it prepares both leaderboards, the shared layout and Pokémon icons
 in the background. Your page, filters and history stay unchanged. If you

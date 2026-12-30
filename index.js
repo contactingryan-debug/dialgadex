@@ -11,6 +11,8 @@ let pageRequest = 0;
 let initialDataLoad;
 let initialLocaleLoad;
 let raidPreloadPending = false;
+// Published files use the initial settings, independent of later calculator edits.
+const raidFileSettings = [false, true].map(unreleased => GetRaidLeaderboardSettings(false, unreleased));
 
 const pages = [
     {id: 'pokedex-page', template_path: 'templates/pokedex.html?v=f0b9e852743f', binder: BindPokeDex},
@@ -61,6 +63,7 @@ async function Main() {
         DisplaySelectedLang();
         if (startBoard && !pageRequest) CheckURLAndAct();
         await initialDataLoad;
+        BindRaidUpdates();
         // A click during startup owns navigation. Never replay it on refresh.
         if (!pageRequest) CheckURLAndAct();
         else if (!new URLSearchParams(location.search).has('leaderboard')) PreloadRaidPage();
@@ -70,6 +73,22 @@ async function Main() {
         console.error("Fatal error in JSON data load.");
         return false;
     }
+}
+
+// A tab switch, restoring a suspended page and returning to a desktop window
+// can each produce several events. A normal first pageshow is part of startup.
+function BindRaidUpdates() {
+    let blurred = false;
+    const resume = () => {
+        if (document.hidden) return;
+        blurred = false;
+        CheckRaidUpdates();
+    };
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('pageshow', event => { if (event.persisted) resume(); });
+    window.addEventListener('blur', () => { blurred = true; });
+    window.addEventListener('focus', () => { if (blurred) resume(); });
+    window.addEventListener('online', resume);
 }
 
 // Run once, after the first successful navigation. A superseded template must
@@ -418,6 +437,7 @@ async function LoadPage(pageName) {
     const request = ++pageRequest;
     if (pageName !== 'raid-leaderboard') CancelRaidLeaderboardLoad();
     if (pageName !== 'boss-list') HideBossListPopup();
+    ApplyPendingRaidUpdate(true);
     if (pageName === 'raid-leaderboard') await initialLocaleLoad;
     else if (pageName !== 'gbl' && !jb_pkm) await initialDataLoad;
     if (request !== pageRequest) return false;
@@ -470,15 +490,17 @@ async function LoadAndApplyTemplate(page) {
     }
 }
 
+let pokemonSearch;
 /**
  * Sets up autocomplete for the Pokemon Search Box
  */
 function InitializePokemonSearch() {
-    let search_values = jb_pkm.slice();
+    // Keep localized labels out of calculation inputs and reuse the same listeners.
+    const search_values = jb_pkm.map(({id, form, types, name}) =>
+        ({id, form, types, search_name:TranslatedSpeciesName(id, name)}));
 
     let idSet = new Set(Array.from({ length: jb_max_id }, (_, i) => i + 1));
     search_values.forEach(e => { 
-        e.search_name = TranslatedSpeciesName(e.id, e.name);
         idSet.delete(e.id);
     });
 
@@ -487,7 +509,11 @@ function InitializePokemonSearch() {
         search_values.push({id: idx, search_name: TranslatedSpeciesName(idx), form: 'Normal', types: []});
     }
 
-    const pokemonSearch = new autoComplete({
+    if (pokemonSearch) {
+        pokemonSearch.data.src = search_values;
+        return;
+    }
+    pokemonSearch = new autoComplete({
         selector: "#poke-search-box",
         data: {
             src: search_values,

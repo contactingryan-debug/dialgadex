@@ -1,5 +1,5 @@
 /* Optional per-form +move projections. GPL-3.0. No DOM dependencies. */
-const projectedPlusMoveCache = new Map();
+let projectedPlusMoveCache = new Map();
 
 function GetProjectedPlusMove(name) { return projectedPlusMoveCache.get(name); }
 function GetProjectedPlusMoveById(id) {

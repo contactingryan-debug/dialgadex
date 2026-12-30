@@ -511,11 +511,10 @@ function BindMoveSetEditor() {
     });
     $("#moveset-edit").on("close", function(e) {
         if (e.target === e.currentTarget) {// only apply to this, not children
-            if (['fm_add', 'cm_add', 'fm_rem', 'cm_rem'].some(key => current_pkm_obj?.[key]?.length))
-                battleDataEdited = true;
+            const edited = ['fm_add', 'cm_add', 'fm_rem', 'cm_rem'].some(key => current_pkm_obj?.[key]?.length);
             ClearTypeTiers();
             ClearMoveUserMap();
-            UpdatePokemonStatsAndURL();
+            UpdatePokemonStatsAndURL(edited);
             ResetPokedexCounters();
             LoadPokedexCounters();
             

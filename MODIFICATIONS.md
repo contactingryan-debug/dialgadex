@@ -622,6 +622,15 @@ The calculation formulas and upstream data sources are unchanged.
 - Test all four views with the battle download on hold and confirm that
   unchanged results preserve open rows after verification.
 
+## December 29, 2026 — Resuming an open tab
+
+- Check for updated raid rankings when the tab becomes visible, the window
+  regains focus, the browser restores the page or the connection returns.
+- Verify changed data in the background while keeping the current rankings,
+  filters and open matchups available. Preserve local calculator edits.
+- Test overlapping return events and a late startup download arriving after
+  a newer set of rankings.
+
 ## December 29, 2026 — Special raid selection
 
 - Replace the category divider and underline with a rounded highlight

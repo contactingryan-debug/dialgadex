@@ -4,6 +4,7 @@ import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {gzipSync, gunzipSync} from 'node:zlib';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
+import {pack} from './game-data.mjs';
 
 const [base, directory, flag] = process.argv.slice(2);
 assert.equal(new URL(base).hostname, '127.0.0.1');
@@ -17,13 +18,14 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     const files = new Map();
     const served = [];
-    let replaying = false, holdBattleData;
+    let replaying = false, holdBattleData, battleRequests = 0;
     let templates = 0;
     page.on('request', request => {
         if (replaying && new URL(request.url()).pathname.endsWith('/templates/raid-leaderboard.html')) templates++;
     });
     await page.route('**/leaderboard-data/*.json.gz', async route => {
         if (route.request().url().endsWith('/game-data.json.gz')) {
+            battleRequests++;
             await holdBattleData;
             return route.fulfill({status:200, body:gameData, headers:{'Access-Control-Allow-Origin':'*'}});
         }
@@ -171,6 +173,64 @@ try {
         assert.equal(await page.evaluate(() => window.starts), 0);
         assert.equal(served.length, 2, 'Unchanged rankings need no new file');
     }
+    // A single return can produce visibility, history restoration and focus events.
+    // A slow check must not reset an open row or repeat the two board downloads.
+    const before = battleRequests;
+    const location = page.url();
+    let resume;
+    holdBattleData = new Promise(resolve => { resume = resolve; });
+    const check = page.waitForRequest('**/game-data.json.gz', {timeout:2500});
+    await page.evaluate(() => {
+        window.dispatchEvent(new Event('blur'));
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}));
+        window.dispatchEvent(new Event('focus'));
+    });
+    try {
+        await check;
+        assert.equal(await page.evaluate(() => window.savedEntry.isConnected && window.savedEntry.open), true);
+        assert.equal(await page.locator('#raid-loading').isVisible(), false);
+    } finally { resume(); }
+    await page.waitForFunction(() => !raidUpdateInProgress);
+    assert.equal(battleRequests, before + 1);
+    assert.equal(page.url(), location);
+    assert.equal(await page.evaluate(() => window.savedEntry.isConnected && window.savedEntry.open), true);
+    assert.equal(await page.evaluate(() => window.starts), 0);
+    assert.equal(served.length, 2);
+    // Simulate an older import during startup while the saved rows are visible.
+    // A late miss for that import must not calculate over the verified replacement.
+    const {digest, ...earlier} = structuredClone(candidate);
+    earlier.data['pogo_fm.json'].find(move => move.name === 'Hidden Power').power++;
+    earlier.master.committedAt = new Date(Date.parse(earlier.master.committedAt) - 1000).toISOString();
+    const headers = {'Access-Control-Allow-Origin':'*'};
+    await page.route('**/leaderboard-data/game-data.json.gz',
+        route => route.fulfill({body:pack(earlier), headers}), {times:1});
+    let release;
+    const delay = new Promise(resolve => { release = resolve; });
+    await page.route('**/leaderboard-data/attacker.json.gz', async route => {
+        await delay;
+        return route.fulfill({status:404, headers});
+    }, {times:1});
+    const initial = page.waitForRequest('**/leaderboard-data/attacker.json.gz');
+    try {
+        await page.goto(new URL('?leaderboard',base).href, {waitUntil:'domcontentloaded'});
+        await initial;
+        await page.locator('#raid-saved').waitFor();
+        assert.notEqual(await page.evaluate(() => jb_data_origin.digest), digest);
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true})));
+        await page.waitForFunction(expected => jb_data_origin.digest === expected && raidLeaderboardMatrix,
+            digest, {timeout:10000});
+    } finally { release(); }
+    await page.waitForFunction(() => !raidBoardReads.size);
+    assert.equal(await page.evaluate(() => window.starts), 0);
+    assert.deepEqual(await rankings(), released[0].expected);
+    assert.equal(await page.locator('#raid-saved').isVisible(), false);
+    for (const {options, board} of views) {
+        const replay = await page.evaluate(options => window.runBoard(options), options);
+        assert.equal(replay.digest, board.digest);
+        assert.equal(replay.starts, 0);
+    }
+    console.log('Verified a single background check, saved rows and recovery from an older startup request.');
     for (const mega of [false,true]) {
         assert.equal(await page.evaluate(async mega => {
             const changed = GetRaidLeaderboardSnapshot(mega);

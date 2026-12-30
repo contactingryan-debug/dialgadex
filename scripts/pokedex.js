@@ -490,7 +490,8 @@ function ParsePokedexURL(params) {
 }
 
 // Legacy editor and shadow controls can still change the calculation inputs.
-function UpdatePokemonStatsAndURL() {
+function UpdatePokemonStatsAndURL(edited = true) {
+    if (edited) battleDataEdited = true;
     const params = new URLSearchParams(location.search);
     if (params.has('p')) LoadPokedex(ParsePokedexURL(params));
 }
