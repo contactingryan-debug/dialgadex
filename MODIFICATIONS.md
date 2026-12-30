@@ -602,3 +602,8 @@ The calculation formulas and upstream data sources are unchanged.
   verify the replacement before using it.
 - Check startup from the FAQ and replay all four views with the saved files
   before publishing a refresh.
+
+## December 29, 2026 — Raid weaknesses
+
+- Use smaller GO icons for weaknesses below the boss’s own type icons.
+  Keep localized type names available on hover and to screen readers.

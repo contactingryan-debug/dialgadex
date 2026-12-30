@@ -303,7 +303,17 @@
 #boss-preview-form { font-size:.85rem; font-weight:600; line-height:1.25; }
 #boss-preview-types { display:flex; flex:none; gap:3px; }
 #boss-preview-types i { width:18px; height:18px; }
-#boss-weaknesses { margin:.2rem 0 0; font-size:.77rem; color:var(--col-text-midkey); }
+#boss-weaknesses {
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:4px;
+    margin:.25rem 0 0;
+    font-size:.77rem;
+    color:var(--col-text-midkey);
+}
+#boss-weaknesses .pokemon-type:first-child { margin-left:2px; }
+#boss-weaknesses i { width:14px; height:14px; }
 #boss-preview-close {
     display:grid;
     place-items:center;
@@ -350,6 +360,7 @@
     #boss-preview { padding-inline:.65rem; }
     .boss-preview-info { gap:.45rem; }
     #boss-preview-types i { width:16px; height:16px; }
+    #boss-weaknesses i { width:13px; height:13px; }
     #boss-view-counters svg { display:none; }
     #boss-jump-bar:not([hidden]) { gap:.35rem; padding-inline:.5rem; }
 }

@@ -241,6 +241,19 @@ try {
                 && group.scrollWidth <= group.clientWidth;
         }), 'Keep the icons beside the name and clear of the close button.');
     }
+    async function checkWeaknesses(card, prefix, labels) {
+        const row = card.locator('#boss-weaknesses');
+        assert.equal((await row.innerText()).trim(), prefix);
+        assert.deepEqual(await row.getByRole('img').evaluateAll(icons =>
+            icons.map(icon => [icon.getAttribute('aria-label'), icon.title])), labels.map(name => [name, name]));
+        assert(await row.evaluate(group => {
+            const size = document.querySelector('#boss-preview-types i').getBoundingClientRect().width;
+            return group.scrollWidth <= group.clientWidth && [...group.querySelectorAll('.pokemon-type')].every(tag => {
+                const {width, height} = tag.querySelector('i').getBoundingClientRect();
+                return width === height && width >= 12 && width <= size - 3;
+            });
+        }), 'Keep weakness icons smaller than the boss types and inside the preview.');
+    }
     const image=popup.locator('.boss-popup-image');
     assert.equal(await image.count(),0,'Previews should load when a boss is selected.');
     assert.equal(await page.locator('.boss-roster img').count(),0,'Only the popup should load individual previews.');
@@ -263,7 +276,7 @@ try {
     assert.equal(await title.textContent(),'Mega Mewtwo X');
     await checkBossShadow(popup, null);
     await checkBossTypes(popup, ['Psychic','Fighting']);
-    assert.equal(await popup.locator('#boss-weaknesses').innerText(),'Weak to Flying · Ghost · Fairy');
+    await checkWeaknesses(popup, 'Weak to', ['Flying','Ghost','Fairy']);
     assert.equal(await popup.locator('#boss-view-dex').getAttribute('href'),'?p=150&f=Mega');
     assert.equal(await popup.locator('#boss-view-counters').getAttribute('href'),'?p=150&f=Mega#counters');
     await image.waitFor({state:'visible',timeout:25000});
@@ -746,7 +759,7 @@ try {
     await previewFits(touchBoss);
     assert.match(await preview.locator('h2').innerText(),/Enamorus.*Avatar/);
     await checkBossTypes(preview, ['Hada','Volador']);
-    assert.match(await preview.locator('#boss-weaknesses').innerText(),/Eléctrico.*Hielo/);
+    await checkWeaknesses(preview, 'Débil ante', ['Eléctrico','Hielo','Veneno','Roca','Acero']);
     assert(new URL(touch.url()).searchParams.has('bosses'),'The first tap previews the boss.');
     await jump.waitFor();
     assert.match(await touch.locator('#boss-jump-bar span').innerText(),/Sublegendarios/);

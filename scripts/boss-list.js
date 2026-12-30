@@ -290,7 +290,7 @@ function ShowBossPreview(entry, {restoreTop, hover = false} = {}) {
     const weak = [...GetTypesEffectivenessAgainstTypes(types)]
         .filter(([, multiplier]) => multiplier > 1.01)
         .sort((a, b) => b[1] - a[1])
-        .map(([type]) => TranslatedTypeName(type));
+        .map(([type]) => type);
     // Keep the flame directly beside the species even when the form name is long.
     const heading = $('#boss-preview-name').text(shadow || !formLabel ? title : title + ' ' + formLabel);
     if (shadow)
@@ -299,7 +299,8 @@ function ShowBossPreview(entry, {restoreTop, hover = false} = {}) {
     $('#boss-preview-form').text(shadow ? formLabel : '');
     const badges = $('#boss-preview-types').attr('aria-label', GetTranslation('terms.type')).empty();
     for (const type of types) badges.append(BuildPokemonTypeBadge(type, {iconOnly:true}));
-    $('#boss-weaknesses').text(weak.length ? BossListText('weak', {types:weak.join(' · ')}) : '');
+    const weaknesses = $('#boss-weaknesses').text(weak.length ? BossListText('weak', {types:''}).trim() : '');
+    for (const type of weak) weaknesses.append(BuildPokemonTypeBadge(type, {iconOnly:true}));
     $('#boss-preview-close').attr('aria-label', BossListText('close'));
     const art = $('#boss-preview-art').empty();
     // Reserve the image space while the exact form loads, including on slow connections.
