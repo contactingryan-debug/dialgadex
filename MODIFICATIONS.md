@@ -621,3 +621,8 @@ The calculation formulas and upstream data sources are unchanged.
   separate from battle data and the live calculator.
 - Test all four views with the battle download on hold and confirm that
   unchanged results preserve open rows after verification.
+
+## December 29, 2026 — Special raid selection
+
+- Replace the category divider and underline with a rounded highlight
+  around the selected icon and name. Keep the keyboard focus outline.

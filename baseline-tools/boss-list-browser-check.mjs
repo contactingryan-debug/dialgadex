@@ -30,9 +30,25 @@ try {
         assert.equal(await labels.textContent(), await active.getAttribute('aria-label'));
         assert.equal(await labels.textContent(), await target.locator('#boss-jump-bar span').textContent());
         assert(await categories.getByRole('tab').evaluateAll(tabs => tabs.every(tab =>
-            tab.textContent === tab.getAttribute('aria-label') && tab.offsetWidth >= 44)));
-        assert(await active.evaluate(el => getComputedStyle(el).backgroundColor
-            === getComputedStyle(el.closest('.boss-tier-group')).backgroundColor));
+            tab.textContent === tab.getAttribute('aria-label') && tab.offsetWidth >= 44 && tab.offsetHeight >= 44)));
+        assert(await active.evaluate(el => {
+            const fill = getComputedStyle(el.closest('.boss-tier-group')).backgroundColor;
+            const row = getComputedStyle(el.parentElement);
+            const tab = getComputedStyle(el);
+            return row.backgroundColor === fill && row.borderBottomWidth === '0px'
+                && tab.backgroundColor === fill && tab.boxShadow === 'none';
+        }), 'The Special category row should flow into the roster without a separator or underline.');
+        assert(await active.evaluate(el => {
+            const pill = getComputedStyle(el, '::after');
+            const icon = getComputedStyle(el, '::before');
+            const label = el.querySelector('.boss-category-label').getBoundingClientRect();
+            const contentWidth = parseFloat(icon.width) + parseFloat(getComputedStyle(el).columnGap) + label.width;
+            return pill.content !== 'none' && pill.backgroundColor !== 'rgba(0, 0, 0, 0)'
+                && pill.backgroundColor !== getComputedStyle(el).backgroundColor
+                && parseFloat(pill.width) > contentWidth && parseFloat(pill.height) > label.height
+                && parseFloat(pill.borderRadius) >= parseFloat(pill.height) / 2
+                && parseFloat(pill.height) < el.clientHeight;
+        }), 'The selected icon and name should have a rounded highlight inside the full tap target.');
         assert.equal(await categories.locator('[role="tab"][tabindex="0"]').count(), 1);
         const visible = tier.locator('.boss-tier-rosters[role="tabpanel"]:visible');
         assert.equal(await visible.count(), 1);
@@ -493,8 +509,12 @@ try {
     await page.keyboard.press('Home');
     await page.keyboard.press('ArrowRight');
     await selectedCategory('sub-legendary');
+    assert(await category('sub-legendary').evaluate(tab => tab.matches(':focus-visible')
+        && getComputedStyle(tab).outlineStyle !== 'none'), 'Arrow keys should show keyboard focus.');
     await category('mythical').click();
     await selectedCategory('mythical');
+    assert(await category('mythical').evaluate(tab => getComputedStyle(tab).outlineStyle === 'none'),
+        'A pointer click should not leave a thin outline around the selected category.');
     assert.equal(new URL(page.url()).searchParams.get('category'),'mythical');
     await page.goBack();
     await selectedCategory('sub-legendary');
@@ -778,6 +798,11 @@ try {
     await touch.goForward();
     await selected('five-star',touch);
     await category('sub-legendary',touch).tap();
+    await touch.setViewportSize({width:320,height:844});
+    await touch.evaluate(() => SetTheme('lightmode'));
+    await selectedCategory('sub-legendary',touch);
+    await touch.evaluate(() => SetTheme('darkmode'));
+    await touch.setViewportSize({width:390,height:844});
     const touchBoss=touch.locator('.boss-entry[data-key="905/Incarnate"]');
     const preview=touch.locator('#boss-preview');
     const entry=key=>touch.locator('.boss-entry[data-key="'+key+'"]');
