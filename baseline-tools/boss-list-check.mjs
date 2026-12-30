@@ -108,6 +108,43 @@ test('Paradox appears only when the roster has an eligible form', () => {
     for (const id of [1007,1008]) assert.equal(json(`GetBossListSpeciesGroup({id:${id}})`), 'legendary');
 });
 
+test('Boss names keep complete form labels separate from species and transformations', () => {
+    const {evaluate, json} = fixture();
+    evaluate(read('../scripts/translation.js'));
+    function useLocale(lang) {
+        const locale = JSON.parse(read('../locales/' + lang + '.json'));
+        locale.pokedata = JSON.parse(read('../locales/pokedata/' + lang + '.json'));
+        evaluate(`currentLocale="${lang}"; translationMap=${JSON.stringify(locale)}`);
+    }
+    useLocale('en');
+    evaluate('fallbackMap=translationMap');
+    const parts = (id, form, name) => json(`BossListNameParts(${JSON.stringify({id,form,name})})`);
+    for (const [id, form, title, label] of [
+        [905,'Incarnate','Enamorus','Incarnate Forme'], [905,'Therian','Enamorus','Therian Forme'],
+        [642,'Incarnate','Thundurus','Incarnate Forme'], [642,'Therian','Thundurus','Therian Forme'],
+        [150,'A','Mewtwo','Armored'], [150,'Normal','Mewtwo',''],
+        [896,'Normal','Glastrier',''], [897,'Normal','Spectrier',''],
+        [888,'Hero','Zacian','Hero of Many Battles'], [888,'Crowned_sword','Zacian','Crowned Sword'],
+        [487,'Altered','Giratina','Altered Forme'], [487,'Origin','Giratina','Origin Forme'],
+        [646,'Black','Kyurem','Black'], [720,'Unbound','Hoopa','Unbound'],
+        [386,'Normal','Deoxys','Normal Forme'], [386,'Defense','Deoxys','Defense Forme'],
+        [649,'Normal','Genesect','No Drive'], [649,'Shock','Genesect','Shock Drive'],
+        [493,'Fire','Arceus','Fire-type'], [670,'Mega','Mega Floette','Eternal Flower'],
+        [383,'Mega','Primal Groudon',''], [381,'Mega','Mega Latios',''], [6,'MegaY','Mega Charizard Y',''],
+    ]) assert.deepEqual(parts(id, form, title), {title, label}, id + '/' + form);
+    useLocale('es');
+    assert.equal(parts(646,'White').label, 'Blanco');
+    assert.equal(parts(905,'Therian').label, 'Forma Tótem');
+    useLocale('fr');
+    assert.equal(parts(386,'Attack').label, 'Forme Attaque');
+    assert.equal(parts(386,'Speed').label, 'Forme Vitesse');
+    assert.equal(parts(386,'Defense').label, 'Forme Défense');
+    useLocale('de');
+    assert.equal(parts(386,'Defense').label, 'Verteidigungsform');
+    useLocale('it');
+    assert.equal(parts(386,'Defense').label, 'Forma Difesa');
+});
+
 test('Preview flames follow released Shadow forms, independent of raid debut and simulated availability', () => {
     const {evaluate, json} = fixture(false);
     evaluate(`

@@ -721,10 +721,7 @@
         "paradox": "Paradoxe",
         "empty-category": "Aucun boss de raid éligible dans cette catégorie pour le moment.",
         "other": "Autres",
-        "form-shock": "Choc",
-        "form-burn": "Pyro",
-        "form-chill": "Cryo",
-        "form-douse": "Aqua",
-        "form-defense": "Défense"
+        "form-attack": "Forme Attaque",
+        "form-speed": "Forme Vitesse"
     }
 }

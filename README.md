@@ -229,7 +229,10 @@ under Legendary. See the [icon sources](imgs/raids/README.md#category-icons).
 
 Each roster shows released and unreleased bosses together. Forms that have
 yet to debut in raids appear at 60% opacity, like the neighboring Pokémon in
-the Pokédex carousel. In the preview, a purple flame between the boss name
+the Pokédex carousel. The preview places the full form label above the
+species name. Incarnate Forme and Therian Forme use the same layout.
+Mega and Primal stay in the name, as in Mega Latios and Primal Groudon.
+A purple flame between the boss name
 and its type icons means that exact form has been released as a Shadow
 attacker. Preview settings and temporary Pokédex edits leave this marker
 unchanged. The small flames on suggested counters identify Shadow attackers.

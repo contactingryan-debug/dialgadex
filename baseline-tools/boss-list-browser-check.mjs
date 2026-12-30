@@ -226,6 +226,22 @@ try {
     await page.evaluate(async()=>{const image=new Image();image.src=ICONS_URL;await image.decode();});
     const popup=page.locator('#boss-preview');
     const title=popup.locator('#boss-preview-name');
+    async function checkBossHeading(card, species, form) {
+        assert.equal(await card.locator('#boss-preview-name').textContent(), species);
+        assert.equal(await card.locator('#boss-preview-form').textContent(), form);
+        assert(await card.evaluate(el => {
+            const name = el.querySelector('#boss-preview-name');
+            const label = el.querySelector('#boss-preview-form');
+            const types = el.querySelector('#boss-preview-types').getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(name.firstChild);
+            const last = name.querySelector('.shadow-icon') || range;
+            const text = [...last.getClientRects()].at(-1);
+            const gap = types.left - text.right;
+            return gap >= 0 && gap <= 8 && types.top < text.bottom && types.bottom > text.top
+                && (!label.textContent || label.getBoundingClientRect().bottom <= name.getBoundingClientRect().top + 1);
+        }), 'Keep the form above the name and the types immediately after the name or flame.');
+    }
     async function checkBossShadow(card, label) {
         const flame = card.locator('#boss-preview-name .shadow-icon');
         assert.equal(await flame.count(), label ? 1 : 0);
@@ -250,7 +266,7 @@ try {
         assert.equal((await types.innerText()).trim(), '', 'Only the icons should follow the name.');
         assert.equal(await types.locator('img').count(), labels.length);
         assert(await types.evaluate(group => {
-            const heading = document.getElementById('boss-preview-name').getBoundingClientRect();
+            const heading = [...document.getElementById('boss-preview-name').getClientRects()].at(-1);
             const icons = group.getBoundingClientRect();
             return icons.left >= heading.right && icons.top < heading.bottom && icons.bottom > heading.top
                 && icons.right <= document.getElementById('boss-preview-close').getBoundingClientRect().left
@@ -716,18 +732,34 @@ try {
         const floette=page.locator('.boss-entry[data-key="670/Mega"]');
         await floette.hover();
         await popup.waitFor({state:'visible'});
-        assert.match(await title.textContent(),/Floette \(Eternal Flower\)/);
+        await checkBossHeading(popup, 'Mega Floette', 'Eternal Flower');
         const box=await popup.boundingBox();
         assert(box.x>=0&&box.x+box.width<=width&&box.y>=0&&box.y+box.height<=900,'Hover preview must stay inside the viewport.');
         assert(await popup.evaluate(el=>el.scrollWidth<=el.clientWidth), 'The party must fit at '+width+'px.');
         await page.mouse.move(0,0);
         await popup.waitFor({state:'hidden'});
+        if (width === 390) {
+            await page.locator('.boss-entry[data-key="740/Mega"]').hover();
+            await popup.waitFor();
+            await checkBossHeading(popup, 'Mega Crabominable', '');
+            await checkBossTypes(popup, ['Fighting','Ice']);
+            await page.mouse.move(0,0);
+            await popup.waitFor({state:'hidden'});
+        }
         if (process.env.BOSS_LIST_SCREENSHOT && [1100,390].includes(width))
             await page.screenshot({path:process.env.BOSS_LIST_SCREENSHOT.replace(/\.png$/,`-${width}.png`)});
     }
     await page.setViewportSize({width:1100,height:900});
     await tab('five-star').click();
     await category('sub-legendary').click();
+    for (const [form, label] of [['Incarnate','Incarnate Forme'], ['Therian','Therian Forme']]) {
+        await page.locator(`.boss-entry[data-key="905/${form}"]`).hover();
+        await popup.waitFor();
+        await checkBossHeading(popup, 'Enamorus', label);
+        await checkBossTypes(popup, ['Fairy','Flying']);
+        await page.mouse.move(0,0);
+        await popup.waitFor({state:'hidden'});
+    }
     await page.locator('.boss-entry[data-key="905/Incarnate"]').focus();
     await page.keyboard.press('Tab');
     await page.waitForFunction(() => {
@@ -821,7 +853,7 @@ try {
     await touchBoss.tap();
     await preview.waitFor();
     await previewFits(touchBoss);
-    assert.match(await preview.locator('h2').innerText(),/Enamorus.*Avatar/);
+    await checkBossHeading(preview, 'Enamorus', 'Forma Avatar');
     await checkBossTypes(preview, ['Hada','Volador']);
     await checkWeaknesses(preview, 'Débil ante', ['Eléctrico','Hielo','Veneno','Roca','Acero']);
     assert(new URL(touch.url()).searchParams.has('bosses'),'The first tap previews the boss.');
@@ -840,7 +872,7 @@ try {
         fireReleased ? '1' : '0.6');
     await entry('493/Fire').tap();
     await previewFits(entry('493/Fire'));
-    assert.match(await preview.locator('h2').innerText(),/Arceus.*Fuego/);
+    await checkBossHeading(preview, 'Arceus', 'Tipo Fuego');
     await checkBossTypes(preview, ['Fuego']);
     await preview.locator('#boss-preview-close').tap();
     await touch.setViewportSize({width:320,height:520});
@@ -928,7 +960,7 @@ try {
     await party.waitFor();
     await previewFits(armored);
     assert(await preview.evaluate(el=>el.scrollHeight<=el.clientHeight));
-    assert.match(await preview.locator('h2').innerText(),/Acorazado/);
+    await checkBossHeading(preview, 'Mewtwo', 'Acorazado');
     await visibleArt.waitFor({timeout:25000});
     assert.match(await visibleArt.getAttribute('src'),/mewtwo-a\.png$/);
     assert.equal(await visibleArt.evaluate(image=>getComputedStyle(image).imageRendering),'auto');
@@ -936,6 +968,7 @@ try {
     await visibleArt.waitFor({timeout:25000});
     assert.match(await visibleArt.getAttribute('src'),/\/black-white\/150\.png$/);
     await checkBossShadow(preview, 'Oscuro disponible');
+    await checkBossHeading(preview, 'Mewtwo', '');
     await armored.tap();
     await checkBossShadow(preview, null);
     await entry('487/Altered').tap();
@@ -945,7 +978,7 @@ try {
     await checkBossTypes(preview, ['Fantasma','Dragón']);
     await entry('487/Origin').tap();
     await checkBossShadow(preview, null);
-    assert.equal(await preview.locator('#boss-preview-form').textContent(), '');
+    await checkBossHeading(preview, 'Giratina', 'Forma Origen');
     await tab('super-mega',touch).tap();
     await preview.waitFor({state:'hidden'});
     await selected('super-mega',touch);

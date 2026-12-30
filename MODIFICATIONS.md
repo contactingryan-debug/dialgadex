@@ -626,3 +626,9 @@ The calculation formulas and upstream data sources are unchanged.
 
 - Replace the category divider and underline with a rounded highlight
   around the selected icon and name. Keep the keyboard focus outline.
+
+## December 29, 2026 — Raid boss names
+
+- Place full form labels above the boss name, keeping its type icons and
+  any released Shadow flame together. Preserve Mega and Primal names.
+- Use the same form labels for mouse, touch, keyboard and sprite fallbacks.

@@ -721,10 +721,6 @@
         "paradox": "Paradox",
         "empty-category": "No eligible raid bosses in this category yet.",
         "other": "Other",
-        "form-shock": "Shock",
-        "form-burn": "Burn",
-        "form-chill": "Chill",
-        "form-douse": "Douse",
-        "form-defense": "Defense"
+        "form-defense": "Defense Forme"
     }
 }

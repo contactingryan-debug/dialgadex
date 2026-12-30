@@ -75,35 +75,30 @@ function LoadBossCategoryIcon(tab, key) {
     image.src = 'https://raw.githubusercontent.com/' + repo + '/' + revision + '/' + file;
 }
 
+// Keep the full form separate from the name, including for forms with no Shadow.
+function BossListNameParts(pokemon) {
+    const {id, form} = pokemon;
+    const title = TranslatedSpeciesName(id, pokemon.name);
+    if (IsMegaPrimalUltraForm(pokemon)) {
+        const label = id === 670 && form === 'Mega' ? TranslatedFormName('Eternal_flower') : '';
+        return {title, label};
+    }
+
+    // The form data uses the British key Defence. Keep the US spelling in English.
+    let label = GetFormText(id, id === 386 && form === 'Defense' ? 'Defence' : form);
+    if (id === 386 && form === 'Defense' && currentLocale === 'en') label = BossListText('form-defense');
+    if (id === 386 && currentLocale === 'fr' && ['Attack','Speed'].includes(form))
+        label = BossListText('form-' + form.toLowerCase());
+    // Some localized forms include the species at either end, e.g. Black Kyurem or Hoopa Unbound.
+    if (label.startsWith(title + ' ')) label = label.slice(title.length + 1);
+    if (label.endsWith(' ' + title)) label = label.slice(0, -title.length - 1);
+    return {title, label};
+}
+
 function BossListPokemonName(pokemon) {
-    // Source shadow flags describe attacker availability, not a Shadow raid form.
-    const name = RaidLeaderboardName({...pokemon, shadow:false}, true).addClass('boss-name');
-    const defaultForm = (pokemon.id === 487 && pokemon.form === 'Altered')
-        || (pokemon.id === 649 && pokemon.form === 'Normal')
-        || ([888,889].includes(pokemon.id) && pokemon.form === 'Hero')
-        || ([386,493,773].includes(pokemon.id) && pokemon.form === 'Normal')
-        || pokemon.form === 'Incarnate';
-    if (defaultForm) {
-        const species = name.children('.raid-species');
-        return name.empty().append(species);
-    }
-    let shortForm;
-    if (pokemon.id === 670 && pokemon.form === 'Mega')
-        shortForm = TranslatedFormName('Eternal_flower');
-    else if ([493,773].includes(pokemon.id) && POKEMON_TYPES.has(pokemon.form))
-        shortForm = TranslatedTypeName(pokemon.form);
-    else if (pokemon.id === 649 && ['Shock','Burn','Chill','Douse'].includes(pokemon.form))
-        shortForm = BossListText('form-' + pokemon.form.toLowerCase());
-    else if (pokemon.id === 386 && pokemon.form === 'Defense')
-        shortForm = BossListText('form-defense');
-    if (shortForm) {
-        let form = name.children('.raid-form');
-        if (!form.length) {
-            form = $('<span class="raid-form"></span>');
-            name.append(' ', form);
-        }
-        form.text('(' + shortForm + ')');
-    }
+    const {title, label} = BossListNameParts(pokemon);
+    const name = $('<span class="raid-name boss-name">').append($('<span class="raid-species">').text(title));
+    if (label) name.append(' ', $('<span class="raid-form">').text(label));
     return name;
 }
 
@@ -306,20 +301,11 @@ function ShowBossPreview(entry, {restoreTop, hover = false} = {}) {
     const pokemon = $(entry).data('boss');
     const {id, form, types} = pokemon;
     const name = $(entry).find('.boss-name');
-    const shadow = HasReleasedBossShadow(pokemon);
-    let title = name.children('.raid-species').text();
-    let formLabel = name.children('.raid-form').text();
-    if (IsMegaPrimalUltraForm(pokemon)) {
-        title = TranslatedSpeciesName(id, pokemon.name);
-        formLabel = id === 670 && form === 'Mega' ? '(' + TranslatedFormName('Eternal_flower') + ')' : '';
-    } else if (form === 'Incarnate' || form === 'Altered' || form === 'Hero')
-        formLabel = '(' + GetFormText(id, form) + ')';
-    // Keep the flame directly beside the species even when the form name is long.
-    const heading = $('#boss-preview-name').text(shadow || !formLabel ? title : title + ' ' + formLabel);
-    if (shadow)
+    const heading = $('#boss-preview-name').text(name.children('.raid-species').text());
+    if (HasReleasedBossShadow(pokemon))
         heading.append($('<img class="shadow-icon filter-shadow" src="imgs/flame.svg" width="20" height="20">')
             .attr('alt', GetTranslation('data-audit.shadow-available')));
-    $('#boss-preview-form').text(shadow ? formLabel : '');
+    $('#boss-preview-form').text(name.children('.raid-form').text());
     const badges = $('#boss-preview-types').attr('aria-label', GetTranslation('terms.type')).empty();
     for (const type of types) badges.append(BuildPokemonTypeBadge(type, {iconOnly:true}));
     $('#boss-preview-close').attr('aria-label', BossListText('close'));

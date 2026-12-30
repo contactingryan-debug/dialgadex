@@ -720,11 +720,6 @@
         "ultra-beasts": "Ultraentes",
         "paradox": "Paradoja",
         "empty-category": "Aún no hay jefes de incursión elegibles en esta categoría.",
-        "other": "Otros",
-        "form-shock": "Fulgo",
-        "form-burn": "Piro",
-        "form-chill": "Crio",
-        "form-douse": "Hidro",
-        "form-defense": "Defensa"
+        "other": "Otros"
     }
 }
