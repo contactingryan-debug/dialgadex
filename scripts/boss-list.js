@@ -79,8 +79,9 @@ function LoadBossCategoryIcon(tab, key) {
 function BossListNameParts(pokemon) {
     const {id, form} = pokemon;
     const title = TranslatedSpeciesName(id, pokemon.name);
-    // The Normal icon identifies base Arceus. Genesect shares its types across all Drives.
-    if (id === 493 && form === 'Normal') return {title, label:''};
+    // Base Arceus and Genesect need no extra label. Other Arceus forms use the type icon's name.
+    if (form === 'Normal' && (id === 493 || id === 649)) return {title, label:''};
+    if (id === 493 && POKEMON_TYPES.has(form)) return {title, label:TranslatedTypeName(form)};
     if (IsMegaPrimalUltraForm(pokemon)) {
         const label = id === 670 && form === 'Mega' ? TranslatedFormName('Eternal_flower') : '';
         return {title, label};
