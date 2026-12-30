@@ -410,7 +410,15 @@ The default Attacker and Mega views each load one compressed file from the
 public `leaderboard-data` branch. Each file includes both the released rankings
 and the rankings with **Unreleased** enabled. Switching the filter uses the
 matchups already downloaded for that view. A direct Unreleased link works
-the same way. The browser checks each set of matchups against its own
+the same way.
+
+After the selected leaderboard appears with verified results, PalkiaDex
+loads the other tab in the background using the same release setting.
+Switching tabs during that download reuses the request. Once the results
+are ready, switching needs no additional download. A failed preload leaves
+the current tab alone and the other tab can retry when selected.
+
+The browser checks each set of matchups against its own
 calculation inputs, worker and scoring versions, settings and digest before
 scoring. The live Web Worker handles custom inputs, missing or invalid data,
 and browsers without gzip support. Turning off Data Preview while using
@@ -437,8 +445,9 @@ report keeps its twice-daily schedule.
 Each refresh checks the inputs for all four views and rebuilds any that
 changed. Changes to calculation scripts or data on
 main and manual runs force regeneration. Use Actions → Refresh raid leaderboards → Run workflow
-on main for a manual refresh. All four views must replay against the candidate
-battle data before a single commit publishes all three files. A failed check
+on main for a manual refresh. The browser must replay all four views against
+the candidate battle data, preload in both directions and use exactly two
+leaderboard downloads before a single commit publishes all three files. A failed check
 leaves the previous files intact.
 The workflow uses the standard hosted Linux runner and does not publish Pages.
 

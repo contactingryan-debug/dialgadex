@@ -565,3 +565,10 @@ The calculation formulas and upstream data sources are unchanged.
   selected rankings against the current settings and data before showing them.
 - Check all four views on the existing refresh schedule and replay them
   before publication. Keep the live calculator for custom settings and fallback.
+
+## December 29, 2026 — Background leaderboard loading
+
+- Load the other raid leaderboard after the selected tab displays verified
+  rankings. Reuse an in-progress download if the player switches early.
+- Verify both directions with Released and Unreleased rankings and keep
+  background loading independent of the visible tab and the live calculator.

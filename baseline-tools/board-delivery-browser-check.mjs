@@ -135,6 +135,37 @@ try {
     assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
     assert.equal(await read(futureAttacker), null, 'a preloaded sibling must pass its own digest check');
     assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
+    // A tab selection and a change of release state may arrive during the same download.
+    body = pack({...other, unreleased:forecast});
+    const concurrent = await page.evaluate(inputs => Promise.all(inputs.map(data =>
+        LoadRaidMatrix(data, raidLeaderboardRequest))), [attacker, attacker, futureAttacker]);
+    assert.deepEqual(concurrent, [other.matrix, other.matrix, forecast.matrix]);
+    assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz'], 'concurrent requests share the paired file');
+    // A failed background load must neither calculate nor poison a later tab selection.
+    primary = 404;
+    const missing = page.waitForResponse('**/mega.json.gz', {timeout:5000});
+    assert.deepEqual(await page.evaluate(data => {
+        window.workerStarts = 0;
+        window.Worker = class extends Worker {
+            constructor(...args) { super(...args); window.workerStarts++; }
+        };
+        return LoadRaidMatrix(data, raidLeaderboardRequest, {preloadOther:true});
+    }, attacker), other.matrix);
+    await missing;
+    await page.waitForFunction(() => !raidBoardReads.size);
+    assert.equal(await page.evaluate(() => window.workerStarts), 0);
+    assert.deepEqual(requests.splice(0), ['raw/mega.json.gz']);
+    primary = 200;
+    body = pack({...valid, unreleased:projected});
+    const retried = await page.evaluate(async ([data, custom]) => {
+        let done = false;
+        const loading = LoadRaidMatrix(data, raidLeaderboardRequest).then(matrix => { done = true; return matrix; });
+        const skipped = await GetSavedRaidBoard(custom, JSON.stringify(custom));
+        return {skipped, waited:done, matrix:await loading};
+    }, [defaults, {...upcoming, settings:{...upcoming.settings,preview:false}}]);
+    assert.deepEqual(retried, {skipped:null, waited:false, matrix:valid.matrix},
+        'turning off Data Preview must not wait for the default board');
+    assert.deepEqual(requests.splice(0), ['raw/mega.json.gz']);
     body = pack(other);
     await page.evaluate(() => Object.defineProperty(window, 'indexedDB', {value:{open:() => ({})}}));
     assert.deepEqual((await read(attacker))?.matrix, other.matrix, 'a stalled database cannot block rendering');
@@ -159,7 +190,7 @@ try {
         } finally { clearTimeout(timer); }
     }
     assert.deepEqual(errors, []);
-    console.log('Verified both release states, legacy upgrades, reload, disabled storage, changed inputs, invalid data and retries.');
+    console.log('Verified both release states, tab preloading, shared requests, reload, storage failures, invalid data and retries.');
 } finally {
     await browser.close();
 }

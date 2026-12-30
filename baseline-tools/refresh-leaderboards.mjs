@@ -15,12 +15,14 @@ try {
     const page = await browser.newPage({locale:'en-US'});
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    let bytes;
-    let served = 0;
+    const files = new Map();
+    const served = [];
     await page.route('**/leaderboard-data/*.json.gz', route => {
         if (route.request().url().endsWith('/game-data.json.gz'))
             return route.fulfill({status:200, body:gameData, headers:{'Access-Control-Allow-Origin':'*'}});
-        served++;
+        const file = new URL(route.request().url()).pathname.split('/').pop();
+        const bytes = files.size === 2 && files.get(file);
+        served.push(file);
         return route.fulfill({status:bytes ? 200 : 404, body:bytes || '', headers:{'Access-Control-Allow-Origin':'*'}});
     });
     await page.goto(new URL('?faq',base).href,{waitUntil:'domcontentloaded'});
@@ -33,7 +35,6 @@ try {
             constructor(...args) { super(...args); window.starts++; }
         };
         window.runBoard = async ({mega, unreleased}) => {
-            raidLeaderboardCache.clear();
             history.replaceState({}, '', '?leaderboard' + (mega ? '&megas' : '') + (unreleased ? '&unreleased' : ''));
             await LoadRaidLeaderboard();
             if (!raidLeaderboardResult?.rows.length || !document.querySelector('.raid-entry') ||
@@ -48,6 +49,7 @@ try {
         };
     });
     const pending = [];
+    const views = [];
     const bosses = new Map();
     for (const mode of ['attacker','mega']) {
         const mega = mode === 'mega';
@@ -59,8 +61,7 @@ try {
         } catch (error) {
             if (error.code !== 'ENOENT') console.warn(mode, 'replacing invalid snapshot');
         }
-        // Build both variants before serving either, so a replay cannot prime a forced build.
-        bytes = null;
+        // Withhold the files until every required worker calculation has completed.
         let starts = await page.evaluate(() => window.starts);
         const variants = [
             {options:{mega, unreleased:false}, board:previous},
@@ -79,34 +80,50 @@ try {
             variant.board = {version, digest:live.digest, updated:new Date().toISOString(), matrix:JSON.parse(matrix)};
             variant.scores = live.scores;
         }
-        bytes = previousBytes;
+        let bytes = previousBytes;
         if (variants.some(variant => variant.scores)) {
             bytes = gzipSync(JSON.stringify({...variants[0].board, unreleased:variants[1].board}));
             pending.push([path,bytes]);
         }
-        const count = served;
+        files.set(mode + '.json.gz', bytes);
         for (const {options, board, scores} of variants) {
-            const {matrix, digest} = board;
+            const {matrix} = board;
             assert.equal(matrix.settings.includeMegas, mega);
             assert.equal(matrix.settings.includeUnreleased, options.unreleased);
             assert.equal(matrix.settings.preview, options.unreleased);
             assert.ok(matrix.bosses.length && matrix.bosses.every(b=>b.bestEdps>0));
             if (bosses.has(options.unreleased)) assert.deepEqual(matrix.bosses, bosses.get(options.unreleased));
             bosses.set(options.unreleased, matrix.bosses);
-            const replay = await page.evaluate(options => window.runBoard(options), options);
-            assert.equal(served, count+1, 'Both release states must share one download');
-            assert.ok(replay.saved);
-            assert.equal(replay.starts, starts);
-            assert.equal(replay.digest, digest);
-            if (scores) assert.equal(replay.scores, scores);
-            console.log(mode, options.unreleased ? 'unreleased' : 'released', scores ? 'rebuilt' : 'unchanged',
-                matrix.bosses.length, 'bosses', bytes.length, 'bytes per file');
+            views.push({mode, options, board, scores});
         }
-        assert.equal(await page.evaluate(async () => {
-            const changed = GetRaidLeaderboardSnapshot();
+    }
+    // Exercise both directions with the real paired files and no generated matrices in memory.
+    const starts = await page.evaluate(() => {
+        raidLeaderboardCache.clear();
+        return window.starts;
+    });
+    served.length = 0;
+    const released = views.filter(view => !view.options.unreleased);
+    const upcoming = views.filter(view => view.options.unreleased);
+    for (const {mode, options, board, scores} of [...released, ...upcoming.reverse()]) {
+        const replay = await page.evaluate(options => window.runBoard(options), options);
+        assert.ok(replay.saved);
+        assert.equal(replay.starts, starts);
+        assert.equal(replay.digest, board.digest);
+        if (scores) assert.equal(replay.scores, scores);
+        await page.waitForFunction(({mega, unreleased}) => [...raidLeaderboardCache.values()].some(({matrix, updated}) =>
+            updated && matrix.settings.includeMegas !== mega && matrix.settings.includeUnreleased === unreleased),
+            options, {timeout:10000});
+        assert.deepEqual(served, ['attacker.json.gz', 'mega.json.gz'], 'Both tabs and release states share two downloads');
+        console.log(mode, options.unreleased ? 'unreleased' : 'released', scores ? 'rebuilt' : 'unchanged',
+            board.matrix.bosses.length, 'bosses', files.get(mode + '.json.gz').length, 'bytes per file');
+    }
+    for (const mega of [false,true]) {
+        assert.equal(await page.evaluate(async mega => {
+            const changed = GetRaidLeaderboardSnapshot(mega);
             changed.settings.party++;
             return await ReadRaidSnapshot(changed);
-        }),null);
+        },mega),null);
     }
     assert.deepEqual(errors,[]);
     for (const [path,content] of pending) await writeFile(path,content);

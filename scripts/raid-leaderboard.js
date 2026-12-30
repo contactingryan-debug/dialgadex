@@ -4,6 +4,7 @@ let raidLeaderboardRequest = 0;
 let raidLeaderboardCache = new Map();
 // Keep the other half of each download ready for the first filter switch.
 const raidBoardPreloads = new Map();
+const raidBoardReads = new Map();
 let raidLeaderboardMatrix = null;
 let raidLeaderboardResult = null;
 let raidLeaderboardTiers = new Map();
@@ -138,9 +139,12 @@ function RaidBoardBytes(mode, bytes) {
     });
 }
 
+function CanReadRaidSnapshot({settings}) {
+    return window.DecompressionStream && window.crypto?.subtle && (!settings.includeUnreleased || settings.preview);
+}
+
 async function ReadRaidSnapshot(snapshot) {
-    if (!window.DecompressionStream || !window.crypto?.subtle) return null;
-    if (snapshot.settings.includeUnreleased && !snapshot.settings.preview) return null;
+    if (!CanReadRaidSnapshot(snapshot)) return null;
     const mode = snapshot.settings.includeMegas ? 'mega' : 'attacker';
     const url = RAID_SNAPSHOT_ROOT + mode + '.json.gz';
     try {
@@ -262,12 +266,49 @@ function LoadRaidLeaderboardAndUpdateURL() {
     return LoadRaidLeaderboard();
 }
 
-async function LoadRaidMatrix(snapshot, request, onProgress) {
-    const key = JSON.stringify(snapshot);
+function CacheRaidBoard(key, board) {
+    if (raidLeaderboardCache.size >= 4) raidLeaderboardCache.delete(raidLeaderboardCache.keys().next().value);
+    raidLeaderboardCache.set(key, board);
+}
+
+async function GetSavedRaidBoard(snapshot, key) {
     if (!(raidLeaderboardCache instanceof Map)) raidLeaderboardCache = new Map();
-    const hit = raidLeaderboardCache.has(key);
-    const saved = raidLeaderboardCache.get(key) || await ReadRaidSnapshot(snapshot);
+    if (raidLeaderboardCache.has(key)) return raidLeaderboardCache.get(key);
+
+    // One file per tab. A different release state can use the other half once
+    // this read finishes, but must still pass its own input and digest checks.
+    const mode = snapshot.settings.includeMegas;
+    const pending = raidBoardReads.get(mode);
+    if (pending) {
+        if (pending.key === key) return pending.promise;
+        // An unsupported preview configuration should calculate immediately.
+        if (!CanReadRaidSnapshot(snapshot)) return null;
+        await pending.promise;
+        return GetSavedRaidBoard(snapshot, key);
+    }
+    const promise = ReadRaidSnapshot(snapshot).then(saved => {
+        if (saved) CacheRaidBoard(key, saved);
+        return saved;
+    }).finally(() => raidBoardReads.delete(mode));
+    raidBoardReads.set(mode, {key, promise});
+    return promise;
+}
+
+function PreloadOtherRaidBoard(snapshot, request) {
+    // Give the visible board a paint first. Background work never renders or starts a worker.
+    requestAnimationFrame(() => setTimeout(() => {
+        if (request !== raidLeaderboardRequest) return;
+        const settings = {...snapshot.settings, includeMegas:!snapshot.settings.includeMegas};
+        const other = {...snapshot, settings};
+        GetSavedRaidBoard(other, JSON.stringify(other));
+    }, 0));
+}
+
+async function LoadRaidMatrix(snapshot, request, {onProgress, preloadOther} = {}) {
+    const key = JSON.stringify(snapshot);
+    const saved = await GetSavedRaidBoard(snapshot, key);
     if (request !== raidLeaderboardRequest) return;
+    if (preloadOther && saved?.updated) PreloadOtherRaidBoard(snapshot, request);
     let matrix = saved?.matrix;
     if (!matrix) {
         try {
@@ -290,12 +331,8 @@ async function LoadRaidMatrix(snapshot, request, onProgress) {
             if (request === raidLeaderboardRequest) CancelRaidWorker();
         }
         if (request !== raidLeaderboardRequest) return;
+        CacheRaidBoard(key, {matrix});
     }
-    if (!hit) {
-        if (raidLeaderboardCache.size >= 4) raidLeaderboardCache.delete(raidLeaderboardCache.keys().next().value);
-        raidLeaderboardCache.set(key, saved || {matrix});
-    }
-    if (request !== raidLeaderboardRequest) return;
     return matrix;
 }
 
@@ -337,9 +374,12 @@ async function LoadRaidLeaderboard() {
     raidLeaderboardMatrix = null;
     raidLeaderboardResult = null;
     try {
-        const matrix = await LoadRaidMatrix(GetRaidLeaderboardSnapshot(), request, data => {
-            $('#raid-progress').attr('max', data.total).val(data.completed);
-            $('#raid-status').text(RaidLeaderboardText('progress', data));
+        const matrix = await LoadRaidMatrix(GetRaidLeaderboardSnapshot(), request, {
+            preloadOther:true,
+            onProgress(data) {
+                $('#raid-progress').attr('max', data.total).val(data.completed);
+                $('#raid-status').text(RaidLeaderboardText('progress', data));
+            },
         });
         if (!matrix || request !== raidLeaderboardRequest) return;
         raidLeaderboardMatrix = matrix;
