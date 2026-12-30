@@ -1198,10 +1198,29 @@ try {
     assert.match(await visibleArt.getAttribute('src'),/\/black-white\/150\.png$/);
     await checkBossShadow(preview, 'Oscuro disponible');
     await checkBossHeading(preview, 'Mewtwo', '');
-    await preview.locator('#boss-party[aria-busy="false"] button').first().tap();
-    await selectedMoves(preview);
+    const raidURL = touch.url();
+    const dawn = preview.getByRole('button', {name:/Necrozma.*Alas del Alba/});
+    const tile = await dawn.boundingBox();
+    const tapDawn = () => touch.touchscreen.tap(tile.x + tile.width / 2, tile.y + tile.height * .8);
+    await tapDawn();
+    const dawnMoves = await selectedMoves(preview);
     assert(await preview.evaluate(el => el.scrollHeight <= el.clientHeight),
         'Keep Mewtwo’s counter moves and both actions visible at 320px.');
+    await preview.locator('#boss-party .party-mega button').tap();
+    await selectedMoves(preview);
+    await dawn.tap();
+    assert.deepEqual(await selectedMoves(preview), dawnMoves);
+    assert.equal(touch.url(), raidURL, 'Switching counters only changes the moves.');
+    // A wrapping name must not move the next row under the user's finger.
+    await tapDawn();
+    const destination = new URL(touch.url());
+    assert.deepEqual(['p','f','lang'].map(key => destination.searchParams.get(key)), ['800','Dawn_wings','es']);
+    await touch.locator('#pokedex-page').waitFor();
+    assert.equal(await touch.locator('#counters-details').evaluate(el => el.open), false);
+    await touch.goBack();
+    await preview.waitFor();
+    assert.equal(touch.url(), raidURL);
+    await previewFits(entry('150/Normal'));
     await armored.tap();
     await checkBossShadow(preview, null);
     await entry('487/Altered').tap();

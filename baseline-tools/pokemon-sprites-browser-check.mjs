@@ -181,6 +181,11 @@ try {
     assert.deepEqual(await lines(), ['Mewtwo (Mega Y)', 'Psycho Cut', 'Shadow Ball*']);
     assert.deepEqual(await status.getByRole('img').evaluateAll(icons => icons.map(icon => icon.ariaLabel)),
         ['Psychic', 'Ghost']);
+    await party.getByRole('button', {name:/XL \(Projected\)$/}).press('Enter');
+    const counter = new URL(page.url());
+    assert.equal(counter.searchParams.get('p'), '150');
+    assert.equal(counter.searchParams.get('f'), 'MegaY');
+    await page.locator('#pokedex-page').waitFor();
     assert.deepEqual(errors, []);
     console.log('Pokédex, counters, costumes, motion changes, shiny toggles and unavailable artwork passed.');
 } finally {

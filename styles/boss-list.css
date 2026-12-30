@@ -455,8 +455,9 @@
     justify-content:center;
     gap:0 .4rem;
     font:700 .8125rem/1.25 system-ui,sans-serif;
-    min-height:3lh; /* Reserve the name and both moves when switching counters. */
-    margin:.375rem 0;
+    /* Keep the tap target still when a name wraps above the two moves. */
+    min-height:4lh;
+    margin:.2rem 0;
     overflow-wrap:normal;
 }
 .party-status:empty { display:none; }
@@ -517,7 +518,7 @@
     .party-modes label { gap:3px; padding-inline:.3rem; }
 }
 @media (max-width:360px) {
-    .party-footer { font-size:.75rem; margin:.2rem 0; }
+    .party-footer { font-size:.75rem; }
 }
 @media (forced-colors:active) {
     .party-modes label:has(:checked)::before { border:2px solid Highlight; }
@@ -720,6 +721,7 @@
     inset:0;
     display:grid;
     place-items:center;
+    touch-action:manipulation;
     background:none;
     border:0;
     padding:0;

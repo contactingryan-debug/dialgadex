@@ -278,7 +278,8 @@ setting with the Pokédex. The link `?bosses&unreleased` opens this mode.
 Select a counter to see its name and the moves used for that matchup
 below the party. The fast move appears first, followed by the charged
 move. Each icon shows the move’s type. An asterisk marks a move with
-limited availability.
+limited availability. Select a different counter to compare moves, or
+select the same counter again to open that form in the Pokédex.
 
 The rainbow candy in the lower right marks the catch XL booster. A small
 clock on the candy means the boost is projected.

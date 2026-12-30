@@ -733,3 +733,5 @@ The calculation formulas and upstream data sources are unchanged.
   move type icons and the existing asterisk for limited moves.
 - Keep damage percentages and Candy XL indicators on the tiles and in
   their accessible labels.
+- Open the selected counter’s Pokédex form on a second tap. Back returns
+  to the original boss preview on touch devices.

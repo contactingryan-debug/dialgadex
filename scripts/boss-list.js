@@ -341,8 +341,14 @@ function PrepareRaidParty(prefix, boss, onResize) {
                 if (percent) button.append($('<span class="strength-mark" aria-hidden="true"></span>').text(percent));
                 if (counter.shadow) button.addClass('party-shadow');
                 button.on('click', () => {
-                    row.find('button').attr('aria-pressed', 'false');
-                    button.attr('aria-pressed', 'true');
+                    if (button.attr('aria-pressed') === 'true') {
+                        if (prefix === 'boss') SaveBossViewForBack(bossPreviewTarget);
+                        LoadPokedexAndUpdateURL(GetPokeDexMon(counter.id, counter.form));
+                        return;
+                    }
+                    row.find('[aria-pressed="true"]').attr('aria-pressed', 'false').removeAttr('aria-description title');
+                    const open = RaidLeaderboardText('open-pokemon', {pokemon:name});
+                    button.attr({'aria-pressed':'true', 'aria-description':open, title:open});
                     status.text(name).append(
                         BuildPartyMove(counter.fm_id, counter.fm_type, counter.fm, counter.fm_is_elite),
                         BuildPartyMove(counter.cm_id, counter.cm_type, counter.cm, counter.cm_is_elite));
@@ -435,7 +441,7 @@ function FitBossPreview(restoreTop) {
         window.scrollBy({top:selected.top - top - 6, behavior:'instant'});
 }
 
-function OpenBossEntry(entry, counters = false) {
+function SaveBossViewForBack(entry) {
     if (bossPreviewTarget && !bossPreviewHover) {
         history.replaceState({...history.state, bossView:{key:entry.dataset.key, top:scrollY}}, '');
         // A smooth scroll into the Pokédex can outlast a quick Back in WebKit.
@@ -444,6 +450,10 @@ function OpenBossEntry(entry, counters = false) {
         // A mouse visit should not revive a previously dismissed touch or keyboard card.
         history.replaceState({...history.state, bossView:null}, '');
     }
+}
+
+function OpenBossEntry(entry, counters = false) {
+    SaveBossViewForBack(entry);
     HideBossListPopup();
     if (counters) {
         history.pushState({}, '', entry.getAttribute('href') + '#counters');
