@@ -1001,11 +1001,16 @@ try {
         fireReleased ? '1' : '0.6');
     await entry('493/Fire').tap();
     await previewFits(entry('493/Fire'));
-    await checkBossHeading(preview, 'Arceus', 'Tipo Fuego');
+    await checkBossHeading(preview, 'Arceus', 'Fuego');
     await checkBossTypes(preview, ['Fuego']);
     await entry('493/Normal').tap();
     await checkBossHeading(preview, 'Arceus', '');
     await checkBossTypes(preview, ['Normal']);
+    await entry('649/Shock').tap();
+    await checkBossHeading(preview, 'Genesect', 'FulgoROM');
+    await entry('649/Normal').tap();
+    await checkBossHeading(preview, 'Genesect', '');
+    await checkBossTypes(preview, ['Bicho','Acero']);
     await preview.locator('#boss-preview-close').tap();
     await touch.setViewportSize({width:320,height:520});
     await preview.waitFor({state:'hidden'});

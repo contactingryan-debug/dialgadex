@@ -130,13 +130,18 @@ test('Boss names drop the Forme suffix while preserving meaningful form and Driv
         [646,'Black','Kyurem','Black'], [720,'Unbound','Hoopa','Unbound'],
         [386,'Normal','Deoxys','Normal'], [386,'Defense','Deoxys','Defense'],
         [386,'Attack','Deoxys','Attack'], [386,'Speed','Deoxys','Speed'],
-        [649,'Normal','Genesect','No Drive'], [649,'Shock','Genesect','Shock Drive'],
-        [493,'Normal','Arceus',''], [493,'Fire','Arceus','Fire-type'],
+        [649,'Normal','Genesect',''], [649,'Shock','Genesect','Shock Drive'],
+        [493,'Normal','Arceus',''], [493,'Electric','Arceus','Electric'],
+        [493,'Grass','Arceus','Grass'],
         [670,'Mega','Mega Floette','Eternal Flower'],
         [383,'Mega','Primal Groudon',''], [381,'Mega','Mega Latios',''], [6,'MegaY','Mega Charizard Y',''],
     ]) assert.deepEqual(parts(id, form, title), {title, label}, id + '/' + form);
     assert.equal(evaluate('GetFormText(905, "Therian")'), 'Therian Forme', 'Keep the Pokédex label intact.');
+    assert.equal(evaluate('GetFormText(493, "Electric")'), 'Electric-type');
+    assert.equal(evaluate('GetFormText(649, "Normal")'), 'No Drive');
     useLocale('es');
+    assert.equal(parts(493,'Electric').label, 'Eléctrico');
+    assert.equal(parts(649,'Normal').label, '');
     assert.equal(parts(646,'White').label, 'Blanco');
     assert.equal(parts(905,'Therian').label, 'Forma Tótem');
     useLocale('fr');

@@ -676,6 +676,12 @@ The calculation formulas and upstream data sources are unchanged.
 - Show an extra decimal place when rounding would suggest a counter
   reached 95% or tied the leader.
 
+## December 29, 2026 — Arceus and Genesect raid labels
+
+- Show base Genesect without a form label and keep all four named Drives.
+- Use just the type name above alternate Arceus forms. Base Arceus
+  keeps its Normal icon and no form label.
+
 ## December 29, 2026 — Pokédex and raid party layout
 
 - Center the ranked weakness icons immediately above the six suggested
