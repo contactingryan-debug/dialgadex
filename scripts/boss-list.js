@@ -245,6 +245,13 @@ function BossPartyPercent(counter) {
     return Math.round(counter.ratio * 100).toLocaleString(currentLocale) + '%';
 }
 
+function BuildPartyMove(id, type, name, elite) {
+    const move = $('<span class="party-move"></span>')
+        .text(TranslatedMoveName(id, type, name) + (elite ? '*' : ''));
+    if (type && type !== 'None') move.prepend(BuildPokemonTypeBadge(type, {iconOnly:true}));
+    return move;
+}
+
 // GetStrongestVersus returns ascending ratings. The first charged move of each
 // weakness in the full attacker list determines its place, even beyond the preview.
 function OrderBossWeaknesses(types, counters) {
@@ -336,8 +343,9 @@ function PrepareRaidParty(prefix, boss, onResize) {
                 button.on('click', () => {
                     row.find('button').attr('aria-pressed', 'false');
                     button.attr('aria-pressed', 'true');
-                    status.text(name);
-                    if (detail) status.append($('<span></span>').text(detail));
+                    status.text(name).append(
+                        BuildPartyMove(counter.fm_id, counter.fm_type, counter.fm, counter.fm_is_elite),
+                        BuildPartyMove(counter.cm_id, counter.cm_type, counter.cm, counter.cm_is_elite));
                     onResize?.();
                 });
             });

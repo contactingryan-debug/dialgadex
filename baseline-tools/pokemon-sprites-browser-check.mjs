@@ -164,12 +164,23 @@ try {
         const boss = {...$('.boss-entry[data-key="150/Mega"]').data('boss'), _catchXLProjected:true};
         const roster = GetCalculationPokemon(true);
         const mega = roster.find(p => p.id === 150 && p.form === 'MegaY');
-        PrepareRaidParty('boss', boss)([mega], roster, true);
+        const necrozma = {id:800, name:'Necrozma', form:'Dawn_wings', rat:100,
+            fm:'Shadow Claw', fm_id:213, fm_type:'Ghost',
+            cm:'Moongeist Beam', cm_id:405, cm_type:'Ghost', cm_is_elite:true};
+        const booster = {...mega, rat:91, fm:'Psycho Cut', fm_id:226, fm_type:'Psychic',
+            cm:'Shadow Ball', cm_id:70, cm_type:'Ghost', cm_is_elite:true};
+        PrepareRaidParty('boss', boss)([booster, necrozma], roster, true);
     });
     await party.getByText('XL', {exact:true}).waitFor({timeout:5000});
     assert(await party.locator('.party-xl .xl-clock').isVisible());
+    const status = page.locator('#boss-party-status');
+    const lines = async () => (await status.innerText()).trim().split(/\n+/);
+    await party.getByRole('button', {name:/Necrozma.*100%/}).click();
+    assert.deepEqual(await lines(), ['Necrozma (Dawn Wings)', 'Shadow Claw', 'Moongeist Beam*']);
     await party.getByRole('button', {name:/XL \(Projected\)$/}).click();
-    assert.match(await page.locator('#boss-party-status').innerText(), /XL \(Projected\)$/);
+    assert.deepEqual(await lines(), ['Mewtwo (Mega Y)', 'Psycho Cut', 'Shadow Ball*']);
+    assert.deepEqual(await status.getByRole('img').evaluateAll(icons => icons.map(icon => icon.ariaLabel)),
+        ['Psychic', 'Ghost']);
     assert.deepEqual(errors, []);
     console.log('Pokédex, counters, costumes, motion changes, shiny toggles and unavailable artwork passed.');
 } finally {

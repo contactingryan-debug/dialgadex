@@ -725,3 +725,11 @@ The calculation formulas and upstream data sources are unchanged.
 - Round all six damage percentages to whole numbers in raid previews and
   the Pokédex party, including selected counter details. Keep the original
   ratings for sorting and the 95% highlight.
+
+## December 29, 2026 — Raid counter moves
+
+- Show the selected counter’s fast and charged moves below its name in
+  raid previews and the Pokédex. Use the ranked moveset, localized names,
+  move type icons and the existing asterisk for limited moves.
+- Keep damage percentages and Candy XL indicators on the tiles and in
+  their accessible labels.

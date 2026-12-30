@@ -454,24 +454,26 @@
     align-items:center;
     justify-content:center;
     gap:0 .4rem;
-    margin:.2rem 0;
+    font:700 .8125rem/1.25 system-ui,sans-serif;
+    min-height:3lh; /* Reserve the name and both moves when switching counters. */
+    margin:.375rem 0;
     overflow-wrap:normal;
 }
 .party-status:empty { display:none; }
 .party-status {
     flex:1 0 min-content;
     margin:0;
-    font-size:.78rem;
-    font-weight:600;
-    line-height:1.16;
     text-align:left;
     text-wrap:balance;
 }
-.party-status span {
-    display:block;
+.party-move {
+    display:flex;
+    align-items:center;
+    gap:4px;
     color:var(--col-text-midkey);
-    font-variant-numeric:tabular-nums;
+    font-weight:500;
 }
+.party-move i { width:1em; height:1em; }
 .party-modes {
     display:flex;
     align-items:center;
@@ -487,7 +489,7 @@
     align-items:center;
     gap:4px;
     min-height:44px;
-    padding-inline:.55rem;
+    padding-inline:.4rem;
 }
 .party-modes img { margin:0; }
 .party-modes input {
@@ -512,7 +514,10 @@
 .party-modes label:has(:focus-visible)::before { outline:2px solid var(--col-text); outline-offset:2px; }
 @media (max-width:380px) {
     .party-modes { font-size:.69rem; }
-    .party-modes label { gap:3px; padding-inline:.35rem; }
+    .party-modes label { gap:3px; padding-inline:.3rem; }
+}
+@media (max-width:360px) {
+    .party-footer { font-size:.75rem; margin:.2rem 0; }
 }
 @media (forced-colors:active) {
     .party-modes label:has(:checked)::before { border:2px solid Highlight; }

@@ -275,9 +275,13 @@ ordinary or Shadow counter. **+ Unreleased** includes future counters and
 assumes all Megas eventually unlock Level 4. It shares the Unreleased
 setting with the Pokédex. The link `?bosses&unreleased` opens this mode.
 
+Select a counter to see its name and the moves used for that matchup
+below the party. The fast move appears first, followed by the charged
+move. Each icon shows the move’s type. An asterisk marks a move with
+limited availability.
+
 The rainbow candy in the lower right marks the catch XL booster. A small
-clock on the candy means the boost is projected. Select the counter to see
-its name, percentage and **XL** or **XL (Projected)**.
+clock on the candy means the boost is projected.
 
 All six percentages compare damage with the best non-Mega, including
 Shadows. At 95% or higher, a mint burst, mint percentage and two upward

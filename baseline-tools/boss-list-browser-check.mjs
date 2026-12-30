@@ -370,6 +370,18 @@ try {
             };
         });
     }
+    async function selectedMoves(card) {
+        const selected = card.locator('.raid-party button[aria-pressed="true"]');
+        const status = card.locator('.party-status');
+        const text = await status.innerText();
+        const [name, ...moves] = text.trim().split(/\n+/);
+        assert.equal(name, await selected.locator('.party-name').textContent());
+        assert.doesNotMatch(text, /%|\bXL\b/, 'Keep damage and XL on the tile only.');
+        assert.equal(moves.length, 2, 'Show the fast and charged moves for the selected counter.');
+        assert(await selected.locator('.strength-mark').isVisible());
+        assert(await status.evaluate(el => el.scrollWidth <= el.clientWidth));
+        return moves;
+    }
     async function checkPartyGrid(card, expectXL = true) {
         const buttons = card.locator('.raid-party[aria-busy="false"] button');
         await buttons.first().waitFor();
@@ -490,8 +502,7 @@ try {
     const lastSlot = await hoverParty.last().boundingBox();
     await page.mouse.move(lastSlot.x + lastSlot.width/2, lastSlot.y + lastSlot.height/2, {steps:20});
     await hoverParty.last().click();
-    assert.equal((await popup.locator('#boss-party-status').innerText()).replace('\n',' · '),
-        await hoverParty.last().getAttribute('aria-label'));
+    await selectedMoves(popup);
     const released = await hoverParty.evaluateAll(buttons=>buttons.map(button=>button.getAttribute('aria-label')));
     await popup.getByRole('radio',{name:/Unreleased/}).click();
     await checkPartyGrid(popup);
@@ -1098,6 +1109,8 @@ try {
     assert.equal(await preview.locator('#boss-preview-art img').count(),1);
     await checkBossTypes(preview, ['Psíquico']);
     const raidParty = await partySnapshot(preview);
+    await preview.locator('#boss-party button').first().tap();
+    const raidMoves = await selectedMoves(preview);
     await preview.locator('#boss-view-counters').tap();
     await touch.waitForFunction(()=>document.activeElement.id==='counters',null,{timeout:60000});
     const counterURL=new URL(touch.url());
@@ -1115,9 +1128,13 @@ try {
     const selectedForm=await touch.locator('#pokedex .img-container').boundingBox();
     assert(selectedForm.y>=64 && selectedForm.y+selectedForm.height<=countersTop && countersTop<300,
         'Show the selected form above the focused counters when arriving from Raid Bosses.');
+    await touch.locator('#dex-party button').first().tap();
+    assert.deepEqual(await selectedMoves(touch.locator('#counters')), raidMoves);
     await touch.locator('#counters-grid .counters-rat-row').first().tap();
     const movesPopup = touch.locator('#counters-popup');
     await movesPopup.waitFor();
+    assert.deepEqual(raidMoves, await movesPopup.locator('.counter-types span').allTextContents(),
+        'Use the same localized moves and limited-move markers as the full counter ranking.');
     assert(await movesPopup.evaluate(el => el.getBoundingClientRect().left >= 0
         && el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth + 1));
     await touch.goBack();
@@ -1150,8 +1167,7 @@ try {
         assert(await party.locator('button').nth(i).evaluate(el=>document.activeElement===el));
     }
     await touch.keyboard.press('Enter');
-    assert.equal((await preview.locator('#boss-party-status').innerText()).replace('\n',' · '),
-        await party.locator('button').last().getAttribute('aria-label'));
+    await selectedMoves(preview);
     await touch.keyboard.press('Tab');
     assert.equal(await touch.evaluate(()=>document.activeElement.id),'boss-current');
     await touch.keyboard.press('Tab');
@@ -1182,6 +1198,10 @@ try {
     assert.match(await visibleArt.getAttribute('src'),/\/black-white\/150\.png$/);
     await checkBossShadow(preview, 'Oscuro disponible');
     await checkBossHeading(preview, 'Mewtwo', '');
+    await preview.locator('#boss-party[aria-busy="false"] button').first().tap();
+    await selectedMoves(preview);
+    assert(await preview.evaluate(el => el.scrollHeight <= el.clientHeight),
+        'Keep Mewtwo’s counter moves and both actions visible at 320px.');
     await armored.tap();
     await checkBossShadow(preview, null);
     await entry('487/Altered').tap();
