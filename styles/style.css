@@ -1056,7 +1056,7 @@ button.img-container:focus-visible {
 }
 .profile-details .shadow-icon { display: inline-block; position: static; margin-left: .25em; vertical-align: middle; cursor: pointer; }
 .profile-form { color: var(--col-accent); font-weight: bold; margin-bottom: .25rem; }
-.profile-details .pokemon-types {
+:is(.profile-details, .boss-preview-info) .pokemon-types {
     justify-content: flex-start;
     flex-wrap: wrap;
     gap: .35rem;
@@ -1064,7 +1064,7 @@ button.img-container:focus-visible {
     height: auto;
     transform: none;
 }
-.profile-details .pokemon-types span {
+:is(.profile-details, .boss-preview-info) .pokemon-types span {
     display: inline-flex;
     align-items: center;
     gap: .35em;
@@ -1074,7 +1074,7 @@ button.img-container:focus-visible {
     font-size: clamp(.7rem, 3vw, .85rem);
     font-weight: bold;
 }
-.profile-details .pokemon-types i { width: .8em; height: .8em; border-radius: 50%; }
+:is(.profile-details, .boss-preview-info) .pokemon-types i { width: .8em; height: .8em; border-radius: 50%; }
 
 #pokedex-navigation { margin-top: 1.5rem; }
 #pokedex-navigation .img-container { margin-bottom: .4rem; }

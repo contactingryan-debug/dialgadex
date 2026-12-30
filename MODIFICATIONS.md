@@ -572,3 +572,12 @@ The calculation formulas and upstream data sources are unchanged.
   rankings. Reuse an in-progress download if the player switches early.
 - Verify both directions with Released and Unreleased rankings and keep
   background loading independent of the visible tab and the live calculator.
+
+## December 29, 2026 — Special raid categories
+
+- Label the five-star egg Special and show the selected category name
+  beside its icon. Hide Paradox until its roster has an eligible form.
+- Mark released Shadow forms on the grid and show battle types in each
+  boss preview. Keep the original boss links, raid pools and scoring.
+- Keep long navigation labels beside their icons to preserve the selected
+  row on narrow screens when returning from the Pokédex.

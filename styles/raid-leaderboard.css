@@ -17,7 +17,8 @@
 .raid-page-links [aria-disabled] { color:var(--col-text-midkey); }
 @media (max-width:850px) {
     .raid-page-links { grid-template-columns:repeat(2,1fr); }
-    .raid-page-links > * { flex-wrap:wrap; gap:.15rem .35rem; font-size:.78rem; }
+    /* Wrap long labels beside their icons so returning to a boss keeps the same row in view. */
+    .raid-page-links > * { padding-block:.2rem; gap:.35rem; font-size:.78rem; text-align:center; }
 }
 #raid-tier-toggle:not([hidden]) {
     display:flex; align-items:center; justify-content:center;

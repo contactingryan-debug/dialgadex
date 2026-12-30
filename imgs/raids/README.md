@@ -45,3 +45,21 @@ Category labels are cross-checked against [Serebii's raid guide](https://serebii
 and [GO Hub's raid guide](https://pokemongohub.net/post/guide/go-hub-guide-to-raid-battles/).
 Shadow options show the standard Normal, Rare and Legendary eggs with their
 purple Shadow aura. They do not imply that Shadow Mega raids are available.
+
+## Category icons
+
+The Special tab uses these images as silhouettes in both themes. The Legendary
+and Mythical images are GO interface graphics. Articuno and Walking Wake are
+representative Pokémon chosen for PalkiaDex. The Ultra Beasts tab keeps the
+full-color `ultra-wormhole.png` listed above.
+
+| Category | Artwork |
+|---|---|
+| Legendary | [GO Legendary icon](https://github.com/PokeMiners/pogo_assets/blob/db10df75d6f6f92018d9786af0aecc238fecc4ef/Images/Pokestops%20and%20Gyms/ic_Legendary_small.png) |
+| Sub-Legendary | [Articuno](https://github.com/PokeMiners/pogo_assets/blob/db10df75d6f6f92018d9786af0aecc238fecc4ef/Images/Pokemon%20-%20256x256/Addressable%20Assets/pm144.icon.png) |
+| Mythical | [GO Mythical filter](https://github.com/PokeMiners/pogo_assets/blob/db10df75d6f6f92018d9786af0aecc238fecc4ef/Images/Filters/ic_mythical.png) |
+| Paradox | [Walking Wake from the PokéAPI HOME collection](https://github.com/PokeAPI/sprites/blob/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites/pokemon/other/home/1009.png) |
+
+The browser loads the silhouettes from pinned revisions on GitHub with
+jsDelivr as a fallback. If both hosts fail, the inactive tab shows the
+first two letters of the localized name. Selecting it still shows the full name.

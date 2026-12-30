@@ -25,6 +25,12 @@ try {
         assert.equal(await categories.getByRole('tab', {selected:true}).count(), 1);
         assert.equal(await active.getAttribute('aria-selected'), 'true');
         assert.equal(await active.getAttribute('tabindex'), '0');
+        const labels = categories.locator('.boss-category-label:visible');
+        assert.equal(await labels.count(), 1, 'Only the selected category should display its name.');
+        assert.equal(await labels.textContent(), await active.getAttribute('aria-label'));
+        assert.equal(await labels.textContent(), await target.locator('#boss-jump-bar span').textContent());
+        assert(await categories.getByRole('tab').evaluateAll(tabs => tabs.every(tab =>
+            tab.textContent === tab.getAttribute('aria-label') && tab.offsetWidth >= 44)));
         assert(await active.evaluate(el => getComputedStyle(el).backgroundColor
             === getComputedStyle(el.closest('.boss-tier-group')).backgroundColor));
         assert.equal(await categories.locator('[role="tab"][tabindex="0"]').count(), 1);
@@ -78,7 +84,7 @@ try {
     ])), [
         ['Super Mega','Super Mega',25000,'imgs/raids/super-mega-egg.png'],
         ['Legendary Mega','Legendary Mega',22500,'imgs/raids/legendary-mega-egg.png'],
-        ['Five-Star Raids','Five-Star',15000,'imgs/raids/legendary-egg.png'],
+        ['Special (5 stars)','Special',15000,'imgs/raids/legendary-egg.png'],
         ['Mega','Mega',9000,'imgs/raids/mega-egg.png'],
     ]);
     await page.locator('.boss-egg').evaluateAll(images => Promise.all(images.map(image => image.decode())));
@@ -90,6 +96,7 @@ try {
         const rendered = readRoster();
         const released = GetRaidBosses(null,null,false);
         const current = new Set(released.map(PokemonDataKey));
+        const forms = new Map(GetCalculationPokemon(false).map(p => [PokemonDataKey(p),p]));
         const pool = new Map(GetRaidBosses(null,null,true).concat(released).map(p => [PokemonDataKey(p),p]));
         if (pool.size !== rendered.length || new Set(rendered.map(row=>row.key)).size !== pool.size)
             throw new Error('Bosses missing or duplicated.');
@@ -115,6 +122,11 @@ try {
                 const sprite = link.querySelector('.boss-sprite');
                 if (getComputedStyle(sprite).opacity !== (current.has(key) ? '1' : '0.6'))
                     throw new Error('Incorrect sprite opacity for ' + key);
+                const form = forms.get(key);
+                const shadow = !!(form?.released && form.shadow && !IsMegaPrimalUltraForm(form));
+                if (link.classList.contains('boss-shadow') !== shadow
+                        || link.getAttribute('aria-label').includes('Shadow available') !== shadow)
+                    throw new Error('Incorrect Shadow availability for ' + key);
             }
         }
         for (const id of [791,792,894,895,905]) {
@@ -216,6 +228,7 @@ try {
     await mewtwoX.hover();
     await popup.waitFor({timeout:3000});
     assert.equal(await title.textContent(),'Mega Mewtwo X');
+    assert.deepEqual(await popup.locator('#boss-preview-types span').allTextContents(), ['Psychic','Fighting']);
     assert.equal(await popup.locator('#boss-weaknesses').innerText(),'Weak to Flying · Ghost · Fairy');
     assert.equal(await popup.locator('#boss-view-dex').getAttribute('href'),'?p=150&f=Mega');
     assert.equal(await popup.locator('#boss-view-counters').getAttribute('href'),'?p=150&f=Mega#counters');
@@ -277,6 +290,7 @@ try {
     await mewtwoY.hover();
     await popup.waitFor();
     assert.equal(await title.textContent(),'Mega Mewtwo Y');
+    assert.deepEqual(await popup.locator('#boss-preview-types span').allTextContents(), ['Psychic']);
     await popup.locator('#boss-view-counters').click();
     await page.waitForFunction(()=>document.activeElement.id==='counters',null,{timeout:60000});
     assert.equal(new URL(page.url()).hash,'#counters');
@@ -300,7 +314,7 @@ try {
         assert.equal(await page.evaluate(() => history.length), eggHistory);
     }
     // A diagonal path to either edge of the category row crosses another egg.
-    for (const key of ['paradox','legendary']) {
+    for (const key of ['ultra-beasts','legendary']) {
         await egg('five-star').hover();
         const box = await category(key).boundingBox();
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {steps:20});
@@ -349,11 +363,27 @@ try {
     await page.keyboard.press('ArrowRight');
     await selected('five-star');
     assert(await tab('five-star').evaluate(tab=>tab===document.activeElement));
-    const categories = ['Legendary','Sub-Legendary','Mythical','Ultra Beasts','Paradox Pokémon'];
+    const categories = ['Legendary','Sub-Legendary','Mythical','Ultra Beasts'];
+    const hasParadox = await panel('five-star').locator('#boss-roster-paradox .boss-entry').count() > 0;
+    if (hasParadox) categories.push('Paradox');
     if (await panel('five-star').locator('.boss-tier-rosters[data-category="other"] .boss-entry').count())
         categories.push('Other');
     assert.deepEqual(await panel('five-star').locator('.boss-categories').getByRole('tab').allTextContents(), categories);
+    const icons = {legendary:'ic_Legendary_small.png', 'sub-legendary':'pm144.icon.png', mythical:'ic_mythical.png'};
+    if (hasParadox) icons.paradox = '1009.png';
+    for (const [key,file] of Object.entries(icons)) {
+        const ready = page.locator('#boss-category-' + key + '.boss-icon');
+        await ready.waitFor({timeout:15000});
+        assert((await ready.evaluate(tab => getComputedStyle(tab,'::before').maskImage)).includes('/' + file));
+    }
+    assert(await category('ultra-beasts').evaluate(tab =>
+        getComputedStyle(tab,'::before').backgroundImage.includes('ultra-wormhole.png')));
+    assert.equal(await page.locator('#boss-jump option[value="paradox"]').count(), Number(hasParadox));
     await selectedCategory('legendary');
+    assert(await page.locator('.boss-entry[data-key="150/Normal"]').evaluate(link => {
+        const marker = getComputedStyle(link.querySelector('.boss-art'), '::after');
+        return marker.maskImage.includes('flame.svg') && marker.left === '0px' && marker.bottom === '0px';
+    }), 'Mewtwo should have a lower-left Shadow flame.');
     await page.emulateMedia({forcedColors:'active'});
     for (const active of [tab('five-star'),category('legendary')]) {
         assert(await active.evaluate(el => {
@@ -361,6 +391,8 @@ try {
             return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2;
         }), 'The selected tab needs a visible indicator in forced colors.');
     }
+    assert(await category('legendary').evaluate(tab => getComputedStyle(tab,'::before').backgroundColor
+        !== getComputedStyle(tab).backgroundColor), 'Silhouettes must stay visible in forced colors.');
     await page.emulateMedia({forcedColors:'none'});
     await page.keyboard.press('Tab');
     assert(await category('legendary').evaluate(tab => tab === document.activeElement));
@@ -369,10 +401,11 @@ try {
         await selectedCategory('other');
         await page.keyboard.press('ArrowLeft');
     }
-    await selectedCategory('paradox');
-    const paradox = panel('five-star').getByRole('tabpanel');
-    if (!await paradox.locator('.boss-entry').count())
-        assert.equal(await paradox.innerText(), 'No eligible raid bosses in this category yet.');
+    if (hasParadox) {
+        await selectedCategory('paradox');
+        await page.keyboard.press('ArrowLeft');
+    }
+    await selectedCategory('ultra-beasts');
     await page.keyboard.press('Home');
     await page.keyboard.press('ArrowRight');
     await selectedCategory('sub-legendary');
@@ -394,17 +427,20 @@ try {
     await page.goto(invalid.toString(), {waitUntil:'domcontentloaded'});
     await selected('five-star');
     await selectedCategory('legendary');
+    invalid.search = '?bosses&tier=five-star&category=paradox';
+    await page.goto(invalid.toString(), {waitUntil:'domcontentloaded'});
+    await selectedCategory(hasParadox ? 'paradox' : 'legendary');
     // Real mouse movement switches the grid without focusing tabs or adding history.
     const hoverStart = new URL(start);
-    hoverStart.search = '?bosses=&tier=five-star&category=paradox';
+    hoverStart.search = '?bosses=&tier=five-star&category=ultra-beasts';
     await page.goto(hoverStart.toString(), {waitUntil:'domcontentloaded'});
-    await selectedCategory('paradox');
+    await selectedCategory('ultra-beasts');
     await tab('five-star').focus();
     const beforeHover = await page.evaluate(() => history.length);
     await category('legendary').dispatchEvent('pointermove', {pointerType:'touch'});
     await category('legendary').dispatchEvent('pointermove', {pointerType:'mouse', buttons:1});
-    await selectedCategory('paradox');
-    for (const key of ['legendary','sub-legendary','mythical','ultra-beasts','paradox','legendary']) {
+    await selectedCategory('ultra-beasts');
+    for (const key of ['legendary','sub-legendary','mythical','ultra-beasts','legendary']) {
         await category(key).hover();
         await selectedCategory(key);
         assert.equal(new URL(page.url()).searchParams.get('category'), key);
@@ -419,14 +455,14 @@ try {
     await page.evaluate(() => window.scrollTo({top:65,behavior:'instant'}));
     const topBefore = await page.evaluate(() => scrollY);
     assert(topBefore > 0);
-    await category('paradox').hover();
-    await selectedCategory('paradox');
+    await category('ultra-beasts').hover();
+    await selectedCategory('ultra-beasts');
     assert.equal(await page.evaluate(() => scrollY), topBefore, 'Short rosters must not move the tabs.');
     await category('mythical').hover();
     await selectedCategory('mythical');
     await category('mythical').click();
     await page.goBack();
-    await selectedCategory('paradox');
+    await selectedCategory('ultra-beasts');
     await page.goForward();
     await selectedCategory('mythical');
     await egg('legendary-mega').hover();
@@ -538,6 +574,11 @@ try {
                     && label.scrollWidth <= label.clientWidth && text.height <= bounds.height;
             });
             assert(compact, `The ${key} label should fit beside its egg in a compact row at ${width}px.`);
+            if (key === 'five-star' && categories.length === 4) {
+                assert(await panel(key).locator('.boss-category-tab').evaluateAll(tabs => tabs.every(tab =>
+                    tab.offsetTop === tabs[0].offsetTop && tab.offsetHeight >= 44 && tab.offsetHeight <= 48
+                    && tab.scrollWidth <= tab.clientWidth)), `The four categories should fit in one row at ${width}px.`);
+            }
             assert.doesNotMatch(await panel(key).innerText(), /\bHP\b|\btotal\b|\bReleased \d/);
             const aligned = await panel(key).evaluate((tier, reference) => {
                 return [...tier.querySelectorAll('.boss-tier-rosters:not([hidden]) .boss-roster')].every(roster => {
@@ -641,6 +682,8 @@ try {
     await tab('five-star',touch).tap();
     await selected('five-star',touch);
     await selectedCategory('legendary',touch);
+    assert.deepEqual(await touch.locator('#boss-category-sub-legendary, #boss-category-mythical')
+        .evaluateAll(tabs => tabs.map(tab => tab.dataset.short)), ['Su','Si']);
     await touch.reload({waitUntil:'domcontentloaded'});
     await selected('five-star',touch);
     await touch.goBack();
@@ -667,6 +710,7 @@ try {
     await preview.waitFor();
     await previewFits(touchBoss);
     assert.match(await preview.locator('h2').innerText(),/Enamorus.*Avatar/);
+    assert.deepEqual(await preview.locator('#boss-preview-types span').allTextContents(), ['Hada','Volador']);
     assert.match(await preview.locator('#boss-weaknesses').innerText(),/Eléctrico.*Hielo/);
     assert(new URL(touch.url()).searchParams.has('bosses'),'The first tap previews the boss.');
     await jump.waitFor();
@@ -685,6 +729,7 @@ try {
     await entry('493/Fire').tap();
     await previewFits(entry('493/Fire'));
     assert.match(await preview.locator('h2').innerText(),/Arceus.*Fuego/);
+    assert.deepEqual(await preview.locator('#boss-preview-types span').allTextContents(), ['Fuego']);
     await preview.locator('#boss-preview-close').tap();
     await touch.setViewportSize({width:320,height:520});
     await preview.waitFor({state:'hidden'});
@@ -759,6 +804,11 @@ try {
     await touch.setViewportSize({width:320,height:568});
     await touch.emulateMedia({reducedMotion:'reduce'});
     await tab('five-star',touch).tap();
+    assert(await touch.locator('.raid-page-links > *').evaluateAll(links => links.every(link => {
+        const icon = link.querySelector('svg').getBoundingClientRect();
+        const label = link.querySelector('span').getBoundingClientRect();
+        return icon.right <= label.left && link.offsetHeight >= 44;
+    })), 'At narrow widths the navigation labels should wrap beside their icons.');
     const armored=entry('150/A');
     assert.match(await armored.getAttribute('aria-label'),/Acorazado/);
     await armored.tap();

@@ -76,22 +76,72 @@
 }
 .boss-categories {
     display:flex;
-    flex-wrap:wrap;
     background:var(--col-alt-bg);
     border-bottom:1px solid var(--col-outline);
 }
+.boss-categories:has(:nth-child(6)) { flex-wrap:wrap; }
 .boss-category-tab {
+    display:flex;
     flex:1 1 auto;
+    align-items:center;
+    justify-content:center;
+    gap:7px;
+    min-width:44px;
     min-height:44px;
-    padding:.4rem .3rem;
+    padding:2px;
     -webkit-tap-highlight-color:transparent;
     border:0;
     border-radius:0;
     box-shadow:none;
     background:transparent;
-    font-size:.8rem;
+    font-size:13px;
     font-weight:700;
     color:var(--col-text-midkey);
+}
+.boss-category-label { line-height:1.2; text-align:left; }
+.boss-category-tab[aria-selected="false"] .boss-category-label { display:none; }
+.boss-category-tab::before {
+    content:attr(data-short);
+    display:grid;
+    place-items:center;
+    flex:none;
+    width:26px;
+    height:26px;
+    pointer-events:none;
+}
+.boss-category-tab[aria-selected="true"]::before { content:""; }
+.boss-category-tab.boss-icon::before {
+    content:"";
+    background-color:var(--icon-light);
+    mask:var(--category-icon) center / contain no-repeat;
+    transform:var(--icon-transform);
+}
+.darkmode .boss-category-tab.boss-icon::before { background-color:var(--icon-dark); }
+#boss-category-legendary {
+    --icon-light:#ad6305;
+    --icon-dark:#ffcf68;
+    --icon-transform:scale(.89);
+}
+#boss-category-sub-legendary {
+    --icon-light:#2074b1;
+    --icon-dark:#8ed6ff;
+    /* The wings occupy the upper part of the square GO image. */
+    --icon-transform:translateY(3px) scale(1.5);
+}
+#boss-category-mythical {
+    --icon-light:#b32a6a;
+    --icon-dark:#ff9cd3;
+    --icon-transform:scale(.94);
+}
+#boss-category-ultra-beasts::before {
+    content:"";
+    background:url(../imgs/raids/ultra-wormhole.png) center / contain no-repeat;
+    scale:1.16;
+}
+#boss-category-paradox {
+    --icon-light:#06746c;
+    --icon-dark:#7de5ce;
+    --icon-transform:scale(1.2);
 }
 .boss-category-tab:hover { background:var(--col-widget-back-hover); box-shadow:none; }
 .boss-category-tab[aria-selected="true"] {
@@ -106,6 +156,12 @@
 @media (forced-colors:active) {
     #boss-list [role="tab"][aria-selected="true"] { outline:3px solid Highlight; outline-offset:-4px; }
     #boss-list [role="tab"][aria-selected="true"]:focus-visible { outline-style:double; }
+    #boss-list .boss-category-tab.boss-icon::before,
+    #boss-list .boss-shadow .boss-art::after,
+    #boss-list #boss-party .party-shadow::after {
+        forced-color-adjust:none;
+        background-color:ButtonText;
+    }
 }
 .boss-tier-rosters { padding:.5rem .65rem; }
 #boss-jump-bar::after {
@@ -139,6 +195,7 @@
     text-decoration:none;
 }
 .boss-art {
+    position:relative;
     display:grid;
     place-items:center;
     container-type:size;
@@ -232,6 +289,8 @@
 #boss-preview-art:has(img:not([hidden])) .boss-sprite { display:none; }
 #boss-preview-art img { width:58px; height:58px; margin:0; object-fit:contain; }
 #boss-preview-name { margin:0; font-size:1.1rem; line-height:1.25; text-align:left; }
+#boss-preview-types { margin:.2rem 0 0; }
+#boss-preview-types span { font-size:.72rem; padding:.15em .5em; background:var(--col-widget); }
 #boss-weaknesses { margin:.2rem 0 0; font-size:.77rem; color:var(--col-text-midkey); }
 #boss-preview-close {
     display:grid;
@@ -265,11 +324,15 @@
    At 600px the two site gutters and card borders leave 578px for bosses. */
 #boss-list-groups { container:boss-groups / inline-size; }
 @container boss-groups (max-width:578px) {
-    .boss-category-tab { min-width:26%; font-size:.75rem; }
     .boss-tier-rosters { padding:.4rem .5rem; }
     .boss-entry { scroll-margin-top:calc(var(--header-height) + 50px); }
     .boss-roster { grid-template-columns:repeat(4,minmax(0,1fr)); row-gap:.5rem; }
     .boss-list-note { padding:.75rem; }
+}
+@container boss-groups (max-width:350px) {
+    .boss-category-tab { font-size:12px; gap:5px; }
+    .boss-categories:has(:nth-child(5)) .boss-category-tab { font-size:11px; gap:4px; letter-spacing:-.025em; }
+    .boss-categories:has(:nth-child(5)) .boss-category-tab::before { width:22px; height:22px; }
 }
 @media (max-width:360px) {
     #boss-preview { padding-inline:.65rem; }
@@ -344,6 +407,7 @@
     outline:2px solid var(--col-accent);
     outline-offset:-2px;
 }
+.boss-shadow .boss-art::after,
 #boss-party .party-shadow::after {
     content:"";
     position:absolute;
@@ -354,3 +418,4 @@
     background:#a650eb;
     mask:url(../imgs/flame.svg) center / contain no-repeat;
 }
+.boss-shadow .boss-art::after { background:var(--col-shadow); }

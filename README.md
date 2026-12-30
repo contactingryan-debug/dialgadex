@@ -201,23 +201,28 @@ defining a fixed performance or investment threshold.
 Calculation notes appear below the list. The species funnel opens and closes
 on hover, matching Type Rankings, and retains touch and keyboard controls.
 **Raid Bosses** opens Super Mega raids at `?bosses`. Select an egg for Super
-Mega, Legendary Mega, five-star or Mega raids. The selected egg shows the
-tier name beside it, and its background color extends across the roster.
+Mega, Legendary Mega, Special (five-star) or Mega raids. The selected egg shows
+the tier name beside it, and its background color extends across the roster.
 Each tier and five-star category can be bookmarked, for example at
 `?bosses&tier=five-star&category=mythical`.
-The five-star tier follows [Serebii’s special Pokémon categories](https://www.serebii.net/pokemon/specialpokemon.shtml)
-with tabs for Legendary, Sub-Legendary, Mythical, Ultra Beasts and Paradox Pokémon.
-One category is visible at a time. Empty categories remain selectable.
-Koraidon and Miraidon appear once under Legendary.
+Special follows [Serebii’s Pokémon categories](https://www.serebii.net/pokemon/specialpokemon.shtml).
+The icons represent Legendary, Sub-Legendary, Mythical and Ultra Beasts.
+Only the selected category shows its name. The Walking Wake tab appears
+when at least one Paradox form qualifies for the roster. An old link to an
+empty Paradox category opens Legendary. Koraidon and Miraidon appear once
+under Legendary. See the [icon sources](imgs/raids/README.md#category-icons).
 [Type: Null](https://www.pokemongo.com/news/type-null-and-silvally) is the announced five-star boss. All 18 Silvally forms are excluded from current and projected boss pools.
 
 Each roster shows released and unreleased bosses together. Forms that have
 yet to debut in raids appear at 60% opacity, like the neighboring Pokémon in
-the Pokédex carousel. On desktop, hover over an egg or five-star category to switch views.
+the Pokédex carousel. A flame in the lower left means the exact form has
+been released as a Shadow attacker. It does not imply a Shadow raid debut.
+Preview settings and temporary Pokédex edits leave this marker unchanged.
+On desktop, hover over an egg or category to switch views.
 Each grid follows National Pokédex order with forms together. All rosters use
 the same sprite sizes at a given screen width, with four columns on phones
 and six on wider screens. On phones, a picker appears as you scroll.
-Hover over a boss to see its form, weaknesses, suggested counters and catch
+Hover over a boss to see its form, battle types, weaknesses, suggested counters and catch
 XL booster. Move into the preview to inspect a party member, open the
 Pokédex or jump to Raid Counters. Clicking the sprite opens its Pokémon page.
 With a keyboard, focus a sprite for its name, press Space to explore the

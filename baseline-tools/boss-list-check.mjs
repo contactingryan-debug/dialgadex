@@ -52,7 +52,7 @@ test('former Elite bosses use the five-star profile in current and preview data 
 test('Boss List categories partition the ranking pool once and retain current release status under preview', () => {
     const {evaluate, json} = fixture();
     assert.deepEqual(json('GetBossListGroups().map(g=>g.key)'),
-        ['super-mega','legendary-mega','legendary','sub-legendary','mythical','ultra-beasts','paradox','mega']);
+        ['super-mega','legendary-mega','legendary','sub-legendary','mythical','ultra-beasts','mega']);
     const released = json('GetBossListGroups().flatMap(g=>g.released.map(PokemonDataKey))');
     const unreleased = json('GetBossListGroups().flatMap(g=>g.unreleased.map(PokemonDataKey))');
     assert(released.includes('905/Incarnate'));
@@ -98,14 +98,35 @@ test('an unclassified future five-star species remains listed visibly instead of
     assert.equal(json('GetBossListGroups().find(g=>g.key==="other").released.length'), 0);
 });
 
-test('the Paradox section stays visible with only eligible forms', () => {
+test('Paradox appears only when the roster has an eligible form', () => {
     const {evaluate,json} = fixture(false);
-    assert.deepEqual(json('GetBossListGroups().find(g=>g.key==="paradox").unreleased'), []);
+    assert(!json('GetBossListGroups().some(g=>g.key==="paradox")'));
     evaluate('jb_pkm.push({...structuredClone(jb_pkm.find(p=>p.id===895)),id:1009,form:"Normal",released:false})');
     assert.deepEqual(json('GetBossListGroups().find(g=>g.key==="paradox").unreleased.map(p=>p.id)'), [1009]);
     evaluate('jb_pkm.find(p=>p.id===1009).cm=["Struggle"]');
-    assert.deepEqual(json('GetBossListGroups().find(g=>g.key==="paradox").unreleased'), []);
+    assert(!json('GetBossListGroups().some(g=>g.key==="paradox")'));
     for (const id of [1007,1008]) assert.equal(json(`GetBossListSpeciesGroup({id:${id}})`), 'legendary');
+});
+
+test('Shadow markers follow released forms, independent of raid debut and simulated availability', () => {
+    const {evaluate, json} = fixture(false);
+    evaluate(`
+        jb_source_pkm.push(
+            {...make(484,'Normal',5,true), shadow:true, raid_released:false},
+            {...make(484,'Origin',5,true), shadow:false},
+            {...make(150,'A',5,true), shadow:'false'},
+            {...make(150,'Normal',5,false), shadow:true},
+            {...make(487,'Altered',5,true), shadow:true}
+        );
+        jb_source_pkm.find(p=>p.id===380).shadow = true;
+        jb_pkm = structuredClone(jb_source_pkm);
+        jb_spec = [{id:484,form:'Origin',shadow:true}, {id:150,form:'Normal',released:true}];
+    `);
+    const expected = ['484/Normal','487/Altered'];
+    assert.deepEqual(json('[...GetReleasedShadowForms()].sort()'), expected);
+    evaluate('settings_speculative=true; PatchSpeculative(true); settings_include_unreleased=true');
+    evaluate('jb_pkm.find(p=>p.id===487).shadow=false');
+    assert.deepEqual(json('[...GetReleasedShadowForms()].sort()'), expected);
 });
 
 test('Boss List honors preview settings and excludes placeholders, unsupported aliases, low tiers and Max-only forms', () => {
