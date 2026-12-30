@@ -981,7 +981,12 @@ try {
         await floette.hover();
         await popup.waitFor({state:'visible'});
         await checkBossHeading(popup, 'Mega Floette', 'Eternal Flower');
-        if (width === 390) await checkPartyGrid(popup, false);
+        if (width === 390) {
+            assert.equal(await page.evaluate(()=>GetIncludeUnreleased()), false);
+            await checkPartyGrid(popup);
+            assert.equal(await popup.locator('.party-xl .xl-clock').count(), 1,
+                'A current booster for a projected Floette catch retains the projection indicator.');
+        }
         const box=await popup.boundingBox();
         assert(box.x>=0&&box.x+box.width<=width&&box.y>=0&&box.y+box.height<=900,'Hover preview must stay inside the viewport.');
         assert(await popup.evaluate(el=>el.scrollWidth<=el.clientWidth), 'The party must fit at '+width+'px.');

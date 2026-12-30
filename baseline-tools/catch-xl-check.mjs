@@ -104,12 +104,12 @@ test('fusion and Crowned encounters use their audited catch forms',()=>{
 
 test('unreleased Mega raids use projected base types for XL matching',()=>{
     const {json}=fixture();
-    for(const [id,types,booster] of [[670,['Fairy'],282],[718,['Dragon','Ground'],998]]){
+    for(const [id,types,booster,current] of [[670,['Fairy'],282,true],[718,['Dragon','Ground'],998,false]]){
         const boss=`catchOf(${id},"Mega")`;
         assert.equal(json(boss).status,'projected');
         assert.deepEqual(json(boss).types,types);
         assert.equal(json(`GetCatchXLMatch(boost(${booster}),${boss},4,true).eligible`),true);
-        assert.equal(json(`GetCatchXLMatch(boost(${booster}),${boss},4,false).eligible`),false);
+        assert.equal(json(`GetCatchXLMatch(boost(${booster}),${boss},4,false).eligible`),current);
     }
     assert.equal(json('match(384,670,"Mega").eligible'),false);
 });
@@ -153,7 +153,11 @@ test('Ultra Dragon/Psychic is an explicit projection that never repairs placehol
 test('unreleased encounters carry projections and strong tests include performance above 100%',()=>{
     const {json}=fixture();
     assert.equal(json('catchOf(493,"Fire").status'),'projected');
-    assert.equal(json('GetCatchXLMatch(boost(6),catchOf(493,"Fire"),4,false).reason'),'projection-off');
+    const match = json('GetCatchXLMatch(boost(6),catchOf(493,"Fire"),4,false)');
+    assert.equal(match.eligible,true);
+    assert.equal(match.projected,true);
+    assert.equal(json('GetCatchXLMatch(boost(6),catchOf(493,"Fire"),1,false).reason'),'level-required');
+    assert.equal(json('GetCatchXLMatch(boost(998),catchOf(718,"Mega"),4,false).reason'),'projection-off');
     assert.equal(json('IsStrongCatchXL({eligible:true},.95,95)'),true);
     assert.equal(json('IsStrongCatchXL({eligible:true},1.8,100)'),true);
     assert.equal(json('IsStrongCatchXL({eligible:null},1.8,95)'),false);

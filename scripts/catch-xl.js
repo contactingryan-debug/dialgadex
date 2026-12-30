@@ -65,7 +65,8 @@ function GetCatchXLMatch(profile, encounter, level = 4, includeUnreleased = fals
     const projected = profile.status === 'projected' || encounter.status === 'projected';
     const matchedTypes = profile.types.filter(type=>encounter.types.includes(type));
     if (!matchedTypes.length) return {eligible:false,reason:'no-match',matchedTypes,projected};
-    if (projected && !includeUnreleased) return {eligible:false,reason:'projection-off',matchedTypes,projected:true};
+    // A projected catch still permits current boosters when viewing a future boss.
+    if (profile.status === 'projected' && !includeUnreleased) return {eligible:false,reason:'projection-off',matchedTypes,projected:true};
     if (profile.minLevel != null && Number(level) < profile.minLevel)
         return {eligible:false,reason:'level-required',matchedTypes,minLevel:profile.minLevel,projected};
     return {eligible:true,reason:projected ? 'projected' : 'eligible',matchedTypes,projected};

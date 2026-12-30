@@ -219,6 +219,15 @@ function partyFixture() {
     return {evaluate,json};
 }
 
+test('a projected catch can use a current XL booster with Unreleased off', () => {
+    const {evaluate,json} = partyFixture();
+    evaluate('boss._catchXLProjected = true');
+    assert.deepEqual(json('partyAt(4).map(p=>p.id)'),[6,18,5,4,3,2]);
+    assert.equal(evaluate('partyAt(4)[1].projected'),true);
+    assert.deepEqual(json('partyAt(1).map(p=>p.id)'),[6,5,4,3,2,1]);
+    assert.equal(evaluate('partyAt(4,true)[0].id'),142);
+});
+
 test('party keeps one current Level 4 catch match in native order among five unique attackers', () => {
     const {evaluate,json} = partyFixture();
     const before = json('[ranked,roster]');
