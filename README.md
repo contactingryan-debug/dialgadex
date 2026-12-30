@@ -221,9 +221,10 @@ under Legendary. See the [icon sources](imgs/raids/README.md#category-icons).
 
 Each roster shows released and unreleased bosses together. Forms that have
 yet to debut in raids appear at 60% opacity, like the neighboring Pokémon in
-the Pokédex carousel. A flame in the lower left means the exact form has
-been released as a Shadow attacker. It does not imply a Shadow raid debut.
-Preview settings and temporary Pokédex edits leave this marker unchanged.
+the Pokédex carousel. In the preview, a purple flame between the boss name
+and its type icons means that exact form has been released as a Shadow
+attacker. Preview settings and temporary Pokédex edits leave this marker
+unchanged. The small flames on suggested counters identify Shadow attackers.
 On desktop, hover over an egg or category to switch views.
 Each grid follows National Pokédex order with forms together. All rosters use
 the same sprite sizes at a given screen width, with four columns on phones

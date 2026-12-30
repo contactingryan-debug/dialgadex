@@ -122,10 +122,12 @@ try {
                 const sprite = link.querySelector('.boss-sprite');
                 if (getComputedStyle(sprite).opacity !== (current.has(key) ? '1' : '0.6'))
                     throw new Error('Incorrect sprite opacity for ' + key);
+                if (link.getAttribute('aria-label').includes('Shadow available') ||
+                        getComputedStyle(link.querySelector('.boss-art'), '::after').maskImage.includes('flame.svg'))
+                    throw new Error('Unexpected Shadow marker on the grid for ' + key);
                 const form = forms.get(key);
                 const shadow = !!(form?.released && form.shadow && !IsMegaPrimalUltraForm(form));
-                if (link.classList.contains('boss-shadow') !== shadow
-                        || link.getAttribute('aria-label').includes('Shadow available') !== shadow)
+                if (HasReleasedBossShadow(pokemon) !== shadow)
                     throw new Error('Incorrect Shadow availability for ' + key);
             }
         }
@@ -208,6 +210,23 @@ try {
     await page.evaluate(async()=>{const image=new Image();image.src=ICONS_URL;await image.decode();});
     const popup=page.locator('#boss-preview');
     const title=popup.locator('#boss-preview-name');
+    async function checkBossShadow(card, label) {
+        const flame = card.locator('#boss-preview-name .shadow-icon');
+        assert.equal(await flame.count(), label ? 1 : 0);
+        if (!label) return;
+        assert.equal(await flame.getAttribute('alt'), label);
+        assert(await flame.evaluate(async icon => {
+            await icon.decode();
+            const name = document.createRange();
+            name.selectNodeContents(icon.previousSibling);
+            const text = name.getBoundingClientRect();
+            const mark = icon.getBoundingClientRect();
+            const types = document.getElementById('boss-preview-types').getBoundingClientRect();
+            return icon.src.endsWith('/imgs/flame.svg') && icon.classList.contains('filter-shadow')
+                && mark.width === 20 && mark.left >= text.right && mark.right <= types.left
+                && mark.top < text.bottom && mark.bottom > text.top;
+        }), 'Keep the released Pokédex flame between the name and battle types.');
+    }
     async function checkBossTypes(card, labels) {
         const types = card.locator('#boss-preview-types');
         assert.deepEqual(await types.getByRole('img').evaluateAll(icons =>
@@ -242,6 +261,7 @@ try {
     await mewtwoX.hover();
     await popup.waitFor({timeout:3000});
     assert.equal(await title.textContent(),'Mega Mewtwo X');
+    await checkBossShadow(popup, null);
     await checkBossTypes(popup, ['Psychic','Fighting']);
     assert.equal(await popup.locator('#boss-weaknesses').innerText(),'Weak to Flying · Ghost · Fairy');
     assert.equal(await popup.locator('#boss-view-dex').getAttribute('href'),'?p=150&f=Mega');
@@ -394,10 +414,6 @@ try {
         getComputedStyle(tab,'::before').backgroundImage.includes('ultra-wormhole.png')));
     assert.equal(await page.locator('#boss-jump option[value="paradox"]').count(), Number(hasParadox));
     await selectedCategory('legendary');
-    assert(await page.locator('.boss-entry[data-key="150/Normal"]').evaluate(link => {
-        const marker = getComputedStyle(link.querySelector('.boss-art'), '::after');
-        return marker.maskImage.includes('flame.svg') && marker.left === '0px' && marker.bottom === '0px';
-    }), 'Mewtwo should have a lower-left Shadow flame.');
     await page.emulateMedia({forcedColors:'active'});
     for (const active of [tab('five-star'),category('legendary')]) {
         assert(await active.evaluate(el => {
@@ -407,6 +423,8 @@ try {
     }
     assert(await category('legendary').evaluate(tab => getComputedStyle(tab,'::before').backgroundColor
         !== getComputedStyle(tab).backgroundColor), 'Silhouettes must stay visible in forced colors.');
+    assert(await popup.evaluate(card => getComputedStyle(card).backgroundColor.startsWith('rgb(')),
+        'Keep the preview opaque behind the name and Shadow flame when gradients are suppressed.');
     await page.emulateMedia({forcedColors:'none'});
     await page.keyboard.press('Tab');
     assert(await category('legendary').evaluate(tab => tab === document.activeElement));
@@ -513,6 +531,8 @@ try {
     await page.locator('.boss-entry[data-key="150/Normal"]').hover();
     await image.waitFor({state:'visible',timeout:20000});
     assert.match(await image.getAttribute('src'),/\/black-white\/animated\/150\.gif$/);
+    await checkBossShadow(popup, 'Shadow available');
+    await checkBossTypes(popup, ['Psychic']);
     const mewtwoImage=await image.boundingBox();
     const mewtwoName=await title.boundingBox();
     assert(mewtwoImage.x+mewtwoImage.width <= mewtwoName.x,'The preview should show the form beside its name.');
@@ -524,6 +544,7 @@ try {
     await page.locator('.boss-entry[data-key="6/Mega"]').hover();
     await image.waitFor({state:'visible',timeout:20000});
     assert.match(await image.getAttribute('src'),/\/black-white\/animated\/10034\.gif$/);
+    await checkBossShadow(popup, null);
     const imageBox=await image.boundingBox();
     const nameBox=await title.boundingBox();
     assert(imageBox.x+imageBox.width<=nameBox.x,'The animation should sit beside the name.');
@@ -837,6 +858,17 @@ try {
     await entry('150/Normal').tap();
     await visibleArt.waitFor({timeout:25000});
     assert.match(await visibleArt.getAttribute('src'),/\/black-white\/150\.png$/);
+    await checkBossShadow(preview, 'Oscuro disponible');
+    await armored.tap();
+    await checkBossShadow(preview, null);
+    await entry('487/Altered').tap();
+    await checkBossShadow(preview, 'Oscuro disponible');
+    assert.equal(await preview.locator('h2').textContent(), 'Giratina');
+    assert.match(await preview.locator('#boss-preview-form').textContent(), /Modificada/);
+    await checkBossTypes(preview, ['Fantasma','Dragón']);
+    await entry('487/Origin').tap();
+    await checkBossShadow(preview, null);
+    assert.equal(await preview.locator('#boss-preview-form').textContent(), '');
     await tab('super-mega',touch).tap();
     await preview.waitFor({state:'hidden'});
     await selected('super-mega',touch);

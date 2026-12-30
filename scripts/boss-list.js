@@ -107,11 +107,11 @@ function BossListPokemonName(pokemon) {
     return name;
 }
 
-// The Pokédex lets users toggle Shadow availability. Only mark actual releases,
-// independent of those experiments, preview patches and raid debuts.
-function GetReleasedShadowForms() {
-    return new Set(jb_source_pkm.filter(p => p.released === true && p.shadow === true && !IsMegaPrimalUltraForm(p))
-        .map(PokemonDataKey));
+// Ignore simulated Pokédex toggles, preview patches and raid debut dates.
+function HasReleasedBossShadow(pokemon) {
+    const key = PokemonDataKey(pokemon);
+    return jb_source_pkm.some(p => p.released === true && p.shadow === true
+        && PokemonDataKey(p) === key && !IsMegaPrimalUltraForm(p));
 }
 
 function GetBossListGroups() {
@@ -278,18 +278,25 @@ function ShowBossPreview(entry, {restoreTop, hover = false} = {}) {
     entry.setAttribute('aria-controls', 'boss-preview');
     const pokemon = $(entry).data('boss');
     const {id, form, types} = pokemon;
-    const name = $(entry).find('.boss-name').text();
-    let title = name;
+    const name = $(entry).find('.boss-name');
+    const shadow = HasReleasedBossShadow(pokemon);
+    let title = name.children('.raid-species').text();
+    let formLabel = name.children('.raid-form').text();
     if (IsMegaPrimalUltraForm(pokemon)) {
         title = TranslatedSpeciesName(id, pokemon.name);
-        if (id === 670 && form === 'Mega') title += ' (' + TranslatedFormName('Eternal_flower') + ')';
+        formLabel = id === 670 && form === 'Mega' ? '(' + TranslatedFormName('Eternal_flower') + ')' : '';
     } else if (form === 'Incarnate' || form === 'Altered' || form === 'Hero')
-        title += ' (' + GetFormText(id, form) + ')';
+        formLabel = '(' + GetFormText(id, form) + ')';
     const weak = [...GetTypesEffectivenessAgainstTypes(types)]
         .filter(([, multiplier]) => multiplier > 1.01)
         .sort((a, b) => b[1] - a[1])
         .map(([type]) => TranslatedTypeName(type));
-    $('#boss-preview-name').text(title);
+    // Keep the flame directly beside the species even when the form name is long.
+    const heading = $('#boss-preview-name').text(shadow || !formLabel ? title : title + ' ' + formLabel);
+    if (shadow)
+        heading.append($('<img class="shadow-icon filter-shadow" src="imgs/flame.svg" width="20" height="20">')
+            .attr('alt', GetTranslation('data-audit.shadow-available')));
+    $('#boss-preview-form').text(shadow ? formLabel : '');
     const badges = $('#boss-preview-types').attr('aria-label', GetTranslation('terms.type')).empty();
     for (const type of types) badges.append(BuildPokemonTypeBadge(type, {iconOnly:true}));
     $('#boss-weaknesses').text(weak.length ? BossListText('weak', {types:weak.join(' · ')}) : '');
@@ -631,7 +638,6 @@ function RenderBossList() {
     const tabs = $('#boss-tier-tabs').empty().attr('aria-label', BossListText('raid-tiers'));
     const container = $('#boss-list-groups').empty();
     const groups = GetBossListGroups();
-    const shadows = GetReleasedShadowForms();
     for (const tier of BOSS_LIST_TIERS) {
         const tierGroups = groups.filter(group => group.hp === tier.hp);
         const tabID = 'boss-tab-' + tier.key;
@@ -658,19 +664,19 @@ function RenderBossList() {
                 }).append($('<span class="boss-category-label" aria-hidden="true"></span>').text(label));
                 LoadBossCategoryIcon(tab, group.key);
                 categories.append(tab);
-                section.append(BuildBossRoster(group, 'empty-category', shadows).attr({
+                section.append(BuildBossRoster(group, 'empty-category').attr({
                     id: rosterID, role: 'tabpanel', 'aria-labelledby': categoryID,
                 }));
             }
         } else {
-            section.append(BuildBossRoster(tierGroups[0], 'empty-tier', shadows));
+            section.append(BuildBossRoster(tierGroups[0], 'empty-tier'));
         }
         container.append(section);
     }
     SelectBossListTier();
 }
 
-function BuildBossRoster(group, emptyMessage, shadows) {
+function BuildBossRoster(group, emptyMessage) {
     const panel = $('<div class="boss-tier-rosters"></div>').attr('data-category', group.key);
     const bosses = group.released.concat(group.unreleased);
     if (!bosses.length) {
@@ -684,20 +690,16 @@ function BuildBossRoster(group, emptyMessage, shadows) {
     for (const pokemon of bosses) {
         const availability = unreleased.has(pokemon) ? 'unreleased' : 'released';
         const name = BossListPokemonName(pokemon).attr('aria-hidden', 'true');
-        const key = PokemonDataKey(pokemon);
-        const shadow = shadows.has(key);
-        const label = [name.text()];
-        if (availability === 'unreleased') label.push(BossListText('unreleased'));
-        if (shadow) label.push(GetTranslation('data-audit.shadow-available'));
+        const status = availability === 'unreleased' ? BossListText('unreleased') : '';
         const query = new URLSearchParams({p: pokemon.id, f: pokemon.form});
         if (currentLocale !== 'en') query.set('lang', currentLocale);
         const link = $('<a class="boss-entry"></a>').attr({
             href: '?' + query,
             'aria-keyshortcuts': 'Space',
-            'data-key': key, 'data-id': pokemon.id, 'data-form': pokemon.form,
+            'data-key': PokemonDataKey(pokemon), 'data-id': pokemon.id, 'data-form': pokemon.form,
             'data-availability': availability,
-            'aria-label': label.join(', '),
-        }).toggleClass('boss-shadow', shadow);
+            'aria-label': status ? name.text() + ', ' + status : name.text(),
+        });
         const sprite = $('<span class="pokemon-icon boss-sprite" aria-hidden="true"></span>');
         SetPokemonIcon(sprite, pokemon.id, pokemon.form);
         link.data('boss', pokemon).append($('<span class="boss-art"></span>').append(sprite), name);

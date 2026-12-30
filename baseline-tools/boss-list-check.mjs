@@ -108,7 +108,7 @@ test('Paradox appears only when the roster has an eligible form', () => {
     for (const id of [1007,1008]) assert.equal(json(`GetBossListSpeciesGroup({id:${id}})`), 'legendary');
 });
 
-test('Shadow markers follow released forms, independent of raid debut and simulated availability', () => {
+test('Preview flames follow released Shadow forms, independent of raid debut and simulated availability', () => {
     const {evaluate, json} = fixture(false);
     evaluate(`
         jb_source_pkm.push(
@@ -123,10 +123,11 @@ test('Shadow markers follow released forms, independent of raid debut and simula
         jb_spec = [{id:484,form:'Origin',shadow:true}, {id:150,form:'Normal',released:true}];
     `);
     const expected = ['484/Normal','487/Altered'];
-    assert.deepEqual(json('[...GetReleasedShadowForms()].sort()'), expected);
+    const marked = () => json('jb_pkm.filter(HasReleasedBossShadow).map(PokemonDataKey).sort()');
+    assert.deepEqual(marked(), expected);
     evaluate('settings_speculative=true; PatchSpeculative(true); settings_include_unreleased=true');
     evaluate('jb_pkm.find(p=>p.id===487).shadow=false');
-    assert.deepEqual(json('[...GetReleasedShadowForms()].sort()'), expected);
+    assert.deepEqual(marked(), expected);
 });
 
 test('Boss List honors preview settings and excludes placeholders, unsupported aliases, low tiers and Max-only forms', () => {

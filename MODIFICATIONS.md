@@ -587,3 +587,8 @@ The calculation formulas and upstream data sources are unchanged.
 - Show the selected form’s battle types in tinted Pokédex badges with GO icons.
 - Place the icons beside the raid boss name and keep weaknesses directly below.
   Preserve localized type names for assistive technology.
+
+## December 29, 2026 — Shadow availability in boss previews
+
+- Move the released Shadow flame from the raid grid to the boss name in
+  touch, mouse and keyboard previews. Keep the Shadow markers on counters.
