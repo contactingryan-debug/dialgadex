@@ -713,3 +713,9 @@ The calculation formulas and upstream data sources are unchanged.
 
 - Preserve the selected tier when Back brings the raid list under a
   stationary mouse. Open a hover preview only after the mouse moves.
+
+## December 29, 2026 — Projected Candy XL boosts
+
+- Replace the P on projected Candy XL boosts with a clock in raid previews
+  and the Pokédex party. Spell out “Projected” in the selected counter’s
+  details and screen reader label. Keep the clock if the candy fails to load.

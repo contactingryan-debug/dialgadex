@@ -683,22 +683,22 @@
     bottom:4px;
     right:4px;
     width:clamp(16px,17cqw,21px);
+    aspect-ratio:1;
+    display:grid;
+    place-items:end center;
     filter:drop-shadow(0 1px 1px #250a48) drop-shadow(0 0 3px #f18bff99);
     color:white;
     font:bold 10px/1.2 system-ui,sans-serif;
     overflow-wrap:normal;
 }
 .raid-party .party-xl img { width:100%; aspect-ratio:1; }
-.raid-party .party-xl b {
+.raid-party .xl-clock {
     position:absolute;
-    top:-4px;
-    right:-1px;
-    width:11px;
-    line-height:11px;
-    border-radius:50%;
-    background:#f8eaff;
-    color:#46166a;
-    font-size:9px;
+    top:-6px;
+    right:-2px;
+    width:clamp(12px,11cqw,14px);
+    aspect-ratio:1;
+    forced-color-adjust:none;
 }
 @container party-slot (max-width:115px) {
     .raid-party .pokemon-icon { translate:5px 1px; scale:1.16; }

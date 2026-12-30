@@ -276,8 +276,8 @@ assumes all Megas eventually unlock Level 4. It shares the Unreleased
 setting with the Pokédex. The link `?bosses&unreleased` opens this mode.
 
 The rainbow candy in the lower right marks the catch XL booster. A small
-**P** on the candy means the boost is projected. Select the counter to see
-its name, percentage and **XL** or **XL (P)**.
+clock on the candy means the boost is projected. Select the counter to see
+its name, percentage and **XL** or **XL (Projected)**.
 
 All six percentages compare damage with the best non-Mega, including
 Shadows. At 95% or higher, a mint burst, mint percentage and two upward

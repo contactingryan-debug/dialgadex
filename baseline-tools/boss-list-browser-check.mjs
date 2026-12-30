@@ -378,13 +378,17 @@ try {
             const {x,y,width,height} = button.getBoundingClientRect();
             const badge = button.querySelector('.party-xl');
             const candy = badge?.querySelector('img')?.getBoundingClientRect();
+            const clock = badge?.querySelector('.xl-clock')?.getBoundingClientRect();
             const mark = button.querySelector('.strength-mark');
             const slot = button.parentElement;
             const accent = getComputedStyle(slot, '::after');
             return {x,y,width,height, xl:!!badge?.offsetWidth, mega:!!button.querySelector('.mega-mark')?.offsetWidth,
                 candy:!!candy && candy.width >= 14 && candy.height >= 14 && candy.right <= x + width
                     && candy.bottom <= y + height && candy.left > x + width / 2 && candy.top >= y + height / 2,
-                badge:badge?.textContent,
+                badge:badge?.textContent, projected:button.ariaLabel.endsWith('XL (' + AuditText('projected') + ')'),
+                clock:!!clock, clockFits:clock && candy && clock.width >= 11 && clock.height === clock.width
+                    && clock.top < candy.top && clock.bottom > candy.top && clock.left < candy.right
+                    && clock.left >= candy.left && clock.right <= x + width && clock.top >= y + 16,
                 percent:mark?.offsetWidth && mark.textContent, label:button.getAttribute('aria-label'),
                 strong:slot.classList.contains('party-strong'),
                 chevrons:accent.content !== 'none' && parseFloat(accent.height) >= 9 && parseFloat(accent.width) < width / 3,
@@ -400,8 +404,10 @@ try {
         assert.equal(cells.filter(cell=>cell.xl).length,expectXL ? 1 : 0);
         assert(cells.every(cell => cell.mega === cell.xl && cell.xl === cell.label.includes('· XL')),
             'The Mega symbol and XL badge must follow the booster.');
-        assert(cells.every(cell => cell.candy === cell.xl && (!cell.xl || cell.badge === (cell.label.includes('XL (P)') ? 'P' : ''))),
-            'Use a candy in the lower right corner of the XL booster and keep projected boosts visibly marked.');
+        assert(cells.every(cell => cell.candy === cell.xl && !cell.badge),
+            'Use a candy in the lower right corner of the XL booster without letter badges.');
+        assert(cells.every(cell => cell.clock === cell.projected && (!cell.clock || cell.clockFits)),
+            'Only projected boosts get a clock overlapping the candy and clear of the strength emblem.');
         assert(cells.some(cell => cell.percent === '100%' && !cell.xl), 'Show the best non-Mega as 100%.');
         assert(cells.every(cell => /^\d+([.,]\d+)?%$/.test(cell.percent) && cell.label.includes(cell.percent)),
             'Show each of the six percentages before and after selecting the counter.');

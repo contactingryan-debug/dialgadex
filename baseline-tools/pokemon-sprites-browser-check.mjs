@@ -155,9 +155,21 @@ try {
     const party = page.locator('#boss-party[aria-busy="false"]');
     await party.locator('button').first().waitFor();
     await party.getByText('XL', {exact:true}).waitFor({timeout:5000});
+    assert.equal(await party.locator('.xl-clock').count(), 0);
     assert.equal(await party.locator('.party-name:visible').count(), 6);
     assert(await party.locator('.party-name').evaluateAll(names => names.every(name =>
         name.textContent && name.closest('button').getAttribute('aria-label').startsWith(name.textContent))));
+    // A missing candy image must leave the clock and the accessible projection label intact.
+    await page.evaluate(() => {
+        const boss = {...$('.boss-entry[data-key="150/Mega"]').data('boss'), _catchXLProjected:true};
+        const roster = GetCalculationPokemon(true);
+        const mega = roster.find(p => p.id === 150 && p.form === 'MegaY');
+        PrepareRaidParty('boss', boss)([mega], roster, true);
+    });
+    await party.getByText('XL', {exact:true}).waitFor({timeout:5000});
+    assert(await party.locator('.party-xl .xl-clock').isVisible());
+    await party.getByRole('button', {name:/XL \(Projected\)$/}).click();
+    assert.match(await page.locator('#boss-party-status').innerText(), /XL \(Projected\)$/);
     assert.deepEqual(errors, []);
     console.log('Pokédex, counters, costumes, motion changes, shiny toggles and unavailable artwork passed.');
 } finally {

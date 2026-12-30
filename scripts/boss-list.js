@@ -313,7 +313,7 @@ function PrepareRaidParty(prefix, boss, onResize) {
                 status.text(GetRaidCatchEncounter(boss, roster).status === 'unknown' ? XLText('unknown') : BossListText('no-xl'));
             party.forEach((counter, i) => {
                 const xl = IsMegaPrimalUltraForm(counter);
-                const badge = counter.projected ? 'XL (P)' : 'XL';
+                const badge = counter.projected ? 'XL (' + AuditText('projected') + ')' : 'XL';
                 const percent = BossPartyPercent(counter);
                 const name = RaidLeaderboardName(counter).text();
                 const detail = [percent, xl && badge].filter(Boolean).join(' · ');
@@ -325,8 +325,14 @@ function PrepareRaidParty(prefix, boss, onResize) {
                 button.append($('<span class="party-name" aria-hidden="true"></span>').text(name));
                 if (xl) {
                     const candy = $('<span class="party-xl" aria-hidden="true"></span>');
-                    candy.append($('<img alt="" src="imgs/rare-candy-xl.svg">').one('error', () => candy.text(badge)));
-                    if (counter.projected) candy.append('<b>P</b>');
+                    candy.append($('<img alt="" src="imgs/rare-candy-xl.svg">').one('error', function() {
+                        this.replaceWith('XL');
+                    }));
+                    if (counter.projected) candy.append(
+                        '<svg class="xl-clock" viewBox="0 0 16 16" fill="#fffaff" stroke="#32194e">' +
+                        '<circle cx="8" cy="8" r="7.25" stroke-width="1.5"/>' +
+                        '<path d="M8 3.6V8l3.2 1.9" fill="none" stroke-width="2" stroke-linecap="round"/>' +
+                        '</svg>');
                     button.append('<span class="mega-mark" aria-hidden="true"></span>', candy);
                 }
                 if (percent) button.append($('<span class="strength-mark" aria-hidden="true"></span>').text(percent));
