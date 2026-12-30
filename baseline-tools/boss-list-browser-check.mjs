@@ -208,6 +208,20 @@ try {
     await page.evaluate(async()=>{const image=new Image();image.src=ICONS_URL;await image.decode();});
     const popup=page.locator('#boss-preview');
     const title=popup.locator('#boss-preview-name');
+    async function checkBossTypes(card, labels) {
+        const types = card.locator('#boss-preview-types');
+        assert.deepEqual(await types.getByRole('img').evaluateAll(icons =>
+            icons.map(icon => icon.getAttribute('aria-label'))), labels);
+        assert.equal((await types.innerText()).trim(), '', 'Only the icons should follow the name.');
+        assert.equal(await types.locator('img').count(), labels.length);
+        assert(await types.evaluate(group => {
+            const heading = document.getElementById('boss-preview-name').getBoundingClientRect();
+            const icons = group.getBoundingClientRect();
+            return icons.left >= heading.right && icons.top < heading.bottom && icons.bottom > heading.top
+                && icons.right <= document.getElementById('boss-preview-close').getBoundingClientRect().left
+                && group.scrollWidth <= group.clientWidth;
+        }), 'Keep the icons beside the name and clear of the close button.');
+    }
     const image=popup.locator('.boss-popup-image');
     assert.equal(await image.count(),0,'Previews should load when a boss is selected.');
     assert.equal(await page.locator('.boss-roster img').count(),0,'Only the popup should load individual previews.');
@@ -228,7 +242,7 @@ try {
     await mewtwoX.hover();
     await popup.waitFor({timeout:3000});
     assert.equal(await title.textContent(),'Mega Mewtwo X');
-    assert.deepEqual(await popup.locator('#boss-preview-types span').allTextContents(), ['Psychic','Fighting']);
+    await checkBossTypes(popup, ['Psychic','Fighting']);
     assert.equal(await popup.locator('#boss-weaknesses').innerText(),'Weak to Flying · Ghost · Fairy');
     assert.equal(await popup.locator('#boss-view-dex').getAttribute('href'),'?p=150&f=Mega');
     assert.equal(await popup.locator('#boss-view-counters').getAttribute('href'),'?p=150&f=Mega#counters');
@@ -290,7 +304,7 @@ try {
     await mewtwoY.hover();
     await popup.waitFor();
     assert.equal(await title.textContent(),'Mega Mewtwo Y');
-    assert.deepEqual(await popup.locator('#boss-preview-types span').allTextContents(), ['Psychic']);
+    await checkBossTypes(popup, ['Psychic']);
     await popup.locator('#boss-view-counters').click();
     await page.waitForFunction(()=>document.activeElement.id==='counters',null,{timeout:60000});
     assert.equal(new URL(page.url()).hash,'#counters');
@@ -710,7 +724,7 @@ try {
     await preview.waitFor();
     await previewFits(touchBoss);
     assert.match(await preview.locator('h2').innerText(),/Enamorus.*Avatar/);
-    assert.deepEqual(await preview.locator('#boss-preview-types span').allTextContents(), ['Hada','Volador']);
+    await checkBossTypes(preview, ['Hada','Volador']);
     assert.match(await preview.locator('#boss-weaknesses').innerText(),/Eléctrico.*Hielo/);
     assert(new URL(touch.url()).searchParams.has('bosses'),'The first tap previews the boss.');
     await jump.waitFor();
@@ -729,7 +743,7 @@ try {
     await entry('493/Fire').tap();
     await previewFits(entry('493/Fire'));
     assert.match(await preview.locator('h2').innerText(),/Arceus.*Fuego/);
-    assert.deepEqual(await preview.locator('#boss-preview-types span').allTextContents(), ['Fuego']);
+    await checkBossTypes(preview, ['Fuego']);
     await preview.locator('#boss-preview-close').tap();
     await touch.setViewportSize({width:320,height:520});
     await preview.waitFor({state:'hidden'});
@@ -763,7 +777,8 @@ try {
     await y.tap();
     await previewFits(y);
     assert.match(await preview.locator('h2').innerText(),/Mewtwo Y/);
-    assert.equal(await preview.locator('img').count(),1);
+    assert.equal(await preview.locator('#boss-preview-art img').count(),1);
+    await checkBossTypes(preview, ['Psíquico']);
     await preview.locator('#boss-view-counters').tap();
     await touch.waitForFunction(()=>document.activeElement.id==='counters',null,{timeout:60000});
     const counterURL=new URL(touch.url());

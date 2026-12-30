@@ -239,6 +239,27 @@ const BW_SHINY_STILLS = new Set(['675', '679', '687', '10013', '10014', '10015']
 const spriteMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 spriteMotion?.addEventListener('change', () => $('.pokemon-sprite').trigger('spriteMotionChange'));
 
+// Use the battle form's own types. Reserve the icon space across both hosts.
+function BuildPokemonTypeBadge(type, {iconOnly = false} = {}) {
+    const name = TranslatedTypeName(type);
+    const badge = $('<span class="pokemon-type">').attr('data-type', type);
+    if (iconOnly) badge.attr({role:'img', 'aria-label':name, title:name});
+    else badge.text(name);
+
+    const file = 'Images/Types/POKEMON_TYPE_' + type.toUpperCase() + '.png';
+    const revision = 'db10df75d6f6f92018d9786af0aecc238fecc4ef';
+    const image = new Image();
+    image.alt = '';
+    image.referrerPolicy = 'no-referrer';
+    image.onerror = () => {
+        // Keep a type-colored marker and the localized name if both hosts fail.
+        image.onerror = () => image.remove();
+        image.src = 'https://cdn.jsdelivr.net/gh/PokeMiners/pogo_assets@' + revision + '/' + file;
+    };
+    image.src = 'https://raw.githubusercontent.com/PokeMiners/pogo_assets/' + revision + '/' + file;
+    return badge.prepend($('<i aria-hidden="true">').append(image));
+}
+
 function PokemonSpriteKey(id, form) {
     const forms = BW_FORMS[id];
     if (forms && Object.hasOwn(forms, form)) return forms[form];

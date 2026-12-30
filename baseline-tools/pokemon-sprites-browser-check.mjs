@@ -27,6 +27,15 @@ try {
     };
     await go('?p=6&f=Mega');
     await art('/black-white/animated/10034.gif');
+    const badges = page.locator('#pokedex .profile-details .pokemon-type');
+    assert.deepEqual(await badges.allTextContents(), ['Fire', 'Dragon']);
+    assert.deepEqual(await badges.locator('img').evaluateAll(images =>
+        images.map(img => [img.alt, img.src.split('/').pop()])), [
+        ['', 'POKEMON_TYPE_FIRE.png'], ['', 'POKEMON_TYPE_DRAGON.png'],
+    ]);
+    assert(await badges.evaluateAll(tags => new Set(tags.map(tag =>
+        getComputedStyle(tag).backgroundColor)).size === 2), 'Tint each badge by battle type.');
+    assert.equal(await page.locator('#pokedex-navigation .pokemon-type').count(), 0);
     assert.match(await selected.getAttribute('aria-label'), /Mega Charizard X/);
     await selected.press('Space');
     await art('/black-white/animated/shiny/10034.gif');

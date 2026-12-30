@@ -70,7 +70,7 @@ function GetRaidLeaderboardSnapshot(includeMegas = GetRaidLeaderboardIncludeMega
     }};
 }
 
-const RAID_WORKER_URL = 'scripts/raid-leaderboard-worker.js?v=b5e4f85db685';
+const RAID_WORKER_URL = 'scripts/raid-leaderboard-worker.js?v=def465a8cdac';
 
 async function RaidFingerprint(value) {
     const bytes = new TextEncoder().encode(JSON.stringify(value, (key, item) =>

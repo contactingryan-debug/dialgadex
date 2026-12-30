@@ -288,9 +288,11 @@
 #boss-preview-art .boss-sprite { scale:1.4; }
 #boss-preview-art:has(img:not([hidden])) .boss-sprite { display:none; }
 #boss-preview-art img { width:58px; height:58px; margin:0; object-fit:contain; }
-#boss-preview-name { margin:0; font-size:1.1rem; line-height:1.25; text-align:left; }
-#boss-preview-types { margin:.2rem 0 0; }
-#boss-preview-types span { font-size:.72rem; padding:.15em .5em; background:var(--col-widget); }
+.boss-preview-details { flex:1; min-width:0; }
+.boss-preview-heading { display:flex; align-items:center; gap:.35rem; }
+#boss-preview-name { min-width:0; margin:0; font-size:1.1rem; line-height:1.25; text-align:left; text-wrap:balance; }
+#boss-preview-types { display:flex; flex:none; gap:3px; }
+#boss-preview-types i { width:18px; height:18px; }
 #boss-weaknesses { margin:.2rem 0 0; font-size:.77rem; color:var(--col-text-midkey); }
 #boss-preview-close {
     display:grid;
@@ -337,6 +339,7 @@
 @media (max-width:360px) {
     #boss-preview { padding-inline:.65rem; }
     .boss-preview-info { gap:.45rem; }
+    #boss-preview-types i { width:16px; height:16px; }
     #boss-view-counters svg { display:none; }
     #boss-jump-bar:not([hidden]) { gap:.35rem; padding-inline:.5rem; }
 }

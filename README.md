@@ -130,6 +130,12 @@ The Pokédex, raid previews and counters use front sprites from the
 Select a Pokédex sprite to toggle shiny colors. Reduced motion uses stills.
 Search, lists and raid grids keep compact, static icons.
 
+Pokédex profiles pair a [Pokémon GO type icon](https://github.com/PokeMiners/pogo_assets/tree/db10df75d6f6f92018d9786af0aecc238fecc4ef/Images/Types)
+with each localized type name in a tinted badge. Raid previews put just the
+icons beside the boss name, with localized names available on hover and to
+screen readers. Both use the selected form's battle types. If the images
+cannot load from GitHub or jsDelivr, colored markers keep their place.
+
 The [form map](scripts/pokemon-sprites.js) uses the same species and form keys
 as the battle data. It covers 1,388 forms with 1,381 distinct animations.
 The two tea stamps are underneath the Pokémon. Artisan Poltchageist and

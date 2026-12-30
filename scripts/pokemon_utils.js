@@ -292,8 +292,7 @@ function GetPokemonContainer(pokemon_id, is_selected, form = "Normal", {profile 
     const types = poke_obj !== undefined ? poke_obj.types : [];
     const pokemon_types_div = $("<div class=pokemon-types></div>");
     for (const type of types) {
-        if (profile) pokemon_types_div.append($('<span>').text(TranslatedTypeName(type))
-            .prepend($('<i aria-hidden="true">').addClass('bg-' + type)));
+        if (profile) pokemon_types_div.append(BuildPokemonTypeBadge(type));
         else pokemon_types_div.append($("<img>").attr({src: `imgs/types/${type.toLowerCase()}.gif`, alt: type}));
     }
     details.append(pokemon_types_div);

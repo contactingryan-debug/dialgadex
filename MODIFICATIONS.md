@@ -581,3 +581,9 @@ The calculation formulas and upstream data sources are unchanged.
   boss preview. Keep the original boss links, raid pools and scoring.
 - Keep long navigation labels beside their icons to preserve the selected
   row on narrow screens when returning from the Pokédex.
+
+## December 29, 2026 — Pokédex and raid types
+
+- Show the selected form’s battle types in tinted Pokédex badges with GO icons.
+- Place the icons beside the raid boss name and keep weaknesses directly below.
+  Preserve localized type names for assistive technology.

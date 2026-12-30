@@ -291,9 +291,7 @@ function ShowBossPreview(entry, {restoreTop, hover = false} = {}) {
         .map(([type]) => TranslatedTypeName(type));
     $('#boss-preview-name').text(title);
     const badges = $('#boss-preview-types').attr('aria-label', GetTranslation('terms.type')).empty();
-    for (const type of types)
-        badges.append($('<span>').text(TranslatedTypeName(type))
-            .prepend($('<i aria-hidden="true">').addClass('bg-' + type)));
+    for (const type of types) badges.append(BuildPokemonTypeBadge(type, {iconOnly:true}));
     $('#boss-weaknesses').text(weak.length ? BossListText('weak', {types:weak.join(' · ')}) : '');
     $('#boss-preview-close').attr('aria-label', BossListText('close'));
     const art = $('#boss-preview-art').empty();
