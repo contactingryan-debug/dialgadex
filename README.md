@@ -224,11 +224,13 @@ Special follows [Serebii’s Pokémon categories](https://www.serebii.net/pokemo
 The icons represent Legendary, Sub-Legendary, Mythical and Ultra Beasts.
 The selected icon and name share a rounded highlight on the roster background.
 The other categories show just their icons. The raised tab slides between
-eggs, and the rounded highlight slides between Special categories. The roster
-updates immediately. Both rows switch instantly with reduced motion or
-forced colors. The Walking Wake tab appears
-when at least one Paradox form qualifies for the roster. An old link to an
-empty Paradox category opens Legendary. Koraidon and Miraidon appear once
+eggs, and the rounded highlight slides between Special categories. The
+bosses crossfade as the card adjusts to the new roster's height. Only the
+new bosses respond to taps or keyboard focus during the transition.
+Reduced motion and forced colors switch both the tabs and roster instantly.
+The Walking Wake tab appears when at least one Paradox form qualifies for
+the roster. An old link to an empty Paradox category opens Legendary.
+Koraidon and Miraidon appear once
 under Legendary. See the [icon sources](imgs/raids/README.md#category-icons).
 [Type: Null](https://www.pokemongo.com/news/type-null-and-silvally) is the announced five-star boss. All 18 Silvally forms are excluded from current and projected boss pools.
 

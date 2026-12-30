@@ -552,7 +552,7 @@ function SwitchBossTab(tab) {
     const pieces = [...row.querySelectorAll(eggs ? '.boss-egg, .boss-egg-base' : '.boss-category-icon')];
     const from = animate && positions([current, ...pieces]);
     for (const animation of row.getAnimations?.({subtree:true}) || []) animation.cancel();
-    SelectBossListTier();
+    SwitchBossRoster(animate);
     if (!from) return;
 
     // Let flex lay out the new name first. Only the artwork moves, never the hit targets.
@@ -576,6 +576,62 @@ function SwitchBossTab(tab) {
     const fade = eggs ? {delay:135, duration:95} : {delay:105, duration:115};
     tab.querySelector(eggs ? '.boss-egg-label' : '.boss-category-label').animate([{opacity:0}, {opacity:1}],
         {...fade, easing:'ease-out', fill:'backwards'});
+}
+
+// Keep a visual copy of the departing grid without duplicating links or tab panels.
+function BossRosterArtwork(roster) {
+    const layer = document.createElement('div');
+    layer.className = 'boss-roster-exit';
+    layer.inert = true;
+    layer.setAttribute('aria-hidden', 'true');
+    const grid = roster.firstElementChild.cloneNode(true);
+    for (const link of grid.querySelectorAll('.boss-entry')) {
+        link.parentElement.dataset.availability = link.dataset.availability;
+        link.replaceWith(...link.children);
+    }
+    layer.append(grid);
+    return layer;
+}
+
+function SwitchBossRoster(animate) {
+    const groups = document.getElementById('boss-list-groups');
+    const active = () => groups.querySelector('.boss-tier-group:not([hidden]) .boss-tier-rosters:not([hidden])');
+    const previous = active();
+    const leaving = groups.querySelector('.boss-roster-exit');
+    const bounds = animate && groups.getBoundingClientRect();
+    const top = animate && previous.getBoundingClientRect().top - bounds.top;
+    const appearing = previous.getAnimations?.()[0] || previous.parentElement.getAnimations?.()[0];
+    const opacity = appearing ? Number(getComputedStyle(appearing.effect.target).opacity) : 1;
+    // Redirect the incoming fade while it is faint. Repeated taps must not restart it at zero.
+    const retain = animate && leaving && opacity < .5;
+    const elapsed = retain ? appearing.currentTime : 0;
+    if (!retain) leaving?.remove();
+    // Keep scrollY from being clamped while we measure a much shorter list.
+    if (animate) groups.style.height = bounds.height + 'px';
+    appearing?.cancel();
+    for (const animation of groups.getAnimations?.() || []) animation.cancel();
+    SelectBossListTier();
+    if (!animate) return;
+
+    const next = active();
+    const height = next.parentElement.getBoundingClientRect().height;
+    groups.style.height = '';
+    if (height !== bounds.height) {
+        groups.animate([{height:bounds.height + 'px'}, {height:height + 'px'}],
+            {duration:220, easing:'cubic-bezier(.35,0,.2,1)'});
+    }
+    if (!retain && opacity) {
+        const layer = BossRosterArtwork(previous);
+        layer.style.top = top + 'px';
+        groups.append(layer);
+        const fade = layer.animate([{opacity}, {opacity:0}], {duration:105, easing:'ease-in-out', fill:'forwards'});
+        fade.onfinish = fade.oncancel = () => layer.remove();
+    }
+    // Bring the Special controls in with the grid, but keep them steady between subcategories.
+    const target = next.parentElement === previous.parentElement ? next : next.parentElement;
+    const fade = target.animate([{opacity:0}, {opacity:1}],
+        {duration:165, delay:30, easing:'cubic-bezier(.35,0,.2,1)', fill:'backwards'});
+    if (elapsed) fade.currentTime = elapsed;
 }
 
 function BindBossList() {

@@ -693,3 +693,10 @@ The calculation formulas and upstream data sources are unchanged.
 - Keep both moves and the catch note inside the viewport at either end
   of the ratings grid. Use the raid filter drawer’s keyboard and touch
   behavior for the expanded list.
+
+## December 29, 2026 — Raid boss transitions
+
+- Crossfade the bosses when switching eggs or Special categories. Ease the
+  card to its new height and let another selection redirect the fade.
+- Keep only the new roster interactive. Skip the animation with reduced
+  motion or forced colors.

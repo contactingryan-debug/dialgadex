@@ -60,39 +60,65 @@ try {
         // Seek the real motion synchronously so this check is independent of frame rate.
         await page.emulateMedia({reducedMotion:'no-preference'});
         const slide = await strip.evaluate((row, {destination, redirect, marker}) => {
-            for (const animation of row.getAnimations({subtree:true})) animation.finish();
+            const groups = document.getElementById('boss-list-groups');
+            const roster = () => groups.querySelector('.boss-tier-group:not([hidden]) .boss-tier-rosters:not([hidden])');
+            const card = row.closest('.boss-list-card');
+            const height = () => groups.getBoundingClientRect().height;
+            const opacity = el => el ? Number(getComputedStyle(el).opacity) * Number(getComputedStyle(el.parentElement).opacity) : 0;
+            for (const animation of card.getAnimations({subtree:true})) animation.finish();
             const center = el => {
                 const box = el.getBoundingClientRect();
                 return box.left + box.width / 2;
             };
             const selected = () => row.querySelector('[aria-selected="true"]');
             const from = center(selected());
+            const before = height();
+            const previous = roster();
             row.querySelector(destination).click();
             const highlight = selected().querySelector(marker);
             if (!highlight?.getAnimations().length) return null;
-            const animations = row.getAnimations({subtree:true});
+            const animations = card.getAnimations({subtree:true});
             const duration = Math.max(...animations.map(a => a.effect.getComputedTiming().endTime));
             const seek = fraction => {
                 for (const animation of animations) animation.currentTime = duration * fraction;
                 return center(highlight);
             };
             const start = seek(0);
+            const incoming = roster();
+            const outgoing = groups.querySelector('[inert]');
+            const initial = opacity(incoming);
+            const resized = Math.abs(before - height());
             const middle = seek(.35);
+            const fading = previous !== incoming && initial < opacity(incoming) && opacity(incoming) < 1
+                && outgoing?.querySelector('.boss-sprite') && opacity(outgoing) > 0 && opacity(outgoing) < 1
+                && !outgoing.querySelector('a, button, [id]') && getComputedStyle(outgoing).pointerEvents === 'none';
+            const first = incoming.querySelector('.boss-entry');
+            const box = first.getBoundingClientRect();
+            const tappable = first.contains(document.elementFromPoint(center(first), box.top + box.height / 2));
             const to = center(selected());
+            const scroll = scrollY;
+            const brightness = opacity(incoming) + opacity(outgoing);
             row.querySelector(redirect).click();
             const next = selected().querySelector(marker);
             const resumed = center(next);
-            for (const animation of row.getAnimations({subtree:true})) animation.finish();
-            return {from, start, middle, to, resumed, end:center(next), target:center(selected())};
+            const steady = scrollY === scroll && Math.abs(opacity(roster()) + opacity(groups.querySelector('[inert]')) - brightness) < .2;
+            for (const animation of card.getAnimations({subtree:true})) animation.finish();
+            return {from, start, middle, to, resumed, end:center(next), target:center(selected()),
+                fading, resized, tappable, steady, settled:opacity(roster())};
         }, {destination, redirect, marker});
         assert(slide, 'The highlight should slide to ' + destination);
+        assert(slide.fading, 'The previous bosses should fade out as the new roster fades in.');
+        assert(slide.resized < 1, 'Switching rosters must not snap the card to a different height.');
+        assert(slide.steady, 'A second choice should continue the fade without jumping or flashing.');
+        assert(slide.tappable && slide.settled === 1, 'Only the incoming bosses should receive taps and stay visible.');
         assert(Math.abs(slide.start - slide.from) < 1 && slide.start < slide.middle && slide.middle < slide.to);
         assert(Math.abs(slide.resumed - slide.middle) < 1 && Math.abs(slide.end - slide.target) < 1,
             'Another selection should continue from the current position and settle on the new tab.');
         await checkRedirect();
+        await page.locator('#boss-list-groups [inert]').waitFor({state:'detached'});
         await page.emulateMedia({reducedMotion:'reduce'});
         await strip.locator(restore).evaluate(tab => tab.click());
-        assert.equal(await strip.evaluate(row => row.getAnimations({subtree:true}).length), 0);
+        assert.equal(await strip.evaluate(row => row.closest('.boss-list-card').getAnimations({subtree:true}).length), 0);
         await page.emulateMedia({reducedMotion:'no-preference'});
     }
     const roster = (target = page) => target.locator('.boss-tier-rosters:visible');
