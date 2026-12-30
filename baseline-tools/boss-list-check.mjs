@@ -267,14 +267,14 @@ test('party highlights use the best non-Mega, including Shadows, even when a Meg
     assert.deepEqual(json('SelectBossParty([],roster,boss,4,false)'), []);
 });
 
-test('compact percentages respect the locale and never round a near miss up to a cutoff', () => {
+test('party percentages round directly to whole numbers without changing highlights', () => {
     const {evaluate,json} = fixture(false);
     evaluate(`let currentLocale = 'en';
         const percent = ratio => BossPartyPercent({ratio, strong:RaidAttackerPointValue(ratio) > 0});`);
-    assert.deepEqual(json('[null, .9495882, .94999, .95, .9676, .9996, 1, 1.216].map(percent)'),
-        ['', '94.96%', '94.99%', '95%', '96.8%', '99.96%', '100%', '121.6%']);
+    assert.deepEqual(json('[null, .9449, .945, .9495882, .95, .9676, .9996, 1, 1.216].map(percent)'),
+        ['', '94%', '95%', '95%', '95%', '97%', '100%', '100%', '122%']);
     evaluate("currentLocale = 'fr'");
-    assert.equal(evaluate('percent(.9058)'), '90,6%');
+    assert.equal(evaluate('percent(.9058)'), '91%');
 });
 
 test('weaknesses follow the first matching charged move in the full attacker list', () => {

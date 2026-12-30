@@ -409,9 +409,9 @@ try {
         assert(cells.every(cell => cell.clock === cell.projected && (!cell.clock || cell.clockFits)),
             'Only projected boosts get a clock overlapping the candy and clear of the strength emblem.');
         assert(cells.some(cell => cell.percent === '100%' && !cell.xl), 'Show the best non-Mega as 100%.');
-        assert(cells.every(cell => /^\d+([.,]\d+)?%$/.test(cell.percent) && cell.label.includes(cell.percent)),
+        assert(cells.every(cell => /^\d+%$/.test(cell.percent) && cell.label.includes(cell.percent)),
             'Show each of the six percentages before and after selecting the counter.');
-        assert(cells.every(cell => cell.strong === (parseFloat(cell.percent.replace(',', '.')) >= 95)
+        assert(cells.every(cell => (cell.percent === '95%' || cell.strong === (parseInt(cell.percent, 10) > 95))
             && cell.chevrons === cell.strong && cell.regular === !cell.strong && cell.aura === (cell.strong || cell.mega)),
             'Show the strength emblem and mint percentage at 95%, preserving the Mega aura at every rating.');
     }

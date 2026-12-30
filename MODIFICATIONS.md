@@ -719,3 +719,9 @@ The calculation formulas and upstream data sources are unchanged.
 - Replace the P on projected Candy XL boosts with a clock in raid previews
   and the Pokédex party. Spell out “Projected” in the selected counter’s
   details and screen reader label. Keep the clock if the candy fails to load.
+
+## December 29, 2026 — Raid party percentages
+
+- Round all six damage percentages to whole numbers in raid previews and
+  the Pokédex party, including selected counter details. Keep the original
+  ratings for sorting and the 95% highlight.

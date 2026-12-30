@@ -242,11 +242,7 @@ function SelectBossParty(counters, roster, boss, level, unreleased) {
 
 function BossPartyPercent(counter) {
     if (!Number.isFinite(counter.ratio)) return '';
-    // Show an extra digit if normal rounding would turn a near miss into a highlight or a tie.
-    let percent = Math.round(counter.ratio * 1000) / 10;
-    if ((percent === 95 && !counter.strong) || (percent === 100 && counter.ratio < 1 - 1e-9))
-        percent = Math.min(percent - .01, Math.round(counter.ratio * 10000) / 100);
-    return percent.toLocaleString(currentLocale) + '%';
+    return Math.round(counter.ratio * 100).toLocaleString(currentLocale) + '%';
 }
 
 // GetStrongestVersus returns ascending ratings. The first charged move of each

@@ -283,7 +283,8 @@ All six percentages compare damage with the best non-Mega, including
 Shadows. At 95% or higher, a mint burst, mint percentage and two upward
 chevrons highlight strong attackers. Megas keep their blue and pink aura
 and earn the same chevrons and mint percentage at 95%. A Mega can exceed
-100%. The cutoff uses the unrounded rating.
+100%. Percentages display as whole numbers. The cutoff uses the unrounded
+rating, so a value just below 95% can display as 95% in regular text.
 
 On a Pokémon’s page, **Movesets & filters** expands the full ratings grid,
 catch details and XL controls. Links ending in `#counters` open this section
