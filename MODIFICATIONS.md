@@ -735,3 +735,10 @@ The calculation formulas and upstream data sources are unchanged.
   their accessible labels.
 - Open the selected counter’s Pokédex form on a second tap. Back returns
   to the original boss preview on touch devices.
+
+## December 30, 2026 — Mega Glalie
+
+- Include Super Max and Ice Beam+ in current rankings and the backup roster.
+  Keep Mega Glalie’s regular Mega raid profile.
+- Check the exact extra attack added to a released Mega after the official
+  start against the Game Master and announcement. Warn when proof is missing.

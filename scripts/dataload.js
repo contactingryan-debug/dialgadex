@@ -13,7 +13,7 @@ let jb_source_pkm, jb_source_spec, jb_source_cm, jb_audit_manifest, jb_plus_pred
 let jb_catch_profiles;
 let jb_future_moves = [];
 const CATCH_XL_URL = 'data/catch-xl-profiles.json?v=ebb12b28669b';
-const PLUS_PREDICTIONS_URL = 'data/plus-move-projections.json?v=020149956aa7';
+const PLUS_PREDICTIONS_URL = 'data/plus-move-projections.json?v=0f7bb909a04c';
 const AUDIT_MANIFEST_URL = 'data/audit-overrides.json?v=167a805640b0';
 
 // The refresh job publishes one complete, checked battle dataset beside both boards.
@@ -96,6 +96,17 @@ function StageFallbackReleases(roster, announced, charged) {
             if (p[field]) p[field] = p[field].filter(name => !held.has(normalize(name)));
         }
     }
+    // The pinned backup predates the verified Dec 22 unlock. Supply the
+    // reviewed raid definition only to the existing regular Mega boss.
+    // https://github.com/pvpoke/pvpoke/commit/0af1aa7832c1ac5b26343037ade2a4fbe7194fbb
+    const glalie = roster.find(p => p.id === 362 && p.form === 'Mega' && p.name === 'Mega Glalie');
+    if (glalie?.released && retained.some(m => m.id === 39 && m.name === 'Ice Beam' && m.type === 'Ice') &&
+            !retained.some(m => m.id === 2000362)) {
+        glalie.super_max_released = true;
+        glalie.temp_cm = ['Ice Beam+'];
+        retained.push({id:2000362, name:'Ice Beam+', type:'Ice', mega_temp:true, power:170, energy_delta:-100,
+            duration:3500, damage_window_start:1500, damage_window_end:3000});
+    }
     return retained.concat(moves.map(m => ({...m, _unreleased: true})));
 }
 
@@ -139,8 +150,13 @@ function ValidReleaseReview(row) {
     if (row.evidence === 'Pokémon GO')
         return /^https:\/\/www\.pokemongo\.com\/en\/news\/[a-z0-9_-]{1,128}$/.test(row.source)
             && !row.source.endsWith('/' + row.slug) && Date.parse(row.observedAt) > Date.parse(row.since);
-    if (row.evidence === 'PvPoke')
-        return row.kind === 'form' && /^https:\/\/github\.com\/pvpoke\/pvpoke\/commit\/[a-f0-9]{40}$/.test(row.source);
+    if (row.evidence === 'PvPoke') {
+        if (!/^https:\/\/github\.com\/pvpoke\/pvpoke\/commit\/[a-f0-9]{40}$/.test(row.source)) return false;
+        if (row.kind === 'form') return !row.move;
+        return row.kind === 'mega' && /^\d+\/Mega[YZ]?$/.test(row.key) &&
+            row.move.endsWith('+') && typeof row.type === 'string' && !!row.type &&
+            [row.move.slice(0,-1), row.move.slice(0,-1) + ' ' + row.type].includes(row.baseMove);
+    }
     return row.evidence === 'DialgaDex' &&
         /^https:\/\/github\.com\/mgrann03\/pokemon-resources\/blob\/[a-f0-9]{40}\/pogo_pkm\.min\.json$/.test(row.source);
 }

@@ -68,3 +68,39 @@ test('a simple Normal species requires one exact record on both sides of a relea
         {...candidate,key:'746/Normal',name:'Wishiwashi'}]),[]);
     assert.equal(calls.length,0);
 });
+
+const unlock = {kind:'mega', key:'362/Mega', name:'Mega Glalie', move:'Ice Beam+',baseMove:'Ice Beam',
+    type:'Ice', since:debut.since};
+const glalie = {dex:362, speciesId:'glalie_mega',speciesName:'Glalie (Mega)',released:true,tags:['mega']};
+const ice = {...glalie,tags:['mega','supermega'],extraChargedMoves:['ICE_BEAM_PLUS']};
+
+test('an existing Mega can gain an exact Plus assignment after start without a form release change', async () => {
+    const {run,calls} = fixture([ice],[ice],[glalie]);
+    assert.deepEqual(await run([unlock,{...unlock,kind:'raid'},{...unlock,kind:'move'}]), [
+        {key:'362/Mega',move:'Ice Beam+',since:'2027-01-09T12:00:00.000Z',
+            source:'https://github.com/pvpoke/pvpoke/commit/'+'b'.repeat(40)}]);
+    assert.ok(calls.slice(1).every(c=>!c.headers));
+});
+
+test('neither a tag, a ranking, nor a preloaded, ambiguous or wrong special is proof', async () => {
+    for (const after of [glalie,{...ice,released:false},{...ice,tags:['mega']},
+        {...ice,extraChargedMoves:['ICE_BEAM']},{...ice,extraChargedMoves:['OTHER_PLUS']},
+        {...ice,extraChargedMoves:['ICE_BEAM_PLUS','OTHER_PLUS']},{...ice,speciesId:'glalie'},
+        {...ice,speciesName:'Glalie'},{...ice,dex:361},{...ice,extraChargedMoves:'ICE_BEAM_PLUS'}])
+        assert.deepEqual(await fixture([after],[glalie]).run([unlock]),[]);
+    for (const rows of [[[ice],[ice]],[[ice,ice],[glalie]],[[ice],[]],[[ice],[ice],[ice],[glalie]],
+        [[glalie],[ice],[glalie]],[[ice],[{...glalie,extraChargedMoves:['ICE_BEAM_PLUS']}]]])
+        assert.deepEqual(await fixture(...rows).run([unlock]),[]);
+    const {calls,run} = fixture([ice],[glalie]);
+    assert.deepEqual(await run([{...unlock,since:'2027-02-01'}, {...unlock,key:'362/MegaY'}]),[]);
+    assert.equal(calls.length,0);
+});
+
+test('the typed parent and the released form must match even if the form was preloaded',async()=>{
+    const row = {...mega,tags:['mega','supermega']};
+    const c = {...debut,kind:'mega',move:'Weather Ball+',baseMove:'Weather Ball Ice',type:'Ice'};
+    for (const id of ['WEATHER_BALL_ICE_PLUS','WEATHER_BALL_PLUS','WEATHER_BALL_FIRE_PLUS']) {
+        const result = await fixture([{...row,extraChargedMoves:[id]}],[row]).run([c]);
+        assert.equal(result.length, id === 'WEATHER_BALL_FIRE_PLUS' ? 0 : 1);
+    }
+});

@@ -53,6 +53,11 @@ const fallback = fixture(121);
 // Replay an older backup that has never seen any of the staged definitions.
 for (const file of feeds.slice(2)) fallback[file] = fallback[file].filter(move => !move._unreleased);
 fallback[feeds[0]].find(p => p.id === 51 && p.form === 'Normal').stats.baseDefense = 134;
+// The pinned roster predates Glalie's Super Max unlock.
+const backupGlalie = fallback[feeds[0]].find(p => p.id === 362 && p.form === 'Mega');
+delete backupGlalie.super_max_released;
+delete backupGlalie.temp_cm;
+fallback[feeds[3]] = fallback[feeds[3]].filter(m => m.name !== 'Ice Beam+');
 const cases = [
     ['verified candidate', candidate, 'master', ordinary(payload.data).power],
     ['temporary outage', candidate, 'master', ordinary(payload.data).power],
@@ -125,6 +130,27 @@ try {
                 });
             });
             assert.deepEqual(pending,(payload.seasonRaids || []).map(e => [e.key,'announced',false]));
+        }
+        if (name === 'verified candidate' || name === 'missing primary') {
+            const glalie = await page.evaluate(() => {
+                const owner = p => p.id === 362 && p.form === 'Mega';
+                const p = GetCalculationPokemon(false).find(owner);
+                const special = FindChargedMove('Ice Beam+');
+                const profile = GetCatchXLBoostProfile(p);
+                const tier = GetRaidBosses().find(owner).raid_tier;
+                const levels = [1,2,3,4].map(level => {
+                    settings_supermega_level = level;
+                    return [GetAttackerLevel(p,50,false),GetAttackerLevel(p,50,true),Math.round(ProcessPower(special))];
+                });
+                return {tier, xl:profile.types, unlocked:HasSuperMaxUnlocked(p), levels,
+                    move:[special.power,special.duration,special.energy_delta],
+                    worker:GetRaidLeaderboardSnapshot(true).pokemon.find(owner).temp_cm,
+                    status:[false,true].map(f => GetPlusMoveProjectionInfo(GetCalculationPokemon(f).find(owner),f).status)};
+            });
+            const raid = kind === 'master' && payload.superMegaRaids?.find(r => r.key === '362/Mega' && r.status === 'confirmed');
+            assert.deepEqual(glalie, {tier:raid?.tier || 4,xl:['Ice'],unlocked:true,
+                levels:[[50,50,170],[50,50,187],[50,50,204],[52,52,221]],
+                move:[170,3500,-100],worker:['Ice Beam+'],status:['source','source']}, name);
         }
         if (name === 'pending move on one form') {
             assert.deepEqual(await page.evaluate(() => {

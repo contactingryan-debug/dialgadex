@@ -196,3 +196,15 @@ test('release reviews reject the original post as proof, unsafe links and scope 
             source:'https://github.com/pvpoke/pvpoke/commit/'+'a'.repeat(40)}])
         assert.throws(()=>packet({...live,...change}),/Invalid battle snapshot/);
 });
+
+test('PvPoke evidence is scoped to the Mega and its announced Plus attack', () => {
+    const live = {kind:'mega', slug:'debut', since:date, key:'362/Mega', name:'Mega Glalie',
+        move:'Ice Beam+', baseMove:'Ice Beam', type:'Ice', power:170,
+        status:'Live', evidence:'PvPoke', observedAt:checked,
+        source:'https://github.com/pvpoke/pvpoke/commit/'+'a'.repeat(40)};
+    const packet = change => pack({...sample(),releaseReviews:[{...live,...change}]});
+    assert.deepEqual(unpack(packet({})).releaseReviews,[live]);
+    for (const change of [{kind:'raid',raidTier:8},{key:'362/Normal'},{move:'Ice Beam'},
+        {baseMove:'Other'},{type:''},{source:live.source.slice(0,-1)}])
+        assert.throws(()=>packet(change),/Invalid battle snapshot/);
+});

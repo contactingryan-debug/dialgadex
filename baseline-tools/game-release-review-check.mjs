@@ -137,3 +137,74 @@ test('a repeat attack on every matching form can be ignored without choosing an 
     assert.equal(held.status,'Needs review');
     assert.equal(held.key,undefined);
 });
+
+test('a post-start Mega assignment on a released form unlocks the exact attack, never a raid', async () => {
+    const {records,data} = inputs();
+    const name = 'Mega Glalie', key = '362/Mega', slug = 'winter-holiday-2026';
+    const since = Date.parse('2026-12-21T20:00:00Z');
+    const specialMove = 'TEMP_EVOLUTION_MEGA_V0362_POKEMON_GLALIE';
+    const stats = {baseAttack:252,baseDefense:168,baseStamina:190};
+    const special = {movementId:specialMove,power:170,durationMs:3500,energyDelta:-100,
+        pokemonType:'POKEMON_TYPE_ICE',vfxName:'ice_beam'};
+    data[roster].push({...data[roster][0],id:362,name,form:'Mega',raid_tier:4,types:['Ice'],stats});
+    data[charged].push({...data[charged][0],id:39,name:'Ice Beam',type:'Ice'});
+    records.push({data:{templateId:'V0362_POKEMON_GLALIE',pokemonSettings:{pokemonId:'GLALIE',
+        tempEvoOverrides:[{tempEvoId:'TEMP_EVOLUTION_MEGA',stats,specialMove,typeOverride1:'POKEMON_TYPE_ICE'}]}}},
+        {data:{templateId:'V0039_MOVE_ICE_BEAM',moveSettings:{...special,movementId:'ICE_BEAM',power:95,energyDelta:-50}}},
+        {data:{templateId:'VM_MOVE_'+specialMove,moveSettings:special}});
+    const report = {key,move:'Ice Beam+',since:new Date(since+hour).toISOString(),
+        source:'https://github.com/pvpoke/pvpoke/commit/'+'a'.repeat(40)};
+    const rule = {id:362,form:'Mega',move:report.move,type:'Ice',baseMove:'Ice Beam',publishedPower:170};
+    const rules = {'plus-move-projections.json':{assignments:[rule]},'audit-overrides.json':{}};
+    async function check({flags=[report],status='matched',now=since+2*hour,previous}={}) {
+        const releases = {[slug]:{status}};
+        const reviews = await reviewAnnouncements({get:async()=>'', now, previous, records,data,releases,
+            proof:async()=>[],species:async()=>flags});
+        const mapped = mapGameMaster(records,data,rules,previous?.data,0,{now,releases,reviews});
+        const releaseReviews = finalizeReviews(reviews,mapped.data,[]).filter(r=>r.key===key);
+        const p = mapped.data[roster].find(p=>p.id===362);
+        assert.equal(p.raid_tier,4);
+        return {data:mapped.data,releaseReviews,owner:p};
+    }
+    for (const opts of [{flags:[]},{flags:[{...report,move:undefined}]},{flags:[{...report,move:'Other+'}]},
+        {status:'held'},{status:'unavailable'},{now:since-1},{flags:[{...report,since:new Date(since-1).toISOString()}]}])
+        assert.ok(!(await check(opts)).owner.temp_cm?.length);
+    special.power=204;
+    assert.ok(!(await check()).owner.temp_cm?.length);
+    special.power=170;
+    const live = await check();
+    assert.deepEqual(live.owner.temp_cm,['Ice Beam+']);
+    assert.equal(live.owner.super_max_released,true);
+    assert.equal(live.releaseReviews[0].evidence,'PvPoke');
+    assert.equal(live.releaseReviews[0].status,'Live');
+    assert.equal(live.data[charged].find(m=>m.name==='Ice Beam+').power,170);
+    const again = await check({previous:live,status:'unavailable',flags:[]});
+    assert.deepEqual(again.owner.temp_cm,['Ice Beam+']);
+    assert.equal(JSON.stringify(again.releaseReviews),JSON.stringify(live.releaseReviews));
+});
+
+test('a preloaded Mega needs a post-start Plus change and still needs separate raid proof', async () => {
+    const {records,data} = inputs();
+    const key = '478/Mega', slug = 'froslass-super-mega-raid-day-2027';
+    const specialMove = 'TEMP_EVOLUTION_MEGA_V0478_POKEMON_FROSLASS';
+    const stats = {baseAttack:289,baseDefense:190,baseStamina:172};
+    const special = {movementId:specialMove,power:125,durationMs:1500,energyDelta:-100,
+        pokemonType:'POKEMON_TYPE_ICE',vfxName:'weather_ball_ice'};
+    data[preview].push({...data[roster][0],id:478,name:'Mega Froslass',form:'Mega',released:false,types:['Ice'],stats});
+    data[charged].push({...data[charged][0],id:349,name:'Weather Ball Ice',type:'Ice'});
+    records.push({data:{templateId:'V0478_POKEMON_FROSLASS',pokemonSettings:{pokemonId:'FROSLASS',
+        tempEvoOverrides:[{tempEvoId:'TEMP_EVOLUTION_MEGA',stats,specialMove,typeOverride1:'POKEMON_TYPE_ICE'}]}}},
+        {data:{templateId:'V0349_MOVE_WEATHER_BALL_ICE',moveSettings:{...special,movementId:'WEATHER_BALL_ICE',power:55,energyDelta:-33}}},
+        {data:{templateId:'VM_MOVE_'+specialMove,moveSettings:special}});
+    const flag = {key,move:'Weather Ball+',since:new Date(start+hour).toISOString(),
+        source:'https://github.com/pvpoke/pvpoke/commit/'+'a'.repeat(40)};
+    const check = async (now,flags) => {
+        const reviews = await reviewAnnouncements({get:async()=>'',now,records,data,
+            releases:{[slug]:{status:'matched'}},proof:async()=>[],species:async()=>flags});
+        return reviews.filter(r => r.key===key && r.status==='Live').map(r=>r.kind).sort();
+    };
+    assert.deepEqual(await check(start-1,[flag]),[]);
+    assert.deepEqual(await check(start+2*hour,[]),[]);
+    assert.deepEqual(await check(start+2*hour,[{...flag,move:undefined}]),['form']);
+    assert.deepEqual(await check(start+2*hour,[flag]),['form','mega']);
+});

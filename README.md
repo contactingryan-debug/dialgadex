@@ -101,9 +101,9 @@ are scoped to individual forms, so identical move names can have different
 estimated powers. Aerodactyl's Rock Slide+ remains an explicitly unverified
 assignment hypothesis. No +move is invented for an unassigned form, and forecasts
 do not make placeholder learnsets eligible. Data Preview is needed only for
-forms absent from the current source roster. With the December 2 snapshot,
-this adds 67 assignments, including the announced Ice Beam+ (170) for Mega
-Glalie and Weather Ball+ (125) for Mega Froslass. The other 65 are estimates.
+forms absent from the current source roster. The December 30 battle data
+includes 22 current +moves. Unreleased adds the announced Weather Ball+ (125)
+for Mega Froslass and 65 estimates.
 
 The Mega Baxcalibur 3% projection is **331/221/244**. The stamina correction uses
 `round((50 + 1.75 × 115) × .97) = 244`, applying the adjustment before rounding.
@@ -443,9 +443,18 @@ availability or a change between the DialgaDex main roster before the event
 and a revision after the start. The change must match the form, raid tier or
 move assignment under review. For supported forms, a change from unreleased
 to released in [PvPoke's roster](https://github.com/pvpoke/pvpoke) can also
-confirm the form. PvPoke supplies no battle values, raid access or move
-assignments. A confirmed raid can establish that a form debuted. Each attack
-still needs its own evidence. Temporary boosts stay out of the calculations.
+confirm the form. For a Mega, the importer also checks adjacent roster
+revisions for the exact extra charged attack appearing after launch on the
+released form. This can corroborate a matching announcement and Game Master
+assignment even when the form was already available. A tag alone cannot
+unlock a move. PvPoke supplies no battle values or raid access. Missing
+corroboration leaves the attack pending and raises a refresh warning.
+
+For example, [Mega Glalie’s December 22 unlock](https://www.pokemongo.com/en/news/winter-holiday-2026)
+matches the [December 23 addition of Ice Beam+](https://github.com/pvpoke/pvpoke/commit/0af1aa7832c1ac5b26343037ade2a4fbe7194fbb).
+Its Super Max bonus and Ice Beam+ apply to attackers. The boss retains
+its ordinary Mega raid profile. The pinned backup includes this reviewed
+correction during a battle data outage.
 
 **Reviewed exceptions.** For cases such as typed attacks and ticketed debuts,
 `BattleReleasePlan()` specifies the form and start time. The importer checks

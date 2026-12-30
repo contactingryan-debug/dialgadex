@@ -166,6 +166,8 @@ async function main(directory) {
     }, {}));
     for (const c of next.conflicts) if (c.field === 'superMegaRaid' || c.field === 'seasonRaid')
         console.warn('::warning::' + (c.key + ' ' + c.reason).replace(/[\r\n%]/g,' '));
+    for (const r of next.releaseReviews) if (r.kind === 'mega' && r.status === 'Needs review')
+        console.warn('::warning::' + [r.key,r.move,r.reason || r.hold].join(' ').replace(/[\r\n%]/g,' '));
     if (previous?.digest === next.digest) return;
     await writeFile(file + '.tmp',bytes);
     await rename(file + '.tmp',file);

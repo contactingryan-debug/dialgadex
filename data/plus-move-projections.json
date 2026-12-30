@@ -708,7 +708,7 @@
             "form": "Mega",
             "pokemon": "Mega Glalie",
             "move": "Ice Beam+",
-            "assignmentEvidence": "Official — announced",
+            "assignmentEvidence": "Official — released",
             "registryRow": 100,
             "baseMove": "Ice Beam",
             "type": "Ice",
@@ -718,7 +718,8 @@
             "publishedPower": 170,
             "hypothesis": false,
             "sources": [
-                "https://www.pokemongo.com/en/news/winter-holiday-2026"
+                "https://www.pokemongo.com/en/news/winter-holiday-2026",
+                "https://github.com/pvpoke/pvpoke/commit/0af1aa7832c1ac5b26343037ade2a4fbe7194fbb"
             ]
         },
         {

@@ -214,7 +214,7 @@ export async function reviewAnnouncements({get, now, previous, records, data, re
             r.status = 'Scheduled';
             if (Date.parse(r.since) > now) continue;
             if (old?.status === 'Live' && old.evidence && Date.parse(old.observedAt) >= Date.parse(r.since) && Date.parse(old.observedAt) <= now) {
-                Object.assign(r, {status:'Live', evidence:old.evidence, source:old.source, observedAt:old.observedAt});
+                Object.assign(r, {status:'Live', evidence:old.evidence, observedAt:old.observedAt, source:old.source});
                 continue;
             }
             if (!news.complete && !r.reviewed) {
@@ -232,7 +232,12 @@ export async function reviewAnnouncements({get, now, previous, records, data, re
             species({candidates:due,now,token,get})
         ]);
         for (const [i,r] of due.entries()) {
-            const flag = r.kind === 'form' && flags.find(x => x.key === r.key);
+            // A form flag alone cannot grant a move. The extra assignment
+            // must match the announcement and permanent GM power exactly.
+            const plus = r.kind === 'mega' && gm.specials.get(r.key.toUpperCase())?.power === r.power &&
+                (!r.reviewed || ['matched','confirmed'].includes(releases[r.slug]?.status));
+            const flag = flags.find(x => x.key === r.key &&
+                ((r.kind === 'form' && !x.move) || (plus && x.move === r.move)));
             const report = reports[i] || (flag && {evidence:'PvPoke',observedAt:flag.since,source:flag.source});
             if (report && Date.parse(report.observedAt) >= Date.parse(r.since) && Date.parse(report.observedAt) <= now) {
                 Object.assign(r, report, {status:'Live'});
@@ -241,6 +246,16 @@ export async function reviewAnnouncements({get, now, previous, records, data, re
                 r.reason = 'Awaiting post-start confirmation';
                 if (!r.reviewed && ['move','mega'].includes(r.kind)) r.awaitingProof = true;
             }
+        }
+    }
+    // The exact assignment check also verified a released owner. Only
+    // corroborate a matching, independently eligible form in this event.
+    for (const form of due.filter(r => r.kind === 'form' && r.status !== 'Live')) {
+        const plus = due.find(r => r.kind === 'mega' && r.key === form.key && r.slug === form.slug &&
+            r.since === form.since && r.status === 'Live' && r.evidence === 'PvPoke');
+        if (plus) {
+            delete form.reason;
+            Object.assign(form, {status:'Live', evidence:plus.evidence, observedAt:plus.observedAt, source:plus.source});
         }
     }
     // A live raid constitutes an encounter. Neither a form flag nor a raid
