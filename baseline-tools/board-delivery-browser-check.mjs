@@ -33,7 +33,8 @@ try {
         return route.fulfill({headers, status, body:status === 200 ? body : ''});
     });
     await page.goto(new URL('?test-boards', base).href);
-    const defaults = {settings:{party:1, includeUnreleased:false, includeMegas:true}, moves:[1,2]};
+    const defaults = {settings:{party:1, includeUnreleased:false, preview:false, includeMegas:true}, moves:[1,2]};
+    const future = snapshot => ({settings:{...snapshot.settings, includeUnreleased:true, preview:true}, moves:[1,2,3]});
     const read = (snapshot = defaults) => page.evaluate(data => ReadRaidSnapshot(data), snapshot);
     const make = snapshot => page.evaluate(async data => {
         const matrix = {settings:data.settings, bosses:[1], attackers:[1]};
@@ -51,15 +52,33 @@ try {
     await page.reload();
     assert.equal((await read())?.updated, valid.updated);
     assert.deepEqual(requests, [], 'a reload can reuse only a matching verified board');
-    assert.equal(await read({...defaults, settings:{...defaults.settings,includeUnreleased:true}}), null);
-    assert.deepEqual(requests, []);
     primary = 200;
+    // A matching current-only file remains useful. Upgrade it on first Unreleased access.
+    const upcoming = future(defaults);
+    const projected = await make(upcoming);
+    body = pack({...valid, unreleased:projected});
+    assert.deepEqual((await read(upcoming))?.matrix, projected.matrix);
+    assert.deepEqual(requests.splice(0), ['raw/mega.json.gz']);
+    await page.reload();
+    assert.deepEqual((await read(upcoming))?.matrix, projected.matrix);
+    assert.deepEqual((await read())?.matrix, valid.matrix);
+    assert.deepEqual(requests, [], 'a direct Unreleased visit and the reverse switch reuse one file');
+    assert.equal(await read({...upcoming,settings:{...upcoming.settings,preview:false}}), null);
+    assert.deepEqual(requests, [], 'non-default Data Preview must use the calculator');
     for (const changed of [{...defaults, moves:[2]}, {...defaults, settings:{...defaults.settings,party:2}}]) {
         assert.equal(await read(changed), null);
         assert.deepEqual(requests.splice(0), ['raw/mega.json.gz']);
     }
     const attacker = {...defaults,settings:{...defaults.settings,includeMegas:false}};
     const other = await make(attacker);
+    const futureAttacker = future(attacker);
+    const forecast = await make(futureAttacker);
+    for (const unreleased of [undefined, other, projected, {...forecast,digest:'bad'}, {...forecast,updated:'bad'},
+            {...forecast,version:'stale'}, {...forecast,matrix:other.matrix,digest:other.digest}]) {
+        body = pack({...other, unreleased});
+        assert.equal(await read(futureAttacker), null, 'reject a missing, corrupt or mismatched Unreleased board');
+        assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
+    }
     for (const invalid of [pack(valid), pack({...other,digest:'bad'}), pack({...other,updated:'bad'}),
             pack({...other,matrix:valid.matrix,digest:valid.digest}), body.subarray(0,20)]) {
         body = invalid;
@@ -106,8 +125,17 @@ try {
     await page.evaluate(() => Object.defineProperty(window, 'caches', {
         configurable:true, get(){ throw Error('denied'); }
     }));
+    body = pack({...other, unreleased:forecast});
     assert.deepEqual((await read(attacker))?.matrix, other.matrix);
     assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
+    assert.deepEqual((await read(futureAttacker))?.matrix, forecast.matrix);
+    assert.deepEqual(requests, [], 'the first switch needs no second download even without persistent storage');
+    body = pack({...other, unreleased:{...forecast,digest:'bad'}});
+    assert.deepEqual((await read(attacker))?.matrix, other.matrix, 'a corrupt sibling cannot invalidate the current board');
+    assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
+    assert.equal(await read(futureAttacker), null, 'a preloaded sibling must pass its own digest check');
+    assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
+    body = pack(other);
     await page.evaluate(() => Object.defineProperty(window, 'indexedDB', {value:{open:() => ({})}}));
     assert.deepEqual((await read(attacker))?.matrix, other.matrix, 'a stalled database cannot block rendering');
     assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
@@ -131,7 +159,7 @@ try {
         } finally { clearTimeout(timer); }
     }
     assert.deepEqual(errors, []);
-    console.log('Verified both boards, reload, disabled storage, changed inputs, invalid data, timeout and bounded retries.');
+    console.log('Verified both release states, legacy upgrades, reload, disabled storage, changed inputs, invalid data and retries.');
 } finally {
     await browser.close();
 }

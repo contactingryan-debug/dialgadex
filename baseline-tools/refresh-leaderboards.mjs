@@ -1,4 +1,4 @@
-// Run against this checkout served on loopback. Replay both boards with the exact candidate.
+// Run against this checkout served on loopback. Replay all four views with the exact candidate.
 import assert from 'node:assert/strict';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {gzipSync, gunzipSync} from 'node:zlib';
@@ -32,9 +32,9 @@ try {
         window.Worker = class extends Worker {
             constructor(...args) { super(...args); window.starts++; }
         };
-        window.runBoard = async mega => {
+        window.runBoard = async ({mega, unreleased}) => {
             raidLeaderboardCache.clear();
-            history.replaceState({}, '', mega ? '?leaderboard&megas' : '?leaderboard');
+            history.replaceState({}, '', '?leaderboard' + (mega ? '&megas' : '') + (unreleased ? '&unreleased' : ''));
             await LoadRaidLeaderboard();
             if (!raidLeaderboardResult?.rows.length || !document.querySelector('.raid-entry') ||
                 raidLeaderboardResult.rows.some(row => !Number.isFinite(row.score))) throw Error('Invalid leaderboard');
@@ -48,52 +48,65 @@ try {
         };
     });
     const pending = [];
-    let bosses;
+    const bosses = new Map();
     for (const mode of ['attacker','mega']) {
         const mega = mode === 'mega';
         const path = join(directory, mode + '.json.gz');
-        const version = await page.evaluate(mega => {
-            SetRaidLeaderboardIncludeMegas(mega);
-            return RaidInputVersion(GetRaidLeaderboardSnapshot());
-        },mega);
-        let previous;
+        let previous, previousBytes;
         try {
-            bytes = await readFile(path);
-            previous = JSON.parse(gunzipSync(bytes));
+            previousBytes = await readFile(path);
+            previous = JSON.parse(gunzipSync(previousBytes));
         } catch (error) {
             if (error.code !== 'ENOENT') console.warn(mode, 'replacing invalid snapshot');
         }
-        const starts = await page.evaluate(() => window.starts);
-        let live;
-        if (flag === '--force' || version !== previous?.version) {
-            bytes = null;
-            live = await page.evaluate(mega => window.runBoard(mega),mega);
-            assert.equal(live.starts, starts+1);
-            assert.equal(live.version,version);
+        // Build both variants before serving either, so a replay cannot prime a forced build.
+        bytes = null;
+        let starts = await page.evaluate(() => window.starts);
+        const variants = [
+            {options:{mega, unreleased:false}, board:previous},
+            {options:{mega, unreleased:true}, board:previous?.unreleased},
+        ];
+        for (const variant of variants) {
+            const version = await page.evaluate(({mega, unreleased}) => {
+                SetIncludeUnreleased(unreleased);
+                return RaidInputVersion(GetRaidLeaderboardSnapshot(mega));
+            }, variant.options);
+            if (flag !== '--force' && version === variant.board?.version) continue;
+            const live = await page.evaluate(options => window.runBoard(options), variant.options);
+            assert.equal(live.starts, ++starts);
+            assert.equal(live.version, version);
             const matrix = await page.evaluate(() => JSON.stringify(raidLeaderboardMatrix));
-            bytes = gzipSync(JSON.stringify({version, digest:live.digest, updated:new Date().toISOString(),
-                matrix:JSON.parse(matrix)}));
+            variant.board = {version, digest:live.digest, updated:new Date().toISOString(), matrix:JSON.parse(matrix)};
+            variant.scores = live.scores;
+        }
+        bytes = previousBytes;
+        if (variants.some(variant => variant.scores)) {
+            bytes = gzipSync(JSON.stringify({...variants[0].board, unreleased:variants[1].board}));
             pending.push([path,bytes]);
         }
-        const {matrix, digest} = JSON.parse(gunzipSync(bytes));
-        assert.equal(matrix.settings.includeMegas,mega);
-        assert.equal(matrix.settings.includeUnreleased,false);
-        assert.ok(matrix.bosses.length && matrix.bosses.every(b=>b.bestEdps>0));
-        if (bosses) assert.deepEqual(matrix.bosses,bosses);
-        bosses = matrix.bosses;
         const count = served;
-        const replay = await page.evaluate(mega => window.runBoard(mega),mega);
-        assert.equal(served,count+1);
-        assert.ok(replay.saved);
-        assert.equal(replay.starts,live?.starts ?? starts);
-        assert.equal(replay.digest,digest);
-        if (live) assert.equal(replay.scores,live.scores);
+        for (const {options, board, scores} of variants) {
+            const {matrix, digest} = board;
+            assert.equal(matrix.settings.includeMegas, mega);
+            assert.equal(matrix.settings.includeUnreleased, options.unreleased);
+            assert.equal(matrix.settings.preview, options.unreleased);
+            assert.ok(matrix.bosses.length && matrix.bosses.every(b=>b.bestEdps>0));
+            if (bosses.has(options.unreleased)) assert.deepEqual(matrix.bosses, bosses.get(options.unreleased));
+            bosses.set(options.unreleased, matrix.bosses);
+            const replay = await page.evaluate(options => window.runBoard(options), options);
+            assert.equal(served, count+1, 'Both release states must share one download');
+            assert.ok(replay.saved);
+            assert.equal(replay.starts, starts);
+            assert.equal(replay.digest, digest);
+            if (scores) assert.equal(replay.scores, scores);
+            console.log(mode, options.unreleased ? 'unreleased' : 'released', scores ? 'rebuilt' : 'unchanged',
+                matrix.bosses.length, 'bosses', bytes.length, 'bytes per file');
+        }
         assert.equal(await page.evaluate(async () => {
             const changed = GetRaidLeaderboardSnapshot();
             changed.settings.party++;
             return await ReadRaidSnapshot(changed);
         }),null);
-        console.log(mode,live ? 'rebuilt' : 'unchanged',bosses.length,'bosses',bytes.length,'bytes');
     }
     assert.deepEqual(errors,[]);
     for (const [path,content] of pending) await writeFile(path,content);

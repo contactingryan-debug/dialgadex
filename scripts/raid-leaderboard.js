@@ -2,6 +2,8 @@ let raidLeaderboardWorker = null;
 let raidLeaderboardReject = null;
 let raidLeaderboardRequest = 0;
 let raidLeaderboardCache = new Map();
+// Keep the other half of each download ready for the first filter switch.
+const raidBoardPreloads = new Map();
 let raidLeaderboardMatrix = null;
 let raidLeaderboardResult = null;
 let raidLeaderboardTiers = new Map();
@@ -81,15 +83,23 @@ function RaidInputVersion(snapshot) {
     return RaidFingerprint([RAID_WORKER_URL, scoring, snapshot]);
 }
 
-async function VerifyRaidBoard(response, version, settings) {
+async function VerifyRaidBoard(saved, version, settings) {
+    if (saved?.version !== version || !Number.isFinite(Date.parse(saved.updated))
+        || !saved.matrix?.bosses?.length || !saved.matrix.attackers?.length
+        || JSON.stringify(saved.matrix.settings) !== JSON.stringify(settings)
+        || saved.digest !== await RaidFingerprint(saved.matrix)) return null;
+    return {matrix: saved.matrix, updated: saved.updated};
+}
+
+async function ReadRaidBoardFile(response, mode, version, settings) {
     try {
         const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
-        const saved = await new Response(stream).json();
-        if (saved.version !== version || !Number.isFinite(Date.parse(saved.updated))
-            || !saved.matrix?.bosses?.length || !saved.matrix.attackers?.length
-            || JSON.stringify(saved.matrix.settings) !== JSON.stringify(settings)
-            || saved.digest !== await RaidFingerprint(saved.matrix)) return null;
-        return {matrix: saved.matrix, updated: saved.updated};
+        // Released stays at the root so earlier downloads and older clients still work.
+        const {unreleased, ...released} = await new Response(stream).json();
+        const board = await VerifyRaidBoard(settings.includeUnreleased ? unreleased : released, version, settings);
+        const other = settings.includeUnreleased ? released : unreleased;
+        if (board && other?.version) raidBoardPreloads.set(mode, other);
+        return board;
     } catch {
         return null;
     }
@@ -129,11 +139,19 @@ function RaidBoardBytes(mode, bytes) {
 }
 
 async function ReadRaidSnapshot(snapshot) {
-    if (snapshot.settings.includeUnreleased || !window.DecompressionStream || !window.crypto?.subtle) return null;
+    if (!window.DecompressionStream || !window.crypto?.subtle) return null;
+    if (snapshot.settings.includeUnreleased && !snapshot.settings.preview) return null;
     const mode = snapshot.settings.includeMegas ? 'mega' : 'attacker';
     const url = RAID_SNAPSHOT_ROOT + mode + '.json.gz';
     try {
         const version = await RaidInputVersion(snapshot);
+        // The other pool has its own inputs and digest. Verify it only when requested.
+        const preload = raidBoardPreloads.get(mode);
+        if (preload?.version === version) {
+            raidBoardPreloads.delete(mode);
+            const board = await VerifyRaidBoard(preload, version, snapshot.settings);
+            if (board) return board;
+        }
         // Recheck the current inputs and digest regardless of storage backend.
         let cache;
         const stored = await WithRaidStorage(async () => {
@@ -143,11 +161,12 @@ async function ReadRaidSnapshot(snapshot) {
             cache = await window.caches?.open('palkiadex-raid-boards-v1');
             return cache?.match(url);
         });
-        const hit = stored && await VerifyRaidBoard(stored, version, snapshot.settings);
+        const hit = stored && await ReadRaidBoardFile(stored, mode, version, snapshot.settings);
         if (hit) return hit;
-        const bytes = await FetchRaidFile(url, 2500);
+        // Mega includes all XL matchups and is several times larger than Attacker.
+        const bytes = await FetchRaidFile(url, snapshot.settings.includeMegas ? 6000 : 2500);
         if (!bytes) return null;
-        const board = await VerifyRaidBoard(new Response(bytes), version, snapshot.settings);
+        const board = await ReadRaidBoardFile(new Response(bytes), mode, version, snapshot.settings);
         if (board) await WithRaidStorage(async () => {
             if (!await RaidBoardBytes(mode, bytes)) await cache?.put(url, new Response(bytes));
         });

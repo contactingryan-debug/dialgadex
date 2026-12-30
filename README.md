@@ -406,14 +406,21 @@ last verified files in place.
 
 ### Saved raid leaderboards
 
-The default Attacker and Mega views load compressed matchup data from the
-public `leaderboard-data` branch. The browser checks the calculation inputs,
-worker and scoring versions, and file contents before scoring. The Last updated
-time shows when that file was generated. The live Web Worker handles changed
-inputs, Unreleased, missing or invalid files, and browsers without gzip support.
+The default Attacker and Mega views each load one compressed file from the
+public `leaderboard-data` branch. Each file includes both the released rankings
+and the rankings with **Unreleased** enabled. Switching the filter uses the
+matchups already downloaded for that view. A direct Unreleased link works
+the same way. The browser checks each set of matchups against its own
+calculation inputs, worker and scoring versions, settings and digest before
+scoring. The live Web Worker handles custom inputs, missing or invalid data,
+and browsers without gzip support. Turning off Data Preview while using
+Unreleased also selects the live calculator.
+
 The tab remembers four recent matrices. Where browser storage is available,
 PalkiaDex keeps a verified compressed file per board in IndexedDB across reloads.
-It also accepts earlier downloads in Cache Storage. A stalled storage operation
+It also accepts earlier downloads in Cache Storage. An older released-only
+file can still serve released rankings until the first Unreleased request
+fetches the combined file. A stalled storage operation
 times out after 350 ms. A temporary download failure gets one retry through
 GitHub's public API. If neither source works the browser can still calculate.
 PalkiaDex rechecks current inputs and the digest on every read. A saved board never
@@ -427,9 +434,10 @@ of each hour. It requests an extra refresh from two hours before through
 Mega Raid Day. GitHub may delay scheduled runs. The separate freshness
 report keeps its twice-daily schedule.
 
-Input changes trigger a rebuild. Changes to calculation scripts or data on
+Each refresh checks the inputs for all four views and rebuilds any that
+changed. Changes to calculation scripts or data on
 main and manual runs force regeneration. Use Actions → Refresh raid leaderboards → Run workflow
-on main for a manual refresh. Both boards must replay against the candidate
+on main for a manual refresh. All four views must replay against the candidate
 battle data before a single commit publishes all three files. A failed check
 leaves the previous files intact.
 The workflow uses the standard hosted Linux runner and does not publish Pages.
@@ -709,7 +717,7 @@ Results are written to `baseline-tools/results/baseline-results.json`.
 Matching settings and input-data hashes are required before numerical parity
 can pass. The engine comparison selects the DialgaDex fallback and restores
 identical upstream records on the fork. The refresh job tests the Game Master
-path, recovery from invalid data and replay of both boards separately.
+path, recovery from invalid data and replay of both release states on each board.
 Empty, missing, and nonfinite counter results fail the check.
 The sites load live resource data, which can change independently of the code;
 the report identifies the particular input version tested.

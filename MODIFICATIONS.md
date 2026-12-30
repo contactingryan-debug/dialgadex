@@ -558,3 +558,10 @@ The calculation formulas and upstream data sources are unchanged.
 - Extend the selected tab color across the roster in both themes.
 - Enlarge boss sprites by up to 10% while preserving the grid spacing,
   preview controls and dimming for bosses that have yet to debut.
+
+## December 29, 2026 — Saved Unreleased rankings
+
+- Include Unreleased matchups in each Attacker and Mega download. Verify the
+  selected rankings against the current settings and data before showing them.
+- Check all four views on the existing refresh schedule and replay them
+  before publication. Keep the live calculator for custom settings and fallback.
