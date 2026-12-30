@@ -323,8 +323,12 @@ function PrepareRaidParty(prefix, boss, onResize) {
                 const icon = $('<span class="pokemon-icon" aria-hidden="true"></span>').appendTo(button);
                 SetPokemonIcon(icon, counter.id, counter.form);
                 button.append($('<span class="party-name" aria-hidden="true"></span>').text(name));
-                if (xl) button.append('<span class="mega-mark" aria-hidden="true"></span>',
-                    $('<span class="party-xl" aria-hidden="true"></span>').text(badge));
+                if (xl) {
+                    const candy = $('<span class="party-xl" aria-hidden="true"></span>');
+                    candy.append($('<img alt="" src="imgs/rare-candy-xl.svg">').one('error', () => candy.text(badge)));
+                    if (counter.projected) candy.append('<b>P</b>');
+                    button.append('<span class="mega-mark" aria-hidden="true"></span>', candy);
+                }
                 if (percent) button.append($('<span class="strength-mark" aria-hidden="true"></span>').text(percent));
                 if (counter.shadow) button.addClass('party-shadow');
                 button.on('click', () => {

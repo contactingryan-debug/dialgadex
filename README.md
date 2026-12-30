@@ -275,12 +275,15 @@ ordinary or Shadow counter. **+ Unreleased** includes future counters and
 assumes all Megas eventually unlock Level 4. It shares the Unreleased
 setting with the Pokédex. The link `?bosses&unreleased` opens this mode.
 
-A glow and Mega symbol identify the XL booster. **XL (P)** means the
-boost is projected. All six counters show their damage as a percentage of
-the best non-Mega rating, including Shadows in the reference pool. A Mega
-can exceed 100%. Counters at 95% or higher get a mint percentage and an
-underline. Lower percentages use the regular text color. The cutoff uses
-the unrounded rating. Select any counter to see its name and percentage.
+The rainbow candy in the lower right marks the catch XL booster. A small
+**P** on the candy means the boost is projected. Select the counter to see
+its name, percentage and **XL** or **XL (P)**.
+
+All six percentages compare damage with the best non-Mega, including
+Shadows. At 95% or higher, a mint burst, mint percentage and two upward
+chevrons highlight strong attackers. Megas keep their blue and pink aura
+and earn the same chevrons and mint percentage at 95%. A Mega can exceed
+100%. The cutoff uses the unrounded rating.
 
 On a Pokémon’s page, **Movesets & filters** expands the full ratings grid,
 catch details and XL controls. Links ending in `#counters` open this section

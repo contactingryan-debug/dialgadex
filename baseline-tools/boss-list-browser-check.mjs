@@ -371,17 +371,24 @@ try {
         });
     }
     async function checkPartyGrid(card, expectXL = true) {
-        const buttons = card.locator('#boss-party[aria-busy="false"] button');
+        const buttons = card.locator('.raid-party[aria-busy="false"] button');
         await buttons.first().waitFor();
+        await buttons.locator('.party-xl img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
         const cells = await buttons.evaluateAll(items => items.map(button => {
             const {x,y,width,height} = button.getBoundingClientRect();
             const badge = button.querySelector('.party-xl');
+            const candy = badge?.querySelector('img')?.getBoundingClientRect();
             const mark = button.querySelector('.strength-mark');
             const slot = button.parentElement;
+            const accent = getComputedStyle(slot, '::after');
             return {x,y,width,height, xl:!!badge?.offsetWidth, mega:!!button.querySelector('.mega-mark')?.offsetWidth,
+                candy:!!candy && candy.width >= 14 && candy.height >= 14 && candy.right <= x + width
+                    && candy.bottom <= y + height && candy.left > x + width / 2 && candy.top >= y + height / 2,
+                badge:badge?.textContent,
                 percent:mark?.offsetWidth && mark.textContent, label:button.getAttribute('aria-label'),
                 strong:slot.classList.contains('party-strong'),
-                underline:getComputedStyle(slot, '::after').content !== 'none',
+                chevrons:accent.content !== 'none' && parseFloat(accent.height) >= 9 && parseFloat(accent.width) < width / 3,
+                aura:getComputedStyle(slot).backgroundImage !== 'none',
                 regular:mark && getComputedStyle(mark).color === getComputedStyle(button).color};
         }));
         assert.equal(cells.length,6);
@@ -393,12 +400,14 @@ try {
         assert.equal(cells.filter(cell=>cell.xl).length,expectXL ? 1 : 0);
         assert(cells.every(cell => cell.mega === cell.xl && cell.xl === cell.label.includes('· XL')),
             'The Mega symbol and XL badge must follow the booster.');
+        assert(cells.every(cell => cell.candy === cell.xl && (!cell.xl || cell.badge === (cell.label.includes('XL (P)') ? 'P' : ''))),
+            'Use a candy in the lower right corner of the XL booster and keep projected boosts visibly marked.');
         assert(cells.some(cell => cell.percent === '100%' && !cell.xl), 'Show the best non-Mega as 100%.');
         assert(cells.every(cell => /^\d+([.,]\d+)?%$/.test(cell.percent) && cell.label.includes(cell.percent)),
             'Show each of the six percentages before and after selecting the counter.');
         assert(cells.every(cell => cell.strong === (parseFloat(cell.percent.replace(',', '.')) >= 95)
-            && cell.underline === cell.strong && cell.regular === !cell.strong),
-            'Only the 95% and higher group should have a colored percentage and underline.');
+            && cell.chevrons === cell.strong && cell.regular === !cell.strong && cell.aura === (cell.strong || cell.mega)),
+            'Show the strength emblem and mint percentage at 95%, preserving the Mega aura at every rating.');
     }
     const image=popup.locator('.boss-popup-image');
     assert.equal(await image.count(),0,'Previews should load when a boss is selected.');
@@ -1087,6 +1096,7 @@ try {
     assert.equal(counterURL.searchParams.get('p'),'150');
     assert.deepEqual(await partySnapshot(touch.locator('#counters')), raidParty,
         'Keep the same ordered weaknesses, six picks, damage and XL markers in the Pokédex.');
+    await checkPartyGrid(touch.locator('#counters'));
     assert(await touch.locator('#dex-unreleased').isChecked());
     assert(await touch.locator('#counters-details').evaluate(section => section.open));
     const countersTop=(await touch.locator('#counters').boundingBox()).y;

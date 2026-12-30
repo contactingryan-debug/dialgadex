@@ -700,3 +700,11 @@ The calculation formulas and upstream data sources are unchanged.
   card to its new height and let another selection redirect the fade.
 - Keep only the new roster interactive. Skip the animation with reduced
   motion or forced colors.
+
+## December 29, 2026 — Raid party highlights
+
+- Replace the 95% underline with a mint burst and double chevron in raid
+  previews and the Pokédex. Strong Megas keep their blue and pink aura.
+- Mark the XL booster with a rainbow candy. Keep the projection marker,
+  the XL text in the selected counter’s details and a text fallback if
+  the candy fails to load.

@@ -148,11 +148,13 @@ try {
     assert.equal(await selected.locator('.shiny-marker').count(), 1);
 
     await page.route('**/graphics/pokemonicons-sheet.png', fail);
+    await page.route('**/rare-candy-xl.svg', fail);
     await page.goto(new URL('?bosses', base).href, {waitUntil:'domcontentloaded'});
     await page.locator('.icon-sheet-unavailable .boss-entry[data-key="150/Mega"] > .boss-name').waitFor();
     await page.locator('.boss-entry[data-key="150/Mega"]').press('Space');
     const party = page.locator('#boss-party[aria-busy="false"]');
     await party.locator('button').first().waitFor();
+    await party.getByText('XL', {exact:true}).waitFor({timeout:5000});
     assert.equal(await party.locator('.party-name:visible').count(), 6);
     assert(await party.locator('.party-name').evaluateAll(names => names.every(name =>
         name.textContent && name.closest('button').getAttribute('aria-label').startsWith(name.textContent))));
