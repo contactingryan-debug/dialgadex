@@ -232,8 +232,11 @@ under Legendary. See the [icon sources](imgs/raids/README.md#category-icons).
 
 Each roster shows released and unreleased bosses together. Forms that have
 yet to debut in raids appear at 60% opacity, like the neighboring Pokémon in
-the Pokédex carousel. The preview places the full form label above the
-species name. Incarnate Forme and Therian Forme use the same layout.
+the Pokédex carousel. The preview places the form label above the species
+name. English labels omit “Forme” in names like Incarnate and Therian.
+Hero of Many Battles and Shock Drive stay intact. Base Arceus shows its
+Normal icon alone. Genesect shows No Drive because all five variants
+share the same Bug and Steel icons.
 Mega and Primal stay in the name, as in Mega Latios and Primal Groudon.
 A purple flame between the boss name
 and its type icons means that exact form has been released as a Shadow

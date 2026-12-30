@@ -75,10 +75,12 @@ function LoadBossCategoryIcon(tab, key) {
     image.src = 'https://raw.githubusercontent.com/' + repo + '/' + revision + '/' + file;
 }
 
-// Keep the full form separate from the name, including for forms with no Shadow.
+// Keep raid labels separate from the species and the full Pokédex form names.
 function BossListNameParts(pokemon) {
     const {id, form} = pokemon;
     const title = TranslatedSpeciesName(id, pokemon.name);
+    // The Normal icon identifies base Arceus. Genesect shares its types across all Drives.
+    if (id === 493 && form === 'Normal') return {title, label:''};
     if (IsMegaPrimalUltraForm(pokemon)) {
         const label = id === 670 && form === 'Mega' ? TranslatedFormName('Eternal_flower') : '';
         return {title, label};
@@ -92,6 +94,7 @@ function BossListNameParts(pokemon) {
     // Some localized forms include the species at either end, e.g. Black Kyurem or Hoopa Unbound.
     if (label.startsWith(title + ' ')) label = label.slice(title.length + 1);
     if (label.endsWith(' ' + title)) label = label.slice(0, -title.length - 1);
+    if (currentLocale === 'en') label = label.replace(/ Forme$/, '');
     return {title, label};
 }
 

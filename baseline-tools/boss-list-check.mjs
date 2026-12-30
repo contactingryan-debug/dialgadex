@@ -108,7 +108,7 @@ test('Paradox appears only when the roster has an eligible form', () => {
     for (const id of [1007,1008]) assert.equal(json(`GetBossListSpeciesGroup({id:${id}})`), 'legendary');
 });
 
-test('Boss names keep complete form labels separate from species and transformations', () => {
+test('Boss names drop the Forme suffix while preserving meaningful form and Drive labels', () => {
     const {evaluate, json} = fixture();
     evaluate(read('../scripts/translation.js'));
     function useLocale(lang) {
@@ -120,18 +120,22 @@ test('Boss names keep complete form labels separate from species and transformat
     evaluate('fallbackMap=translationMap');
     const parts = (id, form, name) => json(`BossListNameParts(${JSON.stringify({id,form,name})})`);
     for (const [id, form, title, label] of [
-        [905,'Incarnate','Enamorus','Incarnate Forme'], [905,'Therian','Enamorus','Therian Forme'],
-        [642,'Incarnate','Thundurus','Incarnate Forme'], [642,'Therian','Thundurus','Therian Forme'],
+        [905,'Incarnate','Enamorus','Incarnate'], [905,'Therian','Enamorus','Therian'],
+        [642,'Incarnate','Thundurus','Incarnate'], [642,'Therian','Thundurus','Therian'],
         [150,'A','Mewtwo','Armored'], [150,'Normal','Mewtwo',''],
         [896,'Normal','Glastrier',''], [897,'Normal','Spectrier',''],
         [888,'Hero','Zacian','Hero of Many Battles'], [888,'Crowned_sword','Zacian','Crowned Sword'],
-        [487,'Altered','Giratina','Altered Forme'], [487,'Origin','Giratina','Origin Forme'],
+        [487,'Altered','Giratina','Altered'], [487,'Origin','Giratina','Origin'],
+        [483,'Origin','Dialga','Origin'], [484,'Origin','Palkia','Origin'],
         [646,'Black','Kyurem','Black'], [720,'Unbound','Hoopa','Unbound'],
-        [386,'Normal','Deoxys','Normal Forme'], [386,'Defense','Deoxys','Defense Forme'],
+        [386,'Normal','Deoxys','Normal'], [386,'Defense','Deoxys','Defense'],
+        [386,'Attack','Deoxys','Attack'], [386,'Speed','Deoxys','Speed'],
         [649,'Normal','Genesect','No Drive'], [649,'Shock','Genesect','Shock Drive'],
-        [493,'Fire','Arceus','Fire-type'], [670,'Mega','Mega Floette','Eternal Flower'],
+        [493,'Normal','Arceus',''], [493,'Fire','Arceus','Fire-type'],
+        [670,'Mega','Mega Floette','Eternal Flower'],
         [383,'Mega','Primal Groudon',''], [381,'Mega','Mega Latios',''], [6,'MegaY','Mega Charizard Y',''],
     ]) assert.deepEqual(parts(id, form, title), {title, label}, id + '/' + form);
+    assert.equal(evaluate('GetFormText(905, "Therian")'), 'Therian Forme', 'Keep the Pokédex label intact.');
     useLocale('es');
     assert.equal(parts(646,'White').label, 'Blanco');
     assert.equal(parts(905,'Therian').label, 'Forma Tótem');

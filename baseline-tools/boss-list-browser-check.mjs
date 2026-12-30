@@ -850,10 +850,10 @@ try {
     await page.setViewportSize({width:1100,height:900});
     await tab('five-star').click();
     await category('sub-legendary').click();
-    for (const [form, label] of [['Incarnate','Incarnate Forme'], ['Therian','Therian Forme']]) {
+    for (const form of ['Incarnate','Therian']) {
         await page.locator(`.boss-entry[data-key="905/${form}"]`).hover();
         await popup.waitFor();
-        await checkBossHeading(popup, 'Enamorus', label);
+        await checkBossHeading(popup, 'Enamorus', form);
         await checkBossTypes(popup, ['Fairy','Flying']);
         await page.mouse.move(0,0);
         await popup.waitFor({state:'hidden'});
@@ -980,6 +980,9 @@ try {
     await previewFits(entry('493/Fire'));
     await checkBossHeading(preview, 'Arceus', 'Tipo Fuego');
     await checkBossTypes(preview, ['Fuego']);
+    await entry('493/Normal').tap();
+    await checkBossHeading(preview, 'Arceus', '');
+    await checkBossTypes(preview, ['Normal']);
     await preview.locator('#boss-preview-close').tap();
     await touch.setViewportSize({width:320,height:520});
     await preview.waitFor({state:'hidden'});

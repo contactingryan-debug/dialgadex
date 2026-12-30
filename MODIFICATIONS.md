@@ -662,3 +662,9 @@ The calculation formulas and upstream data sources are unchanged.
   setting with Raid Counters and mark projected XL boosts.
 - Show a Mega aura and symbol independently of the 95% damage highlight.
   Display the selected counter’s name and relative rating.
+
+## December 29, 2026 — Shorter raid labels
+
+- Omit the English “Forme” suffix on raid bosses while keeping descriptive
+  labels such as Hero of Many Battles and Shock Drive.
+- Show base Arceus with its Normal icon and keep No Drive on Genesect.
