@@ -668,3 +668,10 @@ The calculation formulas and upstream data sources are unchanged.
 - Omit the English “Forme” suffix on raid bosses while keeping descriptive
   labels such as Hero of Many Battles and Shock Drive.
 - Show base Arceus with its Normal icon and keep No Drive on Genesect.
+
+## December 29, 2026 — Raid counter percentages
+
+- Show all six percentages in the preview. Use regular text below 95%
+  and keep mint text and the underline for counters at or above 95%.
+- Show an extra decimal place when rounding would suggest a counter
+  reached 95% or tied the leader.

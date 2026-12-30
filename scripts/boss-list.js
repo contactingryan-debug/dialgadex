@@ -241,10 +241,10 @@ function SelectBossParty(counters, roster, boss, level, unreleased) {
 
 function BossPartyPercent(counter) {
     if (!Number.isFinite(counter.ratio)) return '';
-    // Rounding a near miss to 95% or 100% would contradict the highlight or leader.
-    const percent = Math.round(counter.ratio * 1000) / 10;
-    if (percent === 95 && !counter.strong) return '<95%';
-    if (percent === 100 && counter.ratio < 1 - 1e-9) return '<100%';
+    // Show an extra digit if normal rounding would turn a near miss into a highlight or a tie.
+    let percent = Math.round(counter.ratio * 1000) / 10;
+    if ((percent === 95 && !counter.strong) || (percent === 100 && counter.ratio < 1 - 1e-9))
+        percent = Math.min(percent - .01, Math.round(counter.ratio * 10000) / 100);
     return percent.toLocaleString(currentLocale) + '%';
 }
 
@@ -306,7 +306,7 @@ function ShowBossParty(boss) {
                 button.append($('<span class="party-name" aria-hidden="true"></span>').text(name));
                 if (xl) button.append('<span class="mega-mark" aria-hidden="true"></span>',
                     $('<span class="party-xl" aria-hidden="true"></span>').text(badge));
-                if (counter.strong) button.append($('<span class="strength-mark" aria-hidden="true"></span>').text(percent));
+                if (percent) button.append($('<span class="strength-mark" aria-hidden="true"></span>').text(percent));
                 if (counter.shadow) button.addClass('party-shadow');
                 button.on('click', () => {
                     row.find('button').attr('aria-pressed', 'false');

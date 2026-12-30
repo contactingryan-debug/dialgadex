@@ -511,6 +511,7 @@
 }
 #boss-party li:not(.party-mega)::before {
     content:"";
+    translate:7px 0;
     width:min(82%,44px);
     aspect-ratio:1;
     border-radius:50%;
@@ -520,7 +521,7 @@
         linear-gradient(currentColor 44%,transparent 45% 55%,currentColor 56%);
     mask:radial-gradient(circle,black 11%,transparent 12% 18%,black 19%);
 }
-#boss-party .pokemon-icon { scale:1.35; }
+#boss-party .pokemon-icon { translate:7px 0; scale:1.25; }
 #boss-party .party-strong,
 #boss-party .party-mega { overflow:hidden; }
 
@@ -539,13 +540,19 @@
     position:absolute;
     top:5px;
     left:5px;
-    color:var(--party-mint);
     font:bold clamp(10px,9.8cqw,12px)/1.15 Arial,sans-serif;
     font-variant-numeric:tabular-nums;
+}
+#boss-party .party-strong .strength-mark {
+    color:var(--party-mint);
     text-shadow:0 0 4px color-mix(in srgb,var(--party-stripe) 45%,transparent);
 }
-#boss-party .party-strong .pokemon-icon { translate:7px 0; scale:1.25; }
-#boss-party .party-strong:not(.party-mega)::before { translate:7px 0; }
+/* Keep normal dark text legible over the dark Mega aura in light mode. */
+.lightmode #boss-party .party-mega:not(.party-strong) .strength-mark {
+    border-radius:3px;
+    background:var(--col-widget-back);
+    box-shadow:0 0 0 1.5px var(--col-widget-back);
+}
 
 /* A static blue and pink aura replaces the Poké Ball behind the Mega. */
 #boss-party .party-mega {
@@ -625,16 +632,15 @@
     overflow-wrap:normal;
 }
 @container party-slot (max-width:115px) {
-    #boss-party .party-strong .pokemon-icon { translate:5px 1px; scale:1.16; }
-    #boss-party .party-mega .pokemon-icon { scale:1.16; }
+    #boss-party .pokemon-icon { translate:5px 1px; scale:1.16; }
     #boss-party .strength-mark { top:4px; left:4px; letter-spacing:-.03em; }
     #boss-party .party-xl { right:3px; width:18px; }
 }
 @container party-slot (max-width:100px) {
-    #boss-party .party-mega.party-strong .pokemon-icon { translate:5px 2px; scale:1; }
+    #boss-party .party-mega .pokemon-icon { translate:5px 2px; scale:1; }
 }
 @container party-slot (max-width:94px) {
-    #boss-party .party-mega.party-strong .pokemon-icon { translate:4px 2px; scale:.94; }
+    #boss-party .party-mega .pokemon-icon { translate:4px 2px; scale:.94; }
 }
 #boss-party button {
     position:absolute;

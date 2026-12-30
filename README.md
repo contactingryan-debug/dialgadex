@@ -270,9 +270,10 @@ assumes all Megas eventually unlock Level 4. It shares the Unreleased
 setting with Raid Counters. The link `?bosses&unreleased` opens this mode.
 
 A glow and Mega symbol identify the XL booster. **XL (P)** means the
-boost is projected. A mint percentage and underline highlight every counter
-at or above 95% of the best non-Mega rating, including eligible Megas.
-The reference includes Shadows, so a Mega can exceed 100%. The cutoff uses
+boost is projected. All six counters show their damage as a percentage of
+the best non-Mega rating, including Shadows in the reference pool. A Mega
+can exceed 100%. Counters at 95% or higher get a mint percentage and an
+underline. Lower percentages use the regular text color. The cutoff uses
 the unrounded rating. Select any counter to see its name and percentage.
 
 Enamorus (Incarnate), Regidrago, and Regieleki use their later five-star raid

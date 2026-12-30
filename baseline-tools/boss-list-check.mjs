@@ -266,8 +266,8 @@ test('compact percentages respect the locale and never round a near miss up to a
     const {evaluate,json} = fixture(false);
     evaluate(`let currentLocale = 'en';
         const percent = ratio => BossPartyPercent({ratio, strong:RaidAttackerPointValue(ratio) > 0});`);
-    assert.deepEqual(json('[null, .9496, .95, .9676, .9996, 1, 1.216].map(percent)'),
-        ['', '<95%', '95%', '96.8%', '<100%', '100%', '121.6%']);
+    assert.deepEqual(json('[null, .9495882, .94999, .95, .9676, .9996, 1, 1.216].map(percent)'),
+        ['', '94.96%', '94.99%', '95%', '96.8%', '99.96%', '100%', '121.6%']);
     evaluate("currentLocale = 'fr'");
     assert.equal(evaluate('percent(.9058)'), '90,6%');
 });

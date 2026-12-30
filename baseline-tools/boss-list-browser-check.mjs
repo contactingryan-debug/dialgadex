@@ -335,8 +335,12 @@ try {
             const {x,y,width,height} = button.getBoundingClientRect();
             const badge = button.querySelector('.party-xl');
             const mark = button.querySelector('.strength-mark');
+            const slot = button.parentElement;
             return {x,y,width,height, xl:!!badge?.offsetWidth, mega:!!button.querySelector('.mega-mark')?.offsetWidth,
-                highlight:mark?.textContent, label:button.getAttribute('aria-label')};
+                percent:mark?.offsetWidth && mark.textContent, label:button.getAttribute('aria-label'),
+                strong:slot.classList.contains('party-strong'),
+                underline:getComputedStyle(slot, '::after').content !== 'none',
+                regular:mark && getComputedStyle(mark).color === getComputedStyle(button).color};
         }));
         assert.equal(cells.length,6);
         assert(cells.every(cell => cell.width >= 44 && cell.height >= 44));
@@ -347,9 +351,12 @@ try {
         assert.equal(cells.filter(cell=>cell.xl).length,expectXL ? 1 : 0);
         assert(cells.every(cell => cell.mega === cell.xl && cell.xl === cell.label.includes('· XL')),
             'The Mega symbol and XL badge must follow the booster.');
-        assert(cells.some(cell => cell.highlight === '100%' && !cell.xl), 'Show the best non-Mega as 100%.');
-        assert(cells.every(cell => cell.label.includes('%') && (!cell.highlight || cell.label.includes(cell.highlight))),
-            'Include the damage share when inspecting a counter.');
+        assert(cells.some(cell => cell.percent === '100%' && !cell.xl), 'Show the best non-Mega as 100%.');
+        assert(cells.every(cell => /^\d+([.,]\d+)?%$/.test(cell.percent) && cell.label.includes(cell.percent)),
+            'Show each of the six percentages before and after selecting the counter.');
+        assert(cells.every(cell => cell.strong === (parseFloat(cell.percent.replace(',', '.')) >= 95)
+            && cell.underline === cell.strong && cell.regular === !cell.strong),
+            'Only the 95% and higher group should have a colored percentage and underline.');
     }
     const image=popup.locator('.boss-popup-image');
     assert.equal(await image.count(),0,'Previews should load when a boss is selected.');
