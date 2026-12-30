@@ -289,7 +289,11 @@ try {
     assert.equal(await page.locator('.boss-entry[data-key="800/Ultra"],.boss-entry[data-key="890/Eternamax"]').count(), 0);
     assert(!await page.locator('.boss-name .raid-species').evaluateAll(names=>names.some(name=>name.textContent.startsWith('Shadow '))),
         'Shadow attacker availability must not rename an ordinary raid boss.');
-    await page.evaluate(async()=>{const image=new Image();image.src=ICONS_URL;await image.decode();});
+    await page.evaluate(() => Promise.all([ICONS_URL, 'imgs/raid-shadow-wisps.svg'].map(src => {
+        const image = new Image();
+        image.src = src;
+        return image.decode();
+    })));
     const popup=page.locator('#boss-preview');
     const title=popup.locator('#boss-preview-name');
     async function checkBossHeading(card, species, form) {
@@ -403,7 +407,7 @@ try {
                     && clock.left >= candy.left && clock.right <= x + width && clock.top >= y + 16,
                 percent:mark?.offsetWidth && mark.textContent, label:button.getAttribute('aria-label'),
                 strong:slot.classList.contains('party-strong'),
-                chevrons:accent.content !== 'none' && parseFloat(accent.height) >= 9 && parseFloat(accent.width) < width / 3,
+                chevrons:accent.content !== 'none',
                 aura:getComputedStyle(slot).backgroundImage !== 'none',
                 regular:mark && getComputedStyle(mark).color === getComputedStyle(button).color};
         }));
@@ -419,14 +423,48 @@ try {
         assert(cells.every(cell => cell.candy === cell.xl && !cell.badge),
             'Use a candy in the lower right corner of the XL booster without letter badges.');
         assert(cells.every(cell => cell.clock === cell.projected && (!cell.clock || cell.clockFits)),
-            'Only projected boosts get a clock overlapping the candy and clear of the strength emblem.');
+            'Only projected boosts get a clock overlapping the candy.');
         assert(cells.some(cell => cell.percent === '100%' && !cell.xl), 'Show the best non-Mega as 100%.');
         assert(cells.every(cell => /^\d+%$/.test(cell.percent) && cell.label.includes(cell.percent)),
             'Show each of the six percentages before and after selecting the counter.');
         assert(cells.every(cell => (cell.percent === '95%' || cell.strong === (parseInt(cell.percent, 10) > 95))
-            && cell.chevrons === cell.strong && cell.regular === !cell.strong && cell.aura === (cell.strong || cell.mega)),
-            'Show the strength emblem and mint percentage at 95%, preserving the Mega aura at every rating.');
+            && !cell.chevrons && cell.regular === !cell.strong && cell.aura === cell.strong),
+            'Only counters at or above 95% get the aura and mint percentage. Leave the upper right clear.');
     }
+    // Both Megas display 95%. Only the one at the unrounded cutoff earns the rings.
+    const highlights = await page.evaluate(() => {
+        const boss = $('.boss-entry[data-key="150/Mega"]').data('boss');
+        const roster = GetCalculationPokemon(false);
+        function render(rat, cm_type, shadow = false) {
+            PrepareRaidParty('boss', boss)([
+                {id:150, name:'Mega Mewtwo Y', form:'MegaY', rat, fm_type:'Psychic', cm_type},
+                {id:150, name:'Mewtwo', form:'Normal', rat:100, fm_type:'Psychic', cm_type, shadow},
+            ], roster, false);
+            const [lead, mega] = document.querySelectorAll('#boss-party li');
+            const art = slot => [getComputedStyle(slot).backgroundImage, getComputedStyle(slot, '::before').backgroundImage];
+            return {lead:art(lead), mega:art(mega), percent:mega.querySelector('.strength-mark').textContent,
+                label:mega.firstElementChild.getAttribute('aria-label'),
+                glow:getComputedStyle(mega.querySelector('.pokemon-icon')).filter !== 'none',
+                orbits:[mega.firstElementChild, mega.querySelector('.mega-mark')].map(el =>
+                    getComputedStyle(el, '::before').content !== 'none'),
+                symbol:getComputedStyle(mega.querySelector('.mega-mark'), '::after').backgroundImage !== 'none',
+                candy:!!mega.querySelector('.party-xl img')};
+        }
+        return {below:render(94.75, 'Ghost'), at:render(95, 'Ghost'), shadow:render(95, 'Ghost', true),
+            ice:render(95, 'Ice'), shadowIce:render(95, 'Ice', true)};
+    });
+    const {below, at, shadow, ice, shadowIce} = highlights;
+    assert([below, at].every(tile => tile.percent === '95%' && tile.symbol && tile.candy));
+    assert.notEqual(below.label, at.label, 'Distinguish a rounded-up 95% for screen readers.');
+    assert.equal(below.mega[0], 'none');
+    assert.equal(below.glow, false);
+    assert.deepEqual(below.orbits, [false,false]);
+    assert.notEqual(at.mega[0], 'none');
+    assert.deepEqual(at.orbits, [true,true]);
+    assert.notDeepEqual(at.lead, shadow.lead, 'Give a strong Shadow its own aura.');
+    assert.notDeepEqual(at.lead, ice.lead, 'Use the charged move type even with a different fast move.');
+    assert.notDeepEqual(at.mega, ice.mega);
+    assert.notDeepEqual(shadow.lead, shadowIce.lead);
     const image=popup.locator('.boss-popup-image');
     assert.equal(await image.count(),0,'Previews should load when a boss is selected.');
     assert.equal(await page.locator('.boss-roster img').count(),0,'Only the popup should load individual previews.');

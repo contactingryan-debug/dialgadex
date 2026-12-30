@@ -749,3 +749,12 @@ The calculation formulas and upstream data sources are unchanged.
   inputs, 30 estimates drop by five, one rises by five and 34 stay the same.
 - Keep published powers, source values, availability and native eDPS rules
   unchanged. Reproduce the fit and check the forecasts in the projection tests.
+
+## December 30, 2026 — Raid party auras
+
+- Reserve auras for counters at or above 95% before rounding in raid previews
+  and the Pokédex. Remove the upper-right chevrons and keep the form and XL
+  markers at every rating.
+- Color the glow under each highlighted counter by its charged move type.
+  Use rays for regular counters, violet wisps for Shadows and the existing
+  blue and pink rings for Megas.

@@ -544,7 +544,7 @@
     background:color-mix(in srgb,var(--col-text) 5%,transparent);
     box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--col-text) 10%,transparent);
 }
-.raid-party li:not(.party-mega, .party-strong)::before {
+.raid-party li:not(.party-strong)::before {
     content:"";
     translate:7px 0;
     width:min(82%,44px);
@@ -557,18 +557,19 @@
     mask:radial-gradient(circle,black 11%,transparent 12% 18%,black 19%);
 }
 .raid-party .pokemon-icon { translate:7px 0; scale:1.25; }
-.raid-party .party-strong,
-.raid-party .party-mega { overflow:hidden; }
 
-/* Give strong attackers a mint burst. A qualifying Mega keeps its own aura. */
-.raid-party .party-strong:not(.party-mega) {
-    background:
-        radial-gradient(ellipse 32% 6% at 55% 86%,white,#a2ffe4 25%,#44ffc899 52%,transparent),
-        radial-gradient(ellipse 43% 66% at 55% 87%,#51ffb0,#0ec89c61 53%,transparent 80%),
-        radial-gradient(ellipse 47% 120% at 55% 31%,#167f88,#09505c80 58%,transparent 90%),#102435;
-    box-shadow:inset 0 0 0 1.5px #6ae6c1, inset 0 0 8px #32f9c02b;
+/* The light under every strong counter uses the charged move's type. */
+.raid-party .party-strong {
+    --move-color:var(--tone,#48eab9);
+    --spark:color-mix(in srgb,var(--move-color) 56%,white);
+    --pool:radial-gradient(ellipse 33% 7% at 55% 86%,white,var(--spark) 26%,transparent 83%),
+        radial-gradient(ellipse 42% 64% at 55% 87%,var(--move-color),color-mix(in srgb,var(--move-color) 52%,transparent) 48%,transparent 85%);
+    overflow:hidden;
+    background:var(--pool),
+        radial-gradient(ellipse 47% 120% at 55% 31%,color-mix(in srgb,var(--move-color) 55%,#0c2034),transparent 87%),#101c30;
+    box-shadow:inset 0 0 0 1.5px var(--spark);
 }
-.raid-party .party-strong:not(.party-mega)::before {
+.raid-party .party-strong::before {
     content:"";
     position:absolute;
     inset:0;
@@ -576,28 +577,15 @@
     background:
         radial-gradient(circle at 28% 65%,white .6px,transparent 1.2px),
         radial-gradient(circle at 76% 36%,white .6px,transparent 1.3px),
-        radial-gradient(circle at 82% 71%,#bbffeb .8px,transparent 1.5px),
-        conic-gradient(from -90deg at 55% 86%,transparent 8deg,#73fff375 14deg,transparent 15deg 31deg,
-            #a6ffc997 34deg,transparent 35deg 59deg,#70ffd34d 75deg,transparent 76deg 100deg,
-            #6afaff73 114deg,transparent 115deg 124deg,#74ffbdab 130deg,transparent 131deg 152deg,
-            #86ffde94 155deg,transparent 156deg);
-    mask-image:radial-gradient(ellipse 46% 95% at 55% 86%,black 34%,transparent 94%);
+        radial-gradient(circle at 82% 71%,var(--spark) .8px,transparent 1.5px),
+        conic-gradient(from -90deg at 55% 86%,transparent 8deg,var(--spark) 14deg,transparent 15deg 31deg,
+            var(--spark) 34deg,transparent 35deg 59deg,var(--move-color) 75deg,transparent 76deg 100deg,
+            var(--spark) 114deg,transparent 115deg 124deg,var(--spark) 130deg,transparent 131deg 152deg,
+            var(--spark) 155deg,transparent 156deg);
+    mask-image:radial-gradient(ellipse 46% 95% at 55% 86%,#0009 34%,transparent 94%);
 }
-.raid-party .party-strong:not(.party-mega) .pokemon-icon {
-    filter:drop-shadow(0 0 1px white) drop-shadow(0 0 4px #4affc79c);
-}
-/* Both a Mega and an ordinary counter can earn the double chevron. */
-.raid-party .party-strong::after {
-    content:"";
-    position:absolute;
-    pointer-events:none;
-    top:5px;
-    right:6px;
-    width:clamp(10px,9.5cqw,13px);
-    aspect-ratio:1;
-    background:linear-gradient(white,var(--party-mint) 45%,#35e8aa);
-    clip-path:polygon(0 27%,50% 0,100% 27%,100% 50%,50% 23%,0 50%,
-        0 77%,50% 50%,100% 77%,100% 100%,50% 73%,0 100%);
+.raid-party .party-strong .pokemon-icon {
+    filter:drop-shadow(0 0 1px white) drop-shadow(0 0 4px var(--move-color));
 }
 .raid-party .strength-mark {
     position:absolute;
@@ -608,27 +596,29 @@
 }
 .raid-party .party-strong .strength-mark {
     color:var(--party-mint);
-    text-shadow:0 1px 2px #061b2e,0 0 4px #44ffbd75;
-}
-/* Keep normal dark text legible over the dark Mega aura in light mode. */
-.lightmode .raid-party .party-mega:not(.party-strong) .strength-mark {
-    border-radius:3px;
-    background:var(--col-widget-back);
-    box-shadow:0 0 0 1.5px var(--col-widget-back);
+    text-shadow:0 1px 2px #061b2e,0 0 4px #061b2e;
 }
 
-/* A static blue and pink aura replaces the Poké Ball behind the Mega. */
-.raid-party .party-mega {
-    background:
-        radial-gradient(ellipse 34% 8% at 51% 86%,white,#ff98f0a8 25%,#df44df8a 51%,transparent 77%),
+/* Violet flames distinguish Shadow counters from an ordinary burst. */
+.raid-party .party-strong:has(.party-shadow) {
+    background:var(--pool),radial-gradient(ellipse 45% 88% at 55% 64%,#b233e0,#571581 56%,transparent 88%),#240d31;
+    box-shadow:inset 0 0 0 1.5px #d38af7;
+}
+.raid-party .party-strong:has(.party-shadow)::before {
+    background:url(../imgs/raid-shadow-wisps.svg) center / 100% 100% no-repeat;
+    mask:none;
+    filter:drop-shadow(0 0 2.5px #cc44fa);
+    opacity:.8;
+}
+
+/* Only strong Megas get the blue and pink orbits. */
+.raid-party .party-mega.party-strong {
+    background:var(--pool),
         radial-gradient(ellipse 44% 52% at 51% 88%,#ff95ff,#eb43f658 49%,transparent 88%),
         radial-gradient(ellipse 44% 104% at 52% 15%,#2065ab,#375ae251 48%,transparent 72%),#281940;
     box-shadow:inset 0 0 0 1.5px #bd93ff;
 }
-.raid-party .party-mega::before {
-    content:"";
-    position:absolute;
-    inset:0;
+.raid-party .party-mega.party-strong::before {
     background:
         radial-gradient(circle at 34% 60%,white .4px,transparent 1.2px),
         radial-gradient(circle at 75% 17%,white .4px,transparent 1.2px),
@@ -637,8 +627,8 @@
     mask-image:linear-gradient(transparent,black 26% 64%,transparent 89%);
     z-index:-2;
 }
-.raid-party .party-mega button::before,
-.raid-party .mega-mark::before {
+.raid-party .party-mega.party-strong button::before,
+.raid-party .party-strong .mega-mark::before {
     content:"";
     position:absolute;
     width:48%;
@@ -659,9 +649,7 @@
     inset:0;
     pointer-events:none;
 }
-/* Keep the upper orbit clear of the strength emblem. */
-.raid-party .party-mega.party-strong button::before { left:37%; }
-.raid-party .mega-mark::before {
+.raid-party .party-strong .mega-mark::before {
     top:55%;
     left:20%;
     width:40%;
@@ -680,7 +668,7 @@
     background:url(../imgs/mega.png) center / contain no-repeat;
     box-shadow:0 0 0 .75px #fff9;
 }
-.raid-party .party-mega .pokemon-icon {
+.raid-party .party-mega.party-strong .pokemon-icon {
     filter:drop-shadow(0 0 1px white) drop-shadow(0 0 5px #7d78ffba);
 }
 .raid-party .party-xl {
@@ -692,10 +680,13 @@
     aspect-ratio:1;
     display:grid;
     place-items:end center;
-    filter:drop-shadow(0 1px 1px #250a48) drop-shadow(0 0 3px #f18bff99);
-    color:white;
+    filter:drop-shadow(0 1px 1px #250a4866);
     font:bold 10px/1.2 system-ui,sans-serif;
     overflow-wrap:normal;
+}
+.raid-party .party-strong .party-xl {
+    filter:drop-shadow(0 1px 1px #250a48) drop-shadow(0 0 3px #f18bff99);
+    color:white;
 }
 .raid-party .party-xl img { width:100%; aspect-ratio:1; }
 .raid-party .xl-clock {
@@ -752,11 +743,11 @@
     font:600 11px/1.1 system-ui,sans-serif;
     text-wrap:balance;
 }
-.icon-sheet-unavailable .raid-party :is(.party-mega,.party-strong) .party-name {
+.icon-sheet-unavailable .raid-party .party-strong .party-name {
     color:white;
     text-shadow:0 1px 3px #190f1d;
 }
 @media (forced-colors:active) {
     .raid-party .mega-mark, .raid-party .party-shadow::after { forced-color-adjust:none; }
-    .raid-party .party-strong::after { forced-color-adjust:none; background:ButtonText; }
+    .raid-party .party-strong .strength-mark { text-decoration:underline 2px; }
 }

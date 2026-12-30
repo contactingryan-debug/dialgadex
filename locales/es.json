@@ -699,7 +699,8 @@
     },
     "boss-list": {
         "level-four-now": "Nv. 4 hoy",
-        "strength-help": "El mejor contrario sin megaevolución marca el 100 %. Se destacan todos los que alcanzan el 95 % o más, incluidas las megas.",
+        "strength-help": "El mejor atacante sin megaevolución marca el 100 %. El aura indica un 95 % o más antes del redondeo. El brillo bajo cada Pokémon muestra el tipo de su ataque cargado.",
+        "just-under": "algo menos del {percent}",
         "party-help": "Solo las megas con el nivel 4 desbloqueado pueden ocupar la plaza XL. «Sin debut» incluye futuros contrarios y supone que todas las megas alcanzan el nivel 4.",
         "no-xl": "Sin potenciador XL compatible",
         "party-error": "Contrincantes no disponibles",

@@ -1056,25 +1056,27 @@ button.img-container:focus-visible {
 }
 .profile-details .shadow-icon { display: inline-block; position: static; margin-left: .25em; vertical-align: middle; cursor: pointer; }
 .profile-form { color: var(--col-accent); font-weight: bold; margin-bottom: .25rem; }
-/* GO icon colors are independent of the move and matchup labels. */
-.pokemon-type[data-type="Normal"] { --tone:#aaa8a7; }
-.pokemon-type[data-type="Fire"] { --tone:#fc8540; }
-.pokemon-type[data-type="Water"] { --tone:#399af7; }
-.pokemon-type[data-type="Grass"] { --tone:#58c864; }
-.pokemon-type[data-type="Electric"] { --tone:#f5c130; }
-.pokemon-type[data-type="Ice"] { --tone:#58d1c8; }
-.pokemon-type[data-type="Fighting"] { --tone:#d05161; }
-.pokemon-type[data-type="Poison"] { --tone:#ba6acb; }
-.pokemon-type[data-type="Ground"] { --tone:#e07f52; }
-.pokemon-type[data-type="Flying"] { --tone:#96b7ff; }
-.pokemon-type[data-type="Psychic"] { --tone:#fe6592; }
-.pokemon-type[data-type="Bug"] { --tone:#a6c441; }
-.pokemon-type[data-type="Rock"] { --tone:#bca877; }
-.pokemon-type[data-type="Ghost"] { --tone:#9581d7; }
-.pokemon-type[data-type="Dragon"] { --tone:#279def; }
-.pokemon-type[data-type="Dark"] { --tone:#9c89a7; }
-.pokemon-type[data-type="Steel"] { --tone:#75aabe; }
-.pokemon-type[data-type="Fairy"] { --tone:#ed8dce; }
+/* Share the GO type palette between icons and raid party highlights. */
+.pokemon-type, .raid-party .party-strong {
+    &[data-type="Normal"] { --tone:#aaa8a7; }
+    &[data-type="Fire"] { --tone:#fc8540; }
+    &[data-type="Water"] { --tone:#399af7; }
+    &[data-type="Grass"] { --tone:#58c864; }
+    &[data-type="Electric"] { --tone:#f5c130; }
+    &[data-type="Ice"] { --tone:#58d1c8; }
+    &[data-type="Fighting"] { --tone:#d05161; }
+    &[data-type="Poison"] { --tone:#ba6acb; }
+    &[data-type="Ground"] { --tone:#e07f52; }
+    &[data-type="Flying"] { --tone:#96b7ff; }
+    &[data-type="Psychic"] { --tone:#fe6592; }
+    &[data-type="Bug"] { --tone:#a6c441; }
+    &[data-type="Rock"] { --tone:#bca877; }
+    &[data-type="Ghost"] { --tone:#9581d7; }
+    &[data-type="Dragon"] { --tone:#279def; }
+    &[data-type="Dark"] { --tone:#9c89a7; }
+    &[data-type="Steel"] { --tone:#75aabe; }
+    &[data-type="Fairy"] { --tone:#ed8dce; }
+}
 .pokemon-type i {
     display: block;
     flex: none;

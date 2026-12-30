@@ -319,8 +319,12 @@ function PrepareRaidParty(prefix, boss, onResize) {
                 const badge = counter.projected ? 'XL (' + AuditText('projected') + ')' : 'XL';
                 const percent = BossPartyPercent(counter);
                 const name = RaidLeaderboardName(counter).text();
-                const detail = [percent, xl && badge].filter(Boolean).join(' · ');
+                // A rounded 95% can fall just short of the aura. Convey that distinction without relying on color.
+                const damage = !counter.strong && Math.round(counter.ratio * 100) === 95
+                    ? BossListText('just-under', {percent}) : percent;
+                const detail = [damage, xl && badge].filter(Boolean).join(' · ');
                 slots[i].toggleClass('party-mega', xl).toggleClass('party-strong', counter.strong);
+                if (counter.strong && counter.cm_type) slots[i].attr('data-type', counter.cm_type);
                 const button = $('<button type="button" aria-pressed="false"></button>')
                     .attr('aria-label', detail ? name + ' · ' + detail : name).appendTo(slots[i]);
                 const icon = $('<span class="pokemon-icon" aria-hidden="true"></span>').appendTo(button);

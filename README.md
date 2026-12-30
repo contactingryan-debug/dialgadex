@@ -299,12 +299,14 @@ select the same counter again to open that form in the Pokédex.
 The rainbow candy in the lower right marks the catch XL booster. A small
 clock on the candy means the boost is projected.
 
-All six percentages compare damage with the best non-Mega, including
-Shadows. At 95% or higher, a mint burst, mint percentage and two upward
-chevrons highlight strong attackers. Megas keep their blue and pink aura
-and earn the same chevrons and mint percentage at 95%. A Mega can exceed
-100%. Percentages display as whole numbers. The cutoff uses the unrounded
-rating, so a value just below 95% can display as 95% in regular text.
+The best non-Mega, including Shadows, sets the 100% damage benchmark.
+A Mega can exceed 100%. Only counters at **95% or higher** get an aura
+and a mint percentage. The cutoff uses the unrounded rating, so a value
+just below 95% can display as 95% without an aura.
+
+The glow under the Pokémon matches its charged move type. Regular counters
+get a burst of rays, Shadows get violet flames and Megas get blue and pink
+rings. The Shadow flame, Mega symbol and XL candy stay visible at any rating.
 
 On a Pokémon’s page, **Movesets & filters** expands the full ratings grid,
 catch details and XL controls. Links ending in `#counters` open this section

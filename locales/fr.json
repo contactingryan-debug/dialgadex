@@ -699,7 +699,8 @@
     },
     "boss-list": {
         "level-four-now": "Niv. 4 actuel",
-        "strength-help": "Le meilleur contre hors Méga fixe la référence à 100 %. Tous les contres à 95 % ou plus sont mis en évidence, y compris les Méga-Évolutions.",
+        "strength-help": "Le meilleur contre hors Méga fixe la référence à 100 %. Une aura indique au moins 95 % avant arrondi. La lueur sous chaque Pokémon reprend la couleur du type de son attaque chargée.",
+        "just-under": "un peu moins de {percent}",
         "party-help": "Seules les Méga-Évolutions dont le niveau 4 est débloqué peuvent occuper la place XL. « À venir » ajoute les futurs contres et suppose que toutes les Méga-Évolutions atteignent le niveau 4.",
         "no-xl": "Aucun bonus XL compatible",
         "party-error": "Contres indisponibles",
