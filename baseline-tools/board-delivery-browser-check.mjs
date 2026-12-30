@@ -11,7 +11,7 @@ try {
     const requests = [], errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const headers = {'Access-Control-Allow-Origin':'*'};
-    let primary = 503, alternate = 200, body;
+    let primary = 503, alternate = 200, body, fullRefBody;
     await page.route('**/*', route => {
         const url = new URL(route.request().url());
         if (url.origin === new URL(base).origin) {
@@ -26,6 +26,10 @@ try {
             assert.equal(route.request().headers().accept, 'application/vnd.github.raw+json');
             assert.ok(url.pathname.startsWith('/repos/contactingryan-debug/dialgadex/contents/'));
         } else assert.equal(url.host, 'raw.githubusercontent.com');
+        if (url.pathname.includes('/refs/heads/leaderboard-data/')) {
+            requests.push('full/' + url.pathname.split('/').at(-1));
+            return route.fulfill({headers, body:fullRefBody});
+        }
         requests.push((api ? 'api/' : 'raw/') + url.pathname.split('/').at(-1));
         const status = api ? alternate : primary;
         if (status === 'abort') return route.abort();
@@ -189,6 +193,25 @@ try {
             assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz']);
         } finally { clearTimeout(timer); }
     }
+    // The short branch URL can still serve the last build just after a refresh.
+    await page.evaluate(() => {
+        jb_data_origin = {kind:'master'};
+        Object.defineProperty(window, 'caches', {value:null});
+    });
+    const stale = {...other, version:'0'.repeat(64)};
+    body = pack(stale);
+    fullRefBody = pack({...other, unreleased:forecast});
+    assert.deepEqual((await read(attacker))?.matrix, other.matrix);
+    assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz', 'full/attacker.json.gz']);
+    assert.deepEqual((await read(futureAttacker))?.matrix, forecast.matrix);
+    assert.deepEqual(requests, [], 'The verified replacement must also supply the paired rankings');
+    for (const invalid of [stale, {...other, digest:'bad'}]) {
+        fullRefBody = pack(invalid);
+        assert.equal(await read(attacker), null);
+        assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz', 'full/attacker.json.gz']);
+    }
+    assert.equal(await read({...attacker, settings:{...attacker.settings, party:2}}), null);
+    assert.deepEqual(requests.splice(0), ['raw/attacker.json.gz'], 'Custom settings cannot use the replacement');
     assert.deepEqual(errors, []);
     console.log('Verified both release states, tab preloading, shared requests, reload, storage failures, invalid data and retries.');
 } finally {

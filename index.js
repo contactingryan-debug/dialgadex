@@ -8,6 +8,8 @@ $(document).ready(Main);
 // global constants and variables
 let current_pkm_obj = null; // current pokedex pokemon's pkm_obj
 let pageRequest = 0;
+let initialDataLoad;
+let raidPreloadPending = false;
 
 const pages = [
     {id: 'pokedex-page', template_path: 'templates/pokedex.html?v=f0b9e852743f', binder: BindPokeDex},
@@ -38,22 +40,36 @@ async function Main() {
     if (startGBL) LoadBattleLeague();
 
     // Load Data
-    let loadPromises = [];
-    loadPromises.push(LoadJSONData());
-    loadPromises.push(SetLocale(undefined, {initial: true}));
-    loadPromises.push(LoadFallbackLocale());
+    initialDataLoad = Promise.all([
+        LoadJSONData(), SetLocale(undefined, {initial: true}), LoadFallbackLocale()
+    ]);
     try {
-        await Promise.all(loadPromises);
+        const [dataReady] = await initialDataLoad;
 
         TranslateElement($('body'));
         DisplaySelectedLang();
-        if (!startGBL || !new URLSearchParams(location.search).has('gbl')) CheckURLAndAct();
+        const showingGBL = startGBL && new URLSearchParams(location.search).has('gbl');
+        raidPreloadPending = dataReady && jb_data_origin.kind === 'master';
+        if (!showingGBL) CheckURLAndAct();
         if (jb_pkm) InitializePokemonSearch();
+        if (showingGBL) PreloadRaidPage(); // GBL can already be visible when battle data arrives.
     }
     catch (err) {
         console.error("Fatal error in JSON data load.");
         return false;
     }
+}
+
+// Run once, after the first successful navigation. A superseded template must
+// never hold up the preload. A direct leaderboard visit supplies its own inputs.
+function PreloadRaidPage(selected) {
+    if (!raidPreloadPending) return false;
+    raidPreloadPending = false;
+    const board = pages.find(page => page.id === 'raid-leaderboard');
+    // Keep the template detached. Translation and event binding belong to the first visit.
+    if (!board.loadingPromise) board.templatePromise = FetchTemplate(board.template_path, {preload:true});
+    QueueRaidBoardPreload(selected);
+    return true;
 }
 
 /**
@@ -411,6 +427,7 @@ async function LoadPage(pageName) {
         left: 0,
         behavior: "smooth",
     });
+    if (pageName !== 'raid-leaderboard') PreloadRaidPage();
     return true;
 }
 
@@ -421,7 +438,9 @@ async function LoadAndApplyTemplate(page) {
     try {
         const pageDiv = $("#"+page.id);
 
-        const templateElement = await FetchTemplate(page.template_path);
+        const preloaded = page.templatePromise && await page.templatePromise;
+        delete page.templatePromise;
+        const templateElement = preloaded || await FetchTemplate(page.template_path);
         TranslateElement(templateElement);
         templateElement.children().appendTo(pageDiv);
 

@@ -17,19 +17,20 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     const files = new Map();
     const served = [];
+    let replaying = false;
+    let templates = 0;
+    page.on('request', request => {
+        if (replaying && new URL(request.url()).pathname.endsWith('/templates/raid-leaderboard.html')) templates++;
+    });
     await page.route('**/leaderboard-data/*.json.gz', route => {
         if (route.request().url().endsWith('/game-data.json.gz'))
             return route.fulfill({status:200, body:gameData, headers:{'Access-Control-Allow-Origin':'*'}});
         const file = new URL(route.request().url()).pathname.split('/').pop();
-        const bytes = files.size === 2 && files.get(file);
-        served.push(file);
+        const bytes = replaying && files.get(file);
+        if (replaying) served.push(file);
         return route.fulfill({status:bytes ? 200 : 404, body:bytes || '', headers:{'Access-Control-Allow-Origin':'*'}});
     });
-    await page.goto(new URL('?faq',base).href,{waitUntil:'domcontentloaded'});
-    await page.locator('#faq').waitFor();
-    assert.equal(await page.evaluate(() => jb_data_origin?.kind === 'master' && jb_data_origin.digest),
-        candidate.digest, 'Leaderboard did not use the verified Game Master candidate');
-    await page.evaluate(() => {
+    await page.addInitScript(() => {
         window.starts = 0;
         window.Worker = class extends Worker {
             constructor(...args) { super(...args); window.starts++; }
@@ -48,6 +49,13 @@ try {
             };
         };
     });
+    async function openFAQ() {
+        await page.goto(new URL('?faq',base).href,{waitUntil:'domcontentloaded'});
+        await page.locator('#faq').waitFor();
+        assert.equal(await page.evaluate(() => jb_data_origin?.kind === 'master' && jb_data_origin.digest),
+            candidate.digest, 'Leaderboard did not use the verified Game Master candidate');
+    }
+    await openFAQ();
     const pending = [];
     const views = [];
     const bosses = new Map();
@@ -97,24 +105,31 @@ try {
             views.push({mode, options, board, scores});
         }
     }
-    // Exercise both directions with the real paired files and no generated matrices in memory.
-    const starts = await page.evaluate(() => {
-        raidLeaderboardCache.clear();
-        return window.starts;
-    });
-    served.length = 0;
+    // Start on a different page with both files available and no generated matrices in memory.
+    await page.goto('about:blank');
+    replaying = true;
+    await openFAQ();
+    await page.waitForFunction(() => [false,true].every(mega =>
+        raidLeaderboardCache.get(JSON.stringify(GetRaidLeaderboardSnapshot(mega)))?.updated),
+        null, {timeout:10000, polling:100});
+    assert.ok(await page.locator('#faq').isVisible());
+    assert.equal(await page.locator('.raid-entry').count(), 0);
+    assert.equal(templates, 1, 'The first leaderboard visit should already have its template');
+    assert.equal(await page.evaluate(() => window.starts), 0);
+    assert.deepEqual(served.slice().sort(), ['attacker.json.gz', 'mega.json.gz']);
     const released = views.filter(view => !view.options.unreleased);
     const upcoming = views.filter(view => view.options.unreleased);
     for (const {mode, options, board, scores} of [...released, ...upcoming.reverse()]) {
         const replay = await page.evaluate(options => window.runBoard(options), options);
         assert.ok(replay.saved);
-        assert.equal(replay.starts, starts);
+        assert.equal(replay.starts, 0);
         assert.equal(replay.digest, board.digest);
         if (scores) assert.equal(replay.scores, scores);
         await page.waitForFunction(({mega, unreleased}) => [...raidLeaderboardCache.values()].some(({matrix, updated}) =>
             updated && matrix.settings.includeMegas !== mega && matrix.settings.includeUnreleased === unreleased),
             options, {timeout:10000});
-        assert.deepEqual(served, ['attacker.json.gz', 'mega.json.gz'], 'Both tabs and release states share two downloads');
+        assert.equal(templates, 1);
+        assert.equal(served.length, 2, 'Both tabs and release states share the startup downloads');
         console.log(mode, options.unreleased ? 'unreleased' : 'released', scores ? 'rebuilt' : 'unchanged',
             board.matrix.bosses.length, 'bosses', files.get(mode + '.json.gz').length, 'bytes per file');
     }

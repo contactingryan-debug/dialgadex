@@ -592,3 +592,13 @@ The calculation formulas and upstream data sources are unchanged.
 
 - Move the released Shadow flame from the raid grid to the boss name in
   touch, mouse and keyboard previews. Keep the Shadow markers on counters.
+
+## December 29, 2026 — Leaderboards on startup
+
+- Prepare both raid leaderboards, their shared template and Pokémon icons
+  when opening any page. Keep the visible page and direct links responsive.
+- Reuse downloads already in progress. If a board matches the settings but
+  has a different input version, check the full branch reference once and
+  verify the replacement before using it.
+- Check startup from the FAQ and replay all four views with the saved files
+  before publishing a refresh.

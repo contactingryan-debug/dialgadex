@@ -97,12 +97,15 @@ async function ReadRaidBoardFile(response, mode, version, settings) {
         const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
         // Released stays at the root so earlier downloads and older clients still work.
         const {unreleased, ...released} = await new Response(stream).json();
-        const board = await VerifyRaidBoard(settings.includeUnreleased ? unreleased : released, version, settings);
+        const selected = settings.includeUnreleased ? unreleased : released;
+        if (selected?.version !== version && /^[a-f0-9]{64}$/.test(selected?.version)
+                && JSON.stringify(selected.matrix?.settings) === JSON.stringify(settings)) return {stale:true};
+        const board = await VerifyRaidBoard(selected, version, settings);
         const other = settings.includeUnreleased ? released : unreleased;
         if (board && other?.version) raidBoardPreloads.set(mode, other);
-        return board;
+        return {board};
     } catch {
-        return null;
+        return {};
     }
 }
 
@@ -143,7 +146,7 @@ function CanReadRaidSnapshot({settings}) {
     return window.DecompressionStream && window.crypto?.subtle && (!settings.includeUnreleased || settings.preview);
 }
 
-async function ReadRaidSnapshot(snapshot) {
+async function ReadRaidSnapshot(snapshot, priority) {
     if (!CanReadRaidSnapshot(snapshot)) return null;
     const mode = snapshot.settings.includeMegas ? 'mega' : 'attacker';
     const url = RAID_SNAPSHOT_ROOT + mode + '.json.gz';
@@ -166,15 +169,23 @@ async function ReadRaidSnapshot(snapshot) {
             return cache?.match(url);
         });
         const hit = stored && await ReadRaidBoardFile(stored, mode, version, snapshot.settings);
-        if (hit) return hit;
+        if (hit?.board) return hit.board;
         // Mega includes all XL matchups and is several times larger than Attacker.
-        const bytes = await FetchRaidFile(url, snapshot.settings.includeMegas ? 6000 : 2500);
+        let bytes = await FetchRaidFile(url, snapshot.settings.includeMegas ? 6000 : 2500, {priority});
         if (!bytes) return null;
-        const board = await ReadRaidBoardFile(new Response(bytes), mode, version, snapshot.settings);
+        let result = await ReadRaidBoardFile(new Response(bytes), mode, version, snapshot.settings);
+        // The short branch URL can lag behind a release. Check the full ref once,
+        // with the same input and digest requirements, before calculating locally.
+        if (result.stale && jb_data_origin?.kind === 'master') {
+            bytes = await FetchRaidFile(url, 2000, {priority, fullRef:true});
+            if (!bytes) return null;
+            result = await ReadRaidBoardFile(new Response(bytes), mode, version, snapshot.settings);
+        }
+        const {board} = result;
         if (board) await WithRaidStorage(async () => {
             if (!await RaidBoardBytes(mode, bytes)) await cache?.put(url, new Response(bytes));
         });
-        return board;
+        return board || null;
     } catch {
         // Missing, outdated or unreadable files must never prevent a live calculation.
         return null;
@@ -271,7 +282,7 @@ function CacheRaidBoard(key, board) {
     raidLeaderboardCache.set(key, board);
 }
 
-async function GetSavedRaidBoard(snapshot, key) {
+async function GetSavedRaidBoard(snapshot, key, priority) {
     if (!(raidLeaderboardCache instanceof Map)) raidLeaderboardCache = new Map();
     if (raidLeaderboardCache.has(key)) return raidLeaderboardCache.get(key);
 
@@ -284,9 +295,9 @@ async function GetSavedRaidBoard(snapshot, key) {
         // An unsupported preview configuration should calculate immediately.
         if (!CanReadRaidSnapshot(snapshot)) return null;
         await pending.promise;
-        return GetSavedRaidBoard(snapshot, key);
+        return GetSavedRaidBoard(snapshot, key, priority);
     }
-    const promise = ReadRaidSnapshot(snapshot).then(saved => {
+    const promise = ReadRaidSnapshot(snapshot, priority).then(saved => {
         if (saved) CacheRaidBoard(key, saved);
         return saved;
     }).finally(() => raidBoardReads.delete(mode));
@@ -294,13 +305,18 @@ async function GetSavedRaidBoard(snapshot, key) {
     return promise;
 }
 
-function PreloadOtherRaidBoard(snapshot, request) {
-    // Give the visible board a paint first. Background work never renders or starts a worker.
+function QueueRaidBoardPreload(selected, request) {
+    // Let the opening page paint and apply URL filters. Startup covers both tabs
+    // across navigation. Later filter changes only need the unselected tab.
     requestAnimationFrame(() => setTimeout(() => {
-        if (request !== raidLeaderboardRequest) return;
-        const settings = {...snapshot.settings, includeMegas:!snapshot.settings.includeMegas};
-        const other = {...snapshot, settings};
-        GetSavedRaidBoard(other, JSON.stringify(other));
+        if (request !== undefined && request !== raidLeaderboardRequest) return;
+        if (!selected) LoadPokemonIconSheet('low');
+        const snapshot = selected || GetRaidLeaderboardSnapshot();
+        const modes = selected ? [!selected.settings.includeMegas] : [false, true];
+        for (const includeMegas of modes) {
+            const board = {...snapshot, settings:{...snapshot.settings, includeMegas}};
+            GetSavedRaidBoard(board, JSON.stringify(board), 'low');
+        }
     }, 0));
 }
 
@@ -308,7 +324,7 @@ async function LoadRaidMatrix(snapshot, request, {onProgress, preloadOther} = {}
     const key = JSON.stringify(snapshot);
     const saved = await GetSavedRaidBoard(snapshot, key);
     if (request !== raidLeaderboardRequest) return;
-    if (preloadOther && saved?.updated) PreloadOtherRaidBoard(snapshot, request);
+    if (preloadOther && saved?.updated) QueueRaidBoardPreload(snapshot, request);
     let matrix = saved?.matrix;
     if (!matrix) {
         try {
@@ -374,8 +390,15 @@ async function LoadRaidLeaderboard() {
     raidLeaderboardMatrix = null;
     raidLeaderboardResult = null;
     try {
-        const matrix = await LoadRaidMatrix(GetRaidLeaderboardSnapshot(), request, {
-            preloadOther:true,
+        // The player can leave GBL before the opening battle data has arrived.
+        await initialDataLoad;
+        if (request !== raidLeaderboardRequest) return;
+        const snapshot = GetRaidLeaderboardSnapshot();
+        // On a direct visit, start the other tab without waiting for the first download.
+        // Later visits may have custom settings. Only preload after finding a matching board.
+        const direct = PreloadRaidPage(snapshot);
+        const matrix = await LoadRaidMatrix(snapshot, request, {
+            preloadOther:!direct,
             onProgress(data) {
                 $('#raid-progress').attr('max', data.total).val(data.completed);
                 $('#raid-status').text(RaidLeaderboardText('progress', data));

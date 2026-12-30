@@ -175,15 +175,16 @@ function ValidGameSnapshot(payload) {
 
 // Retry transport failures once using GitHub's other public representation
 // of the same file. A missing file or failed validation must still fall back.
-async function FetchRaidFile(url, timeout) {
+async function FetchRaidFile(url, timeout, {priority = 'auto', fullRef = false} = {}) {
     const api = 'https://api.github.com/repos/contactingryan-debug/dialgadex/contents/' +
         url.slice(RAID_SNAPSHOT_ROOT.length) + '?ref=leaderboard-data';
-    for (const source of [url, api]) {
+    const sources = fullRef ? [url.replace('/leaderboard-data/', '/refs/heads/leaderboard-data/')] : [url, api];
+    for (const source of sources) {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), source === url ? timeout : 2000);
+        const timer = setTimeout(() => controller.abort(), source === api ? 2000 : timeout);
         try {
             const response = await fetch(source, {
-                signal:controller.signal, credentials:'omit', referrerPolicy:'no-referrer',
+                signal:controller.signal, priority, credentials:'omit', referrerPolicy:'no-referrer',
                 headers:source === api ? {Accept:'application/vnd.github.raw+json'} : {},
             });
             if (response.ok) return await response.arrayBuffer();
@@ -383,9 +384,11 @@ async function FetchJSON(URL, fallbackURL, onSuccess, onFallback, onFailure) {
 /**
  * Fetch template from a URL and return as a temporary div (not yet loaded into page)
  */
-async function FetchTemplate(URL) {
+async function FetchTemplate(URL, {preload = false} = {}) {
+    const controller = preload && new AbortController();
+    const timer = preload && setTimeout(() => controller.abort(), 2500);
     try {
-        const response = await fetch(URL);
+        const response = await fetch(URL, preload ? {signal:controller.signal, priority:'low'} : undefined);
         if (!response.ok) throw new Error(`Template load request failed: ${response.status}`);
 
         const innerHTML = await response.text();
@@ -393,8 +396,12 @@ async function FetchTemplate(URL) {
         temporaryElement.html(innerHTML);
         return temporaryElement
     } catch (err) {
+        // A speculative read must leave the normal navigation path free to retry.
+        if (preload) return null;
         console.error("Critical Error: Template load failed", err.message);
         throw err;
+    } finally {
+        if (preload) clearTimeout(timer);
     }
 }
 

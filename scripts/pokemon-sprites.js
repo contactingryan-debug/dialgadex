@@ -363,9 +363,10 @@ function CostumeIconSources(icon, shiny = false) {
 }
 
 let pokemonIconSheet;
-function LoadPokemonIconSheet() {
+function LoadPokemonIconSheet(priority = 'auto') {
     if (pokemonIconSheet) return;
     const sheet = pokemonIconSheet = new Image();
+    sheet.fetchPriority = priority;
     sheet.onerror = () => {
         sheet.onerror = () => document.documentElement.classList.add('icon-sheet-unavailable');
         sheet.src = JB_URL + 'graphics/pokemonicons-sheet.png';

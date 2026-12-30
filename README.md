@@ -424,11 +424,17 @@ and the rankings with **Unreleased** enabled. Switching the filter uses the
 matchups already downloaded for that view. A direct Unreleased link works
 the same way.
 
-After the selected leaderboard appears with verified results, PalkiaDex
-loads the other tab in the background using the same release setting.
-Switching tabs during that download reuses the request. Once the results
-are ready, switching needs no additional download. A failed preload leaves
-the current tab alone and the other tab can retry when selected.
+PalkiaDex shows the page you opened first. Once verified battle data is
+available, it prepares both leaderboards, the shared layout and Pokémon icons
+in the background. Your page, filters and history stay unchanged. If you
+open a leaderboard directly, the selected tab gets priority and the other
+tab can load at the same time. GO Battle League can open before raid data
+arrives.
+
+The first leaderboard visit and tab changes reuse any matching download in
+progress. Once ready, the saved rankings need no additional download. If a
+preload fails, PalkiaDex can retry when you select that tab. Background
+loading never starts the battle calculator.
 
 The browser checks each set of matchups against its own
 calculation inputs, worker and scoring versions, settings and digest before
@@ -442,7 +448,10 @@ It also accepts earlier downloads in Cache Storage. An older released-only
 file can still serve released rankings until the first Unreleased request
 fetches the combined file. A stalled storage operation
 times out after 350 ms. A temporary download failure gets one retry through
-GitHub's public API. If neither source works the browser can still calculate.
+GitHub's public API. If a downloaded board has matching settings but a
+different input version, the browser checks the full Git branch reference
+once in case the shorter URL still serves an older build. If no matching
+file is available the browser can still calculate.
 PalkiaDex rechecks current inputs and the digest on every read. A saved board never
 grants a release or overrides game data. Filters, sorting and details still use
 the same scoring code.
@@ -458,8 +467,8 @@ Each refresh checks the inputs for all four views and rebuilds any that
 changed. Changes to calculation scripts or data on
 main and manual runs force regeneration. Use Actions → Refresh raid leaderboards → Run workflow
 on main for a manual refresh. The browser must replay all four views against
-the candidate battle data, preload in both directions and use exactly two
-leaderboard downloads before a single commit publishes all three files. A failed check
+the candidate battle data, preload both tabs from the FAQ and use exactly
+two leaderboard downloads before a single commit publishes all three files. A failed check
 leaves the previous files intact.
 The workflow uses the standard hosted Linux runner and does not publish Pages.
 
