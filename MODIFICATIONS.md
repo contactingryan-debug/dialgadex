@@ -613,3 +613,11 @@ The calculation formulas and upstream data sources are unchanged.
 - Show weakness icons with the counters, ordered by the best matching
   charged moves in the existing results. Reserve the row while loading
   so the raid card stays in place.
+
+## December 29, 2026 — Returning to the leaderboard
+
+- Show the last verified Attacker or Mega rankings, including Unreleased,
+  while checking for changes. Keep saved rows and Best Against details
+  separate from battle data and the live calculator.
+- Test all four views with the battle download on hold and confirm that
+  unchanged results preserve open rows after verification.

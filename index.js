@@ -9,12 +9,13 @@ $(document).ready(Main);
 let current_pkm_obj = null; // current pokedex pokemon's pkm_obj
 let pageRequest = 0;
 let initialDataLoad;
+let initialLocaleLoad;
 let raidPreloadPending = false;
 
 const pages = [
     {id: 'pokedex-page', template_path: 'templates/pokedex.html?v=f0b9e852743f', binder: BindPokeDex},
     {id: 'strongest', template_path: 'templates/rankings.html?v=889850049abc', binder: BindRankings},
-    {id: 'raid-leaderboard', template_path: 'templates/raid-leaderboard.html?v=fee76ffa7c48', binder: BindRaidLeaderboard},
+    {id: 'raid-leaderboard', template_path: 'templates/raid-leaderboard.html?v=708b6dd3f0c6', binder: BindRaidLeaderboard},
     {id: 'boss-list', template_path: 'templates/boss-list.html?v=5221906ad801', binder: BindBossList},
     {id: 'gbl', template_path: 'templates/gbl.html?v=51020ceaf5e7'},
     {id: 'data-audit', template_path: 'templates/data-audit.html?v=0f94bd0f83b1', binder: BindDataAudit},
@@ -36,23 +37,34 @@ async function Main() {
 
     // The GBL roster is independent of raid data. A direct link can
     // display its searches even while the battle dataset is downloading.
-    const startGBL = new URLSearchParams(location.search).has('gbl');
-    if (startGBL) LoadBattleLeague();
+    const params = new URLSearchParams(location.search);
+    if (params.has('gbl')) LoadBattleLeague();
 
-    // Load Data
-    initialDataLoad = Promise.all([
-        LoadJSONData(), SetLocale(undefined, {initial: true}), LoadFallbackLocale()
-    ]);
+    const battle = LoadJSONData();
+    initialLocaleLoad = Promise.all([SetLocale(undefined, {initial: true}), LoadFallbackLocale()]);
+    initialDataLoad = Promise.all([battle, initialLocaleLoad]).then(([ready]) => {
+        raidPreloadPending = ready && jb_data_origin.kind === 'master';
+        return ready;
+    });
     try {
-        const [dataReady] = await initialDataLoad;
-
+        // The home page and direct leaderboard links can show saved rows as
+        // soon as their language is ready. Other routes still need live data.
+        const startBoard = !['gbl','bosses','audit','p'].some(key => params.has(key))
+            && (params.has('leaderboard') || [...params.keys()].every(key => key === 'lang'));
+        if (startBoard) {
+            const board = pages.find(page => page.id === 'raid-leaderboard');
+            board.templatePromise = FetchTemplate(board.template_path, {preload:true});
+            LoadPokemonIconSheet();
+        }
+        await initialLocaleLoad;
         TranslateElement($('body'));
         DisplaySelectedLang();
-        const showingGBL = startGBL && new URLSearchParams(location.search).has('gbl');
-        raidPreloadPending = dataReady && jb_data_origin.kind === 'master';
-        if (!showingGBL) CheckURLAndAct();
+        if (startBoard && !pageRequest) CheckURLAndAct();
+        await initialDataLoad;
+        // A click during startup owns navigation. Never replay it on refresh.
+        if (!pageRequest) CheckURLAndAct();
+        else if (!new URLSearchParams(location.search).has('leaderboard')) PreloadRaidPage();
         if (jb_pkm) InitializePokemonSearch();
-        if (showingGBL) PreloadRaidPage(); // GBL can already be visible when battle data arrives.
     }
     catch (err) {
         console.error("Fatal error in JSON data load.");
@@ -67,7 +79,7 @@ function PreloadRaidPage(selected) {
     raidPreloadPending = false;
     const board = pages.find(page => page.id === 'raid-leaderboard');
     // Keep the template detached. Translation and event binding belong to the first visit.
-    if (!board.loadingPromise) board.templatePromise = FetchTemplate(board.template_path, {preload:true});
+    if (!board.loadingPromise && !board.templatePromise) board.templatePromise = FetchTemplate(board.template_path, {preload:true});
     QueueRaidBoardPreload(selected);
     return true;
 }
@@ -406,6 +418,9 @@ async function LoadPage(pageName) {
     const request = ++pageRequest;
     if (pageName !== 'raid-leaderboard') CancelRaidLeaderboardLoad();
     if (pageName !== 'boss-list') HideBossListPopup();
+    if (pageName === 'raid-leaderboard') await initialLocaleLoad;
+    else if (pageName !== 'gbl' && !jb_pkm) await initialDataLoad;
+    if (request !== pageRequest) return false;
     for (const page of pages) $('#' + page.id).css('display', 'none');
     const page = pages.find(page => page.id === pageName);
     if (page) {

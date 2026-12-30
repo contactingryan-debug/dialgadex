@@ -22,6 +22,7 @@ function BindMoveEditor() {
             $("#overlay").removeClass("active");
 
             if (made_edits) {
+                battleDataEdited = true;
                 ClearTypeTiers();
                 ClearMoveUserMap();
                 ClearMoveData();
@@ -184,6 +185,7 @@ function BindMoveEditor() {
 }
 
 let made_edits = false;
+let battleDataEdited = false;
 let editor_action = "";
 /**
  * Opens the dialog to the specified move (including showing the dialog)
@@ -387,6 +389,17 @@ function GetMoveLink(move_name, move_type, is_elite, asButton = false) {
     let move_obj = jb_fm.find(e=>e.name==move_name);
     if (!move_obj) move_obj = FindChargedMove(move_name);
 
+    const span = GetMoveLabel(move_obj, move_type, is_elite);
+    const link = asButton ? $('<button type="button"></button>').append(span) : span;
+    link.on("click", function (e) {
+        e.preventDefault();
+        OpenMoveEditor(move_name);
+    });
+
+    return link;
+}
+
+function GetMoveLabel(move_obj, move_type, is_elite, saved = false) {
     if (move_type === undefined) {
         move_type = move_obj.type;
     }
@@ -396,22 +409,19 @@ function GetMoveLink(move_name, move_type, is_elite, asButton = false) {
     const span = $("<span></span>");
     span.addClass("type-text bg-" + move_type);
 
-    let move_text = TranslatedMoveName(move_obj.id, move_obj.type, move_obj.name);
+    const label = move_obj.projection_label || move_obj.name;
+    let move_text = saved && move_obj.projection_base_id != null
+        ? TranslatedMoveName(move_obj.projection_base_id, move_obj.type, label.replace(/\+$/, '')) + '+'
+        : TranslatedMoveName(move_obj.id, move_obj.type, label);
     if (is_elite && !move_obj.mega_temp)
         move_text += "*";
     span.text(move_text);
     if (move_obj.mega_temp)
         span.append("<sup>"+ settings_supermega_level +"</sup>");
     if (move_obj._plus_projection) span.append($('<sup class="plus-projected">P</sup>')
-        .attr('title', PlusMoveProjectionSummary(move_obj)).attr('aria-label', GetTranslation('plus-moves.projected')));
-    
-    const link = asButton ? $('<button type="button"></button>').append(span) : span;
-    link.on("click", function (e) {
-        e.preventDefault();
-        OpenMoveEditor(move_name);
-    });
-
-    return link;
+        .attr('title', saved ? GetTranslation('plus-moves.projected') : PlusMoveProjectionSummary(move_obj))
+        .attr('aria-label', GetTranslation('plus-moves.projected')));
+    return span;
 }
 
 
@@ -501,6 +511,8 @@ function BindMoveSetEditor() {
     });
     $("#moveset-edit").on("close", function(e) {
         if (e.target === e.currentTarget) {// only apply to this, not children
+            if (['fm_add', 'cm_add', 'fm_rem', 'cm_rem'].some(key => current_pkm_obj?.[key]?.length))
+                battleDataEdited = true;
             ClearTypeTiers();
             ClearMoveUserMap();
             UpdatePokemonStatsAndURL();

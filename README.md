@@ -431,6 +431,15 @@ and the rankings with **Unreleased** enabled. Switching the filter uses the
 matchups already downloaded for that view. A direct Unreleased link works
 the same way.
 
+On a return visit, the home page and direct leaderboard links can show
+the last verified rankings while PalkiaDex checks for new battle data.
+The date above the tabs identifies the saved results. You can switch tabs,
+change filters and open Best Against while the check runs. Move editing
+becomes available after verification. An unchanged list stays in place.
+If the check fails, the saved rankings remain visible with their date.
+The first visit, cleared storage or a change to the scoring rules can
+require a fresh load.
+
 PalkiaDex shows the page you opened first. Once verified battle data is
 available, it prepares both leaderboards, the shared layout and Pokémon icons
 in the background. Your page, filters and history stay unchanged. If you
@@ -451,7 +460,14 @@ Unreleased also selects the live calculator.
 
 The tab remembers four recent matrices. Where browser storage is available,
 PalkiaDex keeps a verified compressed file per board in IndexedDB across reloads.
-It also accepts earlier downloads in Cache Storage. An older released-only
+It also keeps four compact display copies in local storage. Each contains
+scores, contributing matchups and move labels from a verified board. The
+page checks the saved copy’s digest, settings and calculation versions
+before displaying it. These copies never supply game data or calculator
+inputs. When the game data changes, the browser checks both release states
+even if only one is open.
+
+PalkiaDex also accepts earlier downloads in Cache Storage. An older released-only
 file can still serve released rankings until the first Unreleased request
 fetches the combined file. A stalled storage operation
 times out after 350 ms. A temporary download failure gets one retry through
@@ -459,9 +475,9 @@ GitHub's public API. If a downloaded board has matching settings but a
 different input version, the browser checks the full Git branch reference
 once in case the shorter URL still serves an older build. If no matching
 file is available the browser can still calculate.
-PalkiaDex rechecks current inputs and the digest on every read. A saved board never
-grants a release or overrides game data. Filters, sorting and details still use
-the same scoring code.
+PalkiaDex rechecks current inputs and the digest before using a matrix.
+A saved board never grants a release or overrides game data. Filters,
+sorting and details still use the same scoring code.
 
 **Refresh raid leaderboards** checks at 6 AM and 6 PM Pacific, including
 daylight saving changes. A separate read-only job runs at minutes 7 and 37

@@ -174,7 +174,7 @@ function TranslateEverything() {
     document.getElementById("move-type-links-bytype")?.updateTranslations();
 
     // Rebuild search
-    InitializePokemonSearch();
+    if (jb_pkm) InitializePokemonSearch();
 
     DisplaySelectedLang();
 }
@@ -252,7 +252,8 @@ function TranslatedSpeciesName(id, fallback, shadow = false) {
  * Used for lookups into base data (GM JSON, graphics)
  */
 function UntranslatedSpeciesName(id) {
-    return jb_names[id];
+    // Cached raid details can request sprites before the battle roster arrives.
+    return jb_names?.[id] || fallbackMap?.pokedata?.species?.[id] || '';
 }
 
 /**

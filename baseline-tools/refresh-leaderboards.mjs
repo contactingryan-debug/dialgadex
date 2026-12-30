@@ -17,14 +17,16 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     const files = new Map();
     const served = [];
-    let replaying = false;
+    let replaying = false, holdBattleData;
     let templates = 0;
     page.on('request', request => {
         if (replaying && new URL(request.url()).pathname.endsWith('/templates/raid-leaderboard.html')) templates++;
     });
-    await page.route('**/leaderboard-data/*.json.gz', route => {
-        if (route.request().url().endsWith('/game-data.json.gz'))
+    await page.route('**/leaderboard-data/*.json.gz', async route => {
+        if (route.request().url().endsWith('/game-data.json.gz')) {
+            await holdBattleData;
             return route.fulfill({status:200, body:gameData, headers:{'Access-Control-Allow-Origin':'*'}});
+        }
         const file = new URL(route.request().url()).pathname.split('/').pop();
         const bytes = replaying && files.get(file);
         if (replaying) served.push(file);
@@ -119,12 +121,19 @@ try {
     assert.deepEqual(served.slice().sort(), ['attacker.json.gz', 'mega.json.gz']);
     const released = views.filter(view => !view.options.unreleased);
     const upcoming = views.filter(view => view.options.unreleased);
-    for (const {mode, options, board, scores} of [...released, ...upcoming.reverse()]) {
+    const rankings = () => page.locator('.raid-entry').evaluateAll(entries => entries.map(entry => ({
+        key:entry.dataset.key, tier:entry.closest('.raid-tier-group').dataset.tier, label:entry.firstElementChild.textContent,
+    })));
+    for (const view of [...released, ...upcoming.reverse()]) {
+        const {mode, options, board, scores} = view;
         const replay = await page.evaluate(options => window.runBoard(options), options);
         assert.ok(replay.saved);
         assert.equal(replay.starts, 0);
         assert.equal(replay.digest, board.digest);
         if (scores) assert.equal(replay.scores, scores);
+        view.expected = await rankings();
+        view.forecast = await page.evaluate(() => raidLeaderboardResult.rows.find(row =>
+            row.matchups.some(m => m.points > 0 && m.cm.includes(' [forecast:')))?.key);
         await page.waitForFunction(({mega, unreleased}) => [...raidLeaderboardCache.values()].some(({matrix, updated}) =>
             updated && matrix.settings.includeMegas !== mega && matrix.settings.includeUnreleased === unreleased),
             options, {timeout:10000});
@@ -133,10 +142,40 @@ try {
         console.log(mode, options.unreleased ? 'unreleased' : 'released', scores ? 'rebuilt' : 'unchanged',
             board.matrix.bosses.length, 'bosses', files.get(mode + '.json.gz').length, 'bytes per file');
     }
+    // A returning visitor can read all four lists while the game data is still in flight.
+    // Revalidation must leave unchanged rows (including an open disclosure) in place.
+    for (const {options:{mega, unreleased}, expected, forecast, board} of views) {
+        let resume;
+        holdBattleData = new Promise(resolve => { resume = resolve; });
+        const query = '?leaderboard' + (mega ? '&megas' : '') + (unreleased ? '&unreleased' : '');
+        try {
+            await page.goto(new URL(query,base).href, {waitUntil:'domcontentloaded'});
+            const entries = page.locator('.raid-entry');
+            await entries.first().locator('summary').waitFor({timeout:2500});
+            assert.deepEqual(await rankings(), expected, query);
+            assert.equal(await page.locator('#raid-loading').isVisible(), false);
+            assert.equal(await page.evaluate(() => jb_data_origin), null);
+            const index = forecast ? expected.findIndex(row => row.key === forecast) : 0;
+            assert.ok(index >= 0);
+            const entry = entries.nth(index);
+            if (!await entry.isVisible()) await page.locator('#raid-tier-toggle').click();
+            await entry.locator('summary').click();
+            await entry.locator('.raid-matchup').first().waitFor({timeout:1000});
+            if (forecast) assert.ok(await entry.locator('.plus-projected').count());
+            await entry.evaluate(el => { window.savedEntry = el; });
+        } finally { resume(); }
+        await page.waitForFunction(() => raidLeaderboardMatrix && raidLeaderboardResult);
+        assert.equal(await page.evaluate(() => window.savedEntry.isConnected && window.savedEntry.open), true);
+        assert.ok(await page.locator('.raid-entry[open] .raid-matchup-moves button').count());
+        assert.equal(await page.evaluate(() => RaidFingerprint(raidLeaderboardMatrix)), board.digest);
+        assert.equal(await page.evaluate(() => window.starts), 0);
+        assert.equal(served.length, 2, 'Unchanged rankings need no new file');
+    }
     for (const mega of [false,true]) {
         assert.equal(await page.evaluate(async mega => {
             const changed = GetRaidLeaderboardSnapshot(mega);
             changed.settings.party++;
+            if (await ReadRaidPreview(changed.settings)) throw Error('Custom settings showed a saved ranking');
             return await ReadRaidSnapshot(changed);
         },mega),null);
     }

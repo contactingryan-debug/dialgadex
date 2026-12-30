@@ -7,6 +7,7 @@ const raidBoardPreloads = new Map();
 const raidBoardReads = new Map();
 let raidLeaderboardMatrix = null;
 let raidLeaderboardResult = null;
+let raidLeaderboardPreview = null;
 let raidLeaderboardTiers = new Map();
 let raidLeaderboardTierFrame = 0;
 let raidLeaderboardTierObserver = null;
@@ -48,8 +49,18 @@ function CancelRaidWorker() {
     raidLeaderboardReject = null;
 }
 
-function GetRaidLeaderboardSnapshot(includeMegas = GetRaidLeaderboardIncludeMegas()) {
-    const includeUnreleased = GetIncludeUnreleased();
+function GetRaidLeaderboardSettings(includeMegas, includeUnreleased) {
+    return {
+        levels: [...settings_default_level], xlBudget: settings_xl_budget,
+        team: settings_team_size_normal, megaTeam: settings_team_size_mega,
+        includeMegas, relobby: settings_relobbytime, party: settings_party_size,
+        newDps: settings_newdps, pveTurns: settings_pve_turns, megaLevel: settings_supermega_level,
+        estimatedY: estimated_y_numerator,
+        includeUnreleased, preview: includeUnreleased && settings_speculative,
+    };
+}
+
+function GetRaidLeaderboardSnapshot(includeMegas = GetRaidLeaderboardIncludeMegas(), includeUnreleased = GetIncludeUnreleased()) {
     const pokemon = structuredClone(GetCalculationPokemon(includeUnreleased));
     if (typeof IsCatchXLProjection === 'function')
         for (const entry of pokemon) entry._catchXLProjected=IsCatchXLProjection(entry);
@@ -60,14 +71,8 @@ function GetRaidLeaderboardSnapshot(includeMegas = GetRaidLeaderboardIncludeMega
         if (move) charged.set(name, move);
     }
     return {pokemon, fastMoves: structuredClone(ScopedMoveDefinitions(jb_fm, true, includeUnreleased)), chargedMoves: structuredClone([...charged.values()]),
-        catchProfiles:typeof GetCatchXLManifest === 'function' ? structuredClone(GetCatchXLManifest()) : {}, settings: {
-        levels: [...settings_default_level], xlBudget: settings_xl_budget,
-        team: settings_team_size_normal, megaTeam: settings_team_size_mega,
-        includeMegas, relobby: settings_relobbytime, party: settings_party_size,
-        newDps: settings_newdps, pveTurns: settings_pve_turns, megaLevel: settings_supermega_level,
-        estimatedY: estimated_y_numerator,
-        includeUnreleased, preview: includeUnreleased && settings_speculative,
-    }};
+        catchProfiles:typeof GetCatchXLManifest === 'function' ? structuredClone(GetCatchXLManifest()) : {},
+        settings:GetRaidLeaderboardSettings(includeMegas, includeUnreleased)};
 }
 
 const RAID_WORKER_URL = 'scripts/raid-leaderboard-worker.js?v=def465a8cdac';
@@ -89,7 +94,81 @@ async function VerifyRaidBoard(saved, version, settings) {
         || !saved.matrix?.bosses?.length || !saved.matrix.attackers?.length
         || JSON.stringify(saved.matrix.settings) !== JSON.stringify(settings)
         || saved.digest !== await RaidFingerprint(saved.matrix)) return null;
-    return {matrix: saved.matrix, updated: saved.updated};
+    return {matrix:saved.matrix, updated:saved.updated, version, digest:saved.digest};
+}
+
+// A small, display-only copy can be read before the game data arrives. It never
+// supplies calculator inputs, release evidence, Pokédex results or a live matrix.
+function RaidPreviewKey(settings) {
+    return 'palkiadex-raid-v1-' + (settings.includeMegas ? 'mega' : 'attacker')
+        + (settings.includeUnreleased ? '-unreleased' : '-released');
+}
+
+function RaidPreviewScope(settings) {
+    return JSON.stringify([settings, RAID_WORKER_URL, AUDIT_MANIFEST_URL, PLUS_PREDICTIONS_URL, CATCH_XL_URL,
+        ...['raid-points', 'plus-projections', 'dataload'].map(name =>
+            document.querySelector('script[src^="scripts/' + name + '.js"]')?.getAttribute('src'))]);
+}
+
+async function ReadRaidPreview(settings) {
+    try {
+        const {checksum, ...saved} = JSON.parse(localStorage.getItem(RaidPreviewKey(settings)) || '{}');
+        if (saved.scope === RaidPreviewScope(settings) && Number.isFinite(Date.parse(saved.updated))
+                && saved.bosses?.length && saved.result?.rows?.length
+                && checksum === await RaidFingerprint(saved)) return saved;
+    } catch { /* Storage is optional and a damaged entry is a cache miss. */ }
+    return null;
+}
+
+function CompactRaidResult(matrix, superMaxOnly, moves) {
+    const result = ScoreRaidMatrix(matrix, {scoring:matrix.settings.includeMegas ? 'mega-xl' : 'elite', superMaxOnly});
+    // Only point-winning matchups are ever shown in Best Against.
+    const rows = result.rows.map(({variants, xlProfile, matchups, ...row}) =>
+        ({...row, matchups:RankedRaidMatchups({matchups})}));
+    // Localize move names again on reload using just their display fields.
+    for (const row of rows) for (const {fm, cm} of row.matchups) for (const name of [fm, cm]) {
+        if (moves[name]) continue;
+        const move = jb_fm.find(m => m.name === name) || FindChargedMove(name, true)
+            || jb_future_moves.find(m => m.name === name);
+        if (move) moves[name] = {id:move.id, type:move.type, mega_temp:move.mega_temp,
+            _plus_projection:move._plus_projection, projection_base_id:move.projection_base_id,
+            projection_label:move.projection_label};
+    }
+    return {...result, rows};
+}
+
+async function SaveRaidPreview(board, settings, paired = false) {
+    try {
+        const last = await ReadRaidPreview(settings);
+        const source = jb_data_origin.digest;
+        if (last && last.version === board.version && last.digest === board.digest && last.source === source) return;
+        // A change may affect only the opposite release state. Send that half
+        // through the same input check and shared download as a tab selection.
+        if (paired) {
+            const snapshot = GetRaidLeaderboardSnapshot(settings.includeMegas, settings.includeUnreleased);
+            if (JSON.stringify(snapshot.settings) !== JSON.stringify(settings)) return;
+            return await GetSavedRaidBoard(snapshot, JSON.stringify(snapshot), 'low');
+        }
+        const {matrix, updated, version, digest} = board;
+        const moves = {};
+        const saved = {scope:RaidPreviewScope(settings), source, updated, version, digest, moves,
+            bosses:matrix.bosses.map(({id, name, form}) => ({id, name, form})),
+            result:CompactRaidResult(matrix, false, moves)};
+        if (settings.includeMegas && !settings.includeUnreleased) saved.superMax = CompactRaidResult(matrix, true, moves);
+        const checksum = await RaidFingerprint(saved);
+        localStorage.setItem(RaidPreviewKey(settings), JSON.stringify({...saved, checksum}));
+    } catch { /* A denied write, full storage or invalid sibling must not interrupt the page. */ }
+}
+
+function RememberRaidRankings(board) {
+    if (jb_data_origin?.kind !== 'master') return;
+    const settings = board.matrix.settings;
+    const other = raidBoardPreloads.get(settings.includeMegas ? 'mega' : 'attacker');
+    SaveRaidPreview(board, settings);
+    if (other && other.matrix?.settings?.includeUnreleased === !settings.includeUnreleased) {
+        const sibling = GetRaidLeaderboardSettings(settings.includeMegas, !settings.includeUnreleased);
+        if (CanReadRaidSnapshot({settings:sibling})) setTimeout(() => SaveRaidPreview(other, sibling, true), 0);
+    }
 }
 
 async function ReadRaidBoardFile(response, mode, version, settings) {
@@ -297,8 +376,14 @@ async function GetSavedRaidBoard(snapshot, key, priority) {
         await pending.promise;
         return GetSavedRaidBoard(snapshot, key, priority);
     }
+    const cache = raidLeaderboardCache;
     const promise = ReadRaidSnapshot(snapshot, priority).then(saved => {
-        if (saved) CacheRaidBoard(key, saved);
+        // A reset during the read also invalidates its pending result.
+        if (cache !== raidLeaderboardCache) return null;
+        if (saved) {
+            CacheRaidBoard(key, saved);
+            RememberRaidRankings(saved);
+        }
         return saved;
     }).finally(() => raidBoardReads.delete(mode));
     raidBoardReads.set(mode, {key, promise});
@@ -383,16 +468,33 @@ async function LoadRaidLeaderboard() {
     document.title = RaidLeaderboardText(raidLeaderboardState.includeMegas ? 'mega-meta-title' : 'meta-title');
     $('meta[name=description]').attr('content', RaidLeaderboardText(raidLeaderboardState.includeMegas ? 'mega-meta-description' : 'meta-description'));
     $('#raid-results, #raid-retry').prop('hidden', true);
-    $('#raid-loading').prop('hidden', false);
+    $('#raid-loading, #raid-saved').prop('hidden', true);
     $('#raid-progress').prop('hidden', false).val(0);
     $('#raid-status').attr('role', 'status').text(RaidLeaderboardText('preparing'));
     $('#raid-leaderboard').attr('aria-busy', 'true');
     raidLeaderboardMatrix = null;
     raidLeaderboardResult = null;
+    raidLeaderboardPreview = null;
     try {
-        // The player can leave GBL before the opening battle data has arrived.
-        await initialDataLoad;
+        // Do not substitute a previous ranking for in-session calculator edits.
+        if (!battleDataEdited && (jb_data_origin?.kind !== 'master' || raidPreloadPending || raidBoardReads.has(includeMegas))) {
+            const settings = GetRaidLeaderboardSettings(includeMegas, raidLeaderboardState.unreleased);
+            const saved = await ReadRaidPreview(settings);
+            if (request !== raidLeaderboardRequest) return;
+            if (saved) {
+                raidLeaderboardPreview = saved;
+                RefreshRaidLeaderboardScores();
+                const date = new Date(saved.updated).toLocaleString(currentLocale, {dateStyle:'medium', timeStyle:'short'});
+                $('#raid-saved').text(RaidLeaderboardText('updated', {date})).prop('hidden', false);
+                $('#loading-bar').hide();
+                ShowRaidResults();
+            }
+        }
+        if (!raidLeaderboardPreview) $('#raid-loading').prop('hidden', false);
+        const ready = await initialDataLoad;
         if (request !== raidLeaderboardRequest) return;
+        // A backup feed is not evidence that a verified ranking has changed.
+        if (raidLeaderboardPreview && (!ready || jb_data_origin.kind !== 'master')) return;
         const snapshot = GetRaidLeaderboardSnapshot();
         // On a direct visit, start the other tab without waiting for the first download.
         // Later visits may have custom settings. Only preload after finding a matching board.
@@ -405,15 +507,18 @@ async function LoadRaidLeaderboard() {
             },
         });
         if (!matrix || request !== raidLeaderboardRequest) return;
+        const previous = raidLeaderboardPreview;
+        raidLeaderboardPreview = null;
         raidLeaderboardMatrix = matrix;
-        RefreshRaidLeaderboardScores();
-        $('#raid-progress').prop('hidden', true);
-        $('#raid-results').prop('hidden', false);
-        $('#raid-loading').prop('hidden', true);
-        $('#raid-leaderboard').attr('aria-busy', 'false');
+        const unchanged = previous && previous.digest === raidLeaderboardCache?.get(JSON.stringify(snapshot))?.digest;
+        RefreshRaidLeaderboardScores({unchanged, restore:!!previous});
+        $('#raid-saved').prop('hidden', true);
+        ShowRaidResults();
     } catch (error) {
         if (request !== raidLeaderboardRequest || error.name === 'AbortError') return;
+        if (raidLeaderboardPreview) return;
         $('#raid-status').attr('role', 'alert').text(RaidLeaderboardText('error'));
+        $('#raid-loading').prop('hidden', false);
         $('#raid-progress').prop('hidden', true);
         $('#raid-retry').prop('hidden', false);
         $('#raid-leaderboard').attr('aria-busy', 'false');
@@ -421,16 +526,35 @@ async function LoadRaidLeaderboard() {
     }
 }
 
-function RefreshRaidLeaderboardScores() {
-    if (!raidLeaderboardMatrix) return;
-    raidLeaderboardResult = ScoreRaidMatrix(raidLeaderboardMatrix, {...raidLeaderboardState,
-        scoring:raidLeaderboardState.includeMegas ? 'mega-xl' : 'elite'});
-    raidLeaderboardTiers = GetRaidLeaderboardTiers(raidLeaderboardResult.rows.filter(row =>
+function ShowRaidResults() {
+    $('#raid-progress, #raid-loading').prop('hidden', true);
+    $('#raid-results').prop('hidden', false);
+    $('#raid-leaderboard').attr('aria-busy', 'false');
+}
+
+function DisplayedRaidResult() {
+    if (raidLeaderboardState.superMaxOnly && raidLeaderboardPreview?.superMax) return raidLeaderboardPreview.superMax;
+    return raidLeaderboardPreview?.result || raidLeaderboardResult;
+}
+
+function RefreshRaidLeaderboardScores({unchanged, restore} = {}) {
+    if (raidLeaderboardMatrix) {
+        raidLeaderboardResult = ScoreRaidMatrix(raidLeaderboardMatrix, {...raidLeaderboardState,
+            scoring:raidLeaderboardState.includeMegas ? 'mega-xl' : 'elite'});
+    }
+    const result = DisplayedRaidResult();
+    if (!result) return;
+    raidLeaderboardTiers = GetRaidLeaderboardTiers(result.rows.filter(row =>
         !!row.transformed === !!raidLeaderboardState.includeMegas));
     $('#raid-status').text(RaidLeaderboardText('pool', {
-        forms: raidLeaderboardResult.bossCount, groups: raidLeaderboardResult.groupCount,
+        forms: result.bossCount, groups: result.groupCount,
     }));
-    RenderRaidLeaderboard();
+    if (unchanged) {
+        // Preserve the user's scroll position, open rows, focus and selected boss.
+        $('#raid-list .raid-saved-move').each(function() {
+            $(this).replaceWith(GetMoveLink(...$(this).data('move'), true));
+        });
+    } else RenderRaidLeaderboard(restore);
 }
 
 function RaidLeaderboardName(pokemon, compactMega = false) {
@@ -453,7 +577,7 @@ function RaidLeaderboardName(pokemon, compactMega = false) {
     const hiddenPowerType = GetRaidLeaderboardHiddenPowerType(pokemon);
     if (hiddenPowerType) form = [form, TranslatedTypeName(hiddenPowerType)].filter(Boolean).join(', ');
     const name = $('<span class="raid-name"></span>').append($('<span class="raid-species"></span>')
-        .html(TranslatedSpeciesName(pokemon.id, species, pokemon.shadow)));
+        .html(TranslatedSpeciesName(pokemon.id, species.replaceAll('&', '&amp;').replaceAll('<', '&lt;'), pokemon.shadow)));
     if (form) name.append(' ', $('<span class="raid-form"></span>').text('(' + form + ')'));
     return name;
 }
@@ -498,10 +622,13 @@ function RaidLeaderboardNumber(number, digits = 1) {
     return number.toLocaleString(currentLocale, {minimumFractionDigits: digits, maximumFractionDigits: digits});
 }
 
-function RenderRaidLeaderboard() {
-    if (!raidLeaderboardResult) return;
+function RenderRaidLeaderboard(restore = false) {
+    const result = DisplayedRaidResult();
+    if (!result) return;
+    const open = new Set(restore ? $('#raid-list .raid-entry[open]').map((_, el) => el.dataset.key).get() : []);
+    const showLower = restore && !$('#raid-lower-tiers').prop('hidden');
     $('#raid-results').toggleClass('raid-mega-view',!!raidLeaderboardState.includeMegas);
-    const rows = raidLeaderboardResult.rows.filter(row => {
+    const rows = result.rows.filter(row => {
         // Both calculation pools retain ordinary attackers for the fixed benchmark.
         // Each visible leaderboard shows only its own category.
         if (!!row.transformed !== !!raidLeaderboardState.includeMegas) return false;
@@ -511,7 +638,7 @@ function RenderRaidLeaderboard() {
     });
     rows.sort((a, b) => b.points - a.points || a.key.localeCompare(b.key));
     const top = $('#raid-top-tiers').empty();
-    const lower = $('#raid-lower-tiers').empty().prop('hidden', true);
+    const lower = $('#raid-lower-tiers').empty().prop('hidden', !showLower);
     let group, previousTier;
     for (const [index, row] of rows.entries()) {
         const tier = raidLeaderboardTiers.get(row.key) || 'F';
@@ -539,17 +666,19 @@ function RenderRaidLeaderboard() {
         score.append($('<strong></strong>').text(RaidLeaderboardNumber(row.score)));
         summary.append(score);
         entry.append(summary);
-        entry.on('toggle', function() {
+        let restoring = open.has(row.key);
+        entry.prop('open', restoring).on('toggle', function() {
             if (this.open) {
                 if (!this.querySelector('.raid-breakdown'))
                     entry.append(BuildRaidProfileLink(row), BuildRaidLeaderboardBreakdown(row));
-                this.scrollIntoView({block:'nearest', behavior:'instant'});
+                if (!restoring) this.scrollIntoView({block:'nearest', behavior:'instant'});
             }
+            restoring = false;
             QueueRaidLeaderboardTierLabels();
         });
         group.append(entry);
     }
-    $('#raid-tier-toggle').prop('hidden', !lower.children().length).attr('aria-expanded', 'false');
+    $('#raid-tier-toggle').prop('hidden', !lower.children().length).attr('aria-expanded', String(!!showLower));
     $('#raid-empty').prop('hidden', rows.length > 0);
     QueueRaidLeaderboardTierLabels();
 }
@@ -571,7 +700,7 @@ function BuildRaidProfileLink(row) {
     const label = RaidLeaderboardText('open-pokemon', {pokemon:RaidLeaderboardName(row).text()});
     return $('<a class="raid-pokemon-link"></a>').attr({href:'?' + params, 'aria-label':label, title:label})
         .append(...RaidSpriteWithFallback(row)).on('click', event => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
+            if (!jb_pkm || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
             event.preventDefault();
             LoadPokedexAndUpdateURL(GetPokeDexMon(row.id, row.form, row.level));
         });
@@ -610,15 +739,21 @@ function RaidPointDescription(matchup, boss, result) {
 }
 
 // The two views share the same ranking and artwork. Only the tile action differs.
-function BuildRaidMatchupGroups(row, bosses, result, createTile) {
+function BuildRaidMatchupGroups(row, bosses, result, createTile, savedMoves) {
+    // Cached rankings include move names. The move editor needs current definitions.
+    function moveLabel(name, type, elite) {
+        if (!savedMoves) return GetMoveLink(name, type, elite, true);
+        return GetMoveLabel({name, ...savedMoves[name]}, type, elite, true)
+            .addClass('raid-saved-move').data('move', [name, type, elite]);
+    }
     const groups = $('<div class="raid-matchup-groups"></div>');
     const formatPoints = RaidPointFormatter();
     const byMoveset = GroupRaidMatchups(RankedRaidMatchups(row), m => JSON.stringify([m.fm, m.cm]));
     for (const matches of byMoveset.values()) {
         const first = matches[0];
         const moves = $('<h3 class="raid-matchup-moves"></h3>').append(
-            GetMoveLink(first.fm, first.fmType, first.fmElite, true),
-            GetMoveLink(first.cm, first.cmType, first.cmElite, true));
+            moveLabel(first.fm, first.fmType, first.fmElite),
+            moveLabel(first.cm, first.cmType, first.cmElite));
         const bands = $('<div class="raid-point-groups"></div>');
         groups.append($('<section class="raid-moveset-group"></section>').append(moves, bands));
 
@@ -654,14 +789,15 @@ function BuildRaidLeaderboardBreakdown(row) {
     const container = $('<div class="raid-breakdown"></div>');
     const header = $('<h2 class="raid-preview-header"></h2>').text(GetTranslation('dex.counters.best-against', 'Best Against'));
     let selected;
-    const groups = BuildRaidMatchupGroups(row, raidLeaderboardMatrix.bosses, raidLeaderboardResult, () => {
+    const bosses = raidLeaderboardPreview?.bosses || raidLeaderboardMatrix.bosses;
+    const groups = BuildRaidMatchupGroups(row, bosses, DisplayedRaidResult(), () => {
         const button = $('<button type="button"></button>').attr('aria-pressed', selected ? 'false' : 'true');
         if (!selected) selected = button;
         return button.on('click', () => {
             selected.attr('aria-pressed', 'false');
             selected = button.attr('aria-pressed', 'true');
         });
-    });
+    }, raidLeaderboardPreview?.moves);
     container.append(header, groups);
     if (row.transformed && row.xlProjected)
         container.append($('<p class="raid-muted"></p>').text(XLText('projected-count',{count:row.xlProjected})));

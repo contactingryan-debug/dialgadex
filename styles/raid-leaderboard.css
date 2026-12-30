@@ -68,6 +68,8 @@
 .raid-release-filter { display: flex; align-items: center; gap: .35rem; min-height: 40px; font-size: .85rem; }
 .raid-release-filter input { accent-color: var(--col-accent); }
 .raid-muted { color: var(--col-text-midkey); font-size: .8rem; }
+/* Use the gap above the card so revalidation never moves the list. */
+#raid-saved { position:absolute; bottom:calc(100% + 1px); width:100%; line-height:.8rem; font-size:.65rem; text-align:center; }
 #raid-status { font-size: .85rem; margin-bottom: 0; }
 #raid-progress { width: 100%; height: 8px; accent-color: var(--col-accent); }
 .raid-grid { display:grid; grid-template-columns:var(--raid-tier-width) var(--rank-width) var(--sprite-width) minmax(0,1fr) 84px; gap:var(--row-gap); align-items:center; padding:0 .75rem 0 0; }

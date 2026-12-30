@@ -184,7 +184,7 @@ async function FetchRaidFile(url, timeout, {priority = 'auto', fullRef = false} 
         const timer = setTimeout(() => controller.abort(), source === api ? 2000 : timeout);
         try {
             const response = await fetch(source, {
-                signal:controller.signal, priority, credentials:'omit', referrerPolicy:'no-referrer',
+                signal:controller.signal, priority, cache:'no-cache', credentials:'omit', referrerPolicy:'no-referrer',
                 headers:source === api ? {Accept:'application/vnd.github.raw+json'} : {},
             });
             if (response.ok) return await response.arrayBuffer();
@@ -440,6 +440,7 @@ function DeDuplicate(arr, keyGen = JSON.stringify) {
  * Modifies jb_pkm either direction (applying or un-applying patches)
  */
 function PatchSpeculative(useUpcoming) {
+    if (!jb_pkm) return; // Startup applies the selected setting when the roster arrives.
     if (typeof RefreshPlusMoveProjections === 'function') RefreshPlusMoveProjections(false);
     if (useUpcoming && jb_spec) {
         jb_unpatch = [];
