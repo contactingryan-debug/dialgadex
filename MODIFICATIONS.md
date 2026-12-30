@@ -708,3 +708,8 @@ The calculation formulas and upstream data sources are unchanged.
 - Mark the XL booster with a rainbow candy. Keep the projection marker,
   the XL text in the selected counter’s details and a text fallback if
   the candy fails to load.
+
+## December 29, 2026 — Returning to raid bosses
+
+- Preserve the selected tier when Back brings the raid list under a
+  stationary mouse. Open a hover preview only after the mouse moves.

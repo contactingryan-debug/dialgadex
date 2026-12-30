@@ -543,16 +543,22 @@ try {
     await popup.waitFor();
     assert.equal(await title.textContent(),'Mega Mewtwo Y');
     await checkBossTypes(popup, ['Psychic']);
+    const egg = key => tab(key).locator('.boss-egg');
+    const box = await egg('mega').boundingBox();
+    const still = {pointerType:'mouse', clientX:Math.floor(box.x + box.width/2), clientY:Math.floor(box.y + box.height/3)};
     await popup.locator('#boss-view-counters').click();
     await page.waitForFunction(()=>document.activeElement.id==='counters',null,{timeout:60000});
     assert.equal(new URL(page.url()).hash,'#counters');
     assert.equal(new URL(page.url()).searchParams.get('f'),'MegaY');
+    await page.mouse.move(still.clientX, still.clientY);
     await page.goBack();
     await selected('super-mega');
+    // WebKit can repeat the last pointer position when Back reveals a different tab underneath it.
+    await egg('mega').dispatchEvent('pointermove', still);
+    assert.equal(await tab('super-mega').getAttribute('aria-selected'), 'true', 'Back should preserve the chosen tier.');
     assert(!await page.evaluate(()=>history.state?.bossView), 'Back must not restore a dismissed keyboard preview.');
     assert(!await popup.isVisible(), 'Back should not pin an old mouse hover to the screen.');
     // Sweep across the actual egg images, then continue into a category and its grid.
-    const egg = key => tab(key).locator('.boss-egg');
     await tab('super-mega').focus();
     const eggHistory = await page.evaluate(() => history.length);
     await egg('mega').dispatchEvent('pointermove', {pointerType:'touch'});

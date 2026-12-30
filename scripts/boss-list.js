@@ -663,13 +663,6 @@ function BindBossList() {
     });
     const canHover = matchMedia('(any-hover:hover) and (any-pointer:fine)');
     let hoverTimer, lastX, lastY;
-    // WebKit may send another pointermove at the same position after scrolling.
-    // Record it on the parent, after the tab and sprite handlers have run.
-    $('#boss-list').on('pointermove', event => {
-        if (event.pointerType !== 'mouse') return;
-        lastX = event.clientX;
-        lastY = event.clientY;
-    }).on('pointerleave', () => { lastX = lastY = undefined; });
     const movedMouse = event => event.pointerType === 'mouse' && !event.buttons && canHover.matches
         && (event.clientX !== lastX || event.clientY !== lastY);
     $('#boss-tier-tabs, #boss-list-groups').on('pointermove', '[role="tab"]', function(event) {
@@ -764,6 +757,13 @@ function BindBossList() {
         OpenBossEntry(this);
     });
     $(document).off('.bossNames')
+    // WebKit can repeat a stationary pointer position after scrolling or going Back.
+    // Remember it across pages, after the tab and sprite handlers have run.
+    .on('pointermove.bossNames', event => {
+        if (event.pointerType !== 'mouse') return;
+        lastX = event.clientX;
+        lastY = event.clientY;
+    })
     .on('click.bossNames', event => {
         if (!$(event.target).closest('.boss-entry, #boss-preview').length) HideBossListPopup();
     })
