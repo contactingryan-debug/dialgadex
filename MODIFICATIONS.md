@@ -632,3 +632,9 @@ The calculation formulas and upstream data sources are unchanged.
 - Place full form labels above the boss name, keeping its type icons and
   any released Shadow flame together. Preserve Mega and Primal names.
 - Use the same form labels for mouse, touch, keyboard and sprite fallbacks.
+
+## December 29, 2026 — Special category transitions
+
+- Slide and resize the highlight as the selection changes. A second tap
+  redirects the slide from its current position. Keep the switch instant
+  with reduced motion or forced colors.

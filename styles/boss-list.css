@@ -76,12 +76,14 @@
 }
 .boss-categories {
     display:flex;
+    isolation:isolate;
+    overflow:clip;
     background:var(--col-widget);
 }
 .boss-categories:has(:nth-child(6)) { flex-wrap:wrap; }
 .boss-category-tab {
     position:relative;
-    isolation:isolate;
+    overflow:visible;
     display:flex;
     flex:1 1 auto;
     align-items:center;
@@ -94,30 +96,30 @@
     border:0;
     border-radius:0;
     box-shadow:none;
-    background:var(--col-widget);
+    background:transparent;
     font-size:13px;
     font-weight:700;
     color:var(--col-text-midkey);
 }
 .boss-category-label { line-height:1.2; text-align:left; }
+.boss-category-tab[aria-selected="false"] .boss-category-pill,
 .boss-category-tab[aria-selected="false"] .boss-category-label { display:none; }
-.boss-category-tab::before {
-    content:attr(data-short);
+.boss-category-icon {
     display:grid;
-    place-items:center;
     flex:none;
     width:26px;
     height:26px;
     pointer-events:none;
 }
-.boss-category-tab[aria-selected="true"]::before { content:""; }
-.boss-category-tab.boss-icon::before {
+.boss-category-icon::before { content:attr(data-short); display:grid; place-items:center; }
+.boss-category-tab[aria-selected="true"] .boss-category-icon::before { content:""; }
+.boss-icon .boss-category-icon::before {
     content:"";
     background-color:var(--icon-light);
     mask:var(--category-icon) center / contain no-repeat;
     transform:var(--icon-transform);
 }
-.darkmode .boss-category-tab.boss-icon::before { background-color:var(--icon-dark); }
+.darkmode .boss-icon .boss-category-icon::before { background-color:var(--icon-dark); }
 #boss-category-legendary {
     --icon-light:#ad6305;
     --icon-dark:#ffcf68;
@@ -134,7 +136,7 @@
     --icon-dark:#ff9cd3;
     --icon-transform:scale(.94);
 }
-#boss-category-ultra-beasts::before {
+#boss-category-ultra-beasts .boss-category-icon::before {
     content:"";
     background:url(../imgs/raids/ultra-wormhole.png) center / contain no-repeat;
     scale:1.16;
@@ -144,11 +146,10 @@
     --icon-dark:#7de5ce;
     --icon-transform:scale(1.2);
 }
-.boss-category-tab:hover { background:var(--col-widget); box-shadow:none; }
+.boss-category-tab:hover { background:transparent; box-shadow:none; }
 .boss-category-tab[aria-selected="true"] { color:var(--col-text); }
 /* Keep the highlight compact while the whole tab remains a tap target. */
-.boss-category-tab[aria-selected="true"]::after {
-    content:"";
+.boss-category-pill {
     position:absolute;
     z-index:-1;
     inset:6px 5px;
@@ -168,7 +169,7 @@
 @media (forced-colors:active) {
     #boss-list [role="tab"][aria-selected="true"] { outline:3px solid Highlight; outline-offset:-4px; }
     #boss-list [role="tab"][aria-selected="true"]:focus-visible { outline-style:double; }
-    #boss-list .boss-category-tab.boss-icon::before,
+    #boss-list .boss-icon .boss-category-icon::before,
     #boss-list #boss-party .party-shadow::after {
         forced-color-adjust:none;
         background-color:ButtonText;
@@ -377,8 +378,8 @@
 @container boss-groups (max-width:350px) {
     .boss-category-tab { font-size:12px; gap:5px; }
     .boss-categories:has(:nth-child(5)) .boss-category-tab { font-size:11px; gap:4px; padding-inline:3px; letter-spacing:-.025em; }
-    .boss-categories:has(:nth-child(5)) .boss-category-tab::before { width:20px; height:20px; }
-    .boss-categories:has(:nth-child(5)) .boss-category-tab::after { inset-inline:0; }
+    .boss-categories:has(:nth-child(5)) .boss-category-icon { width:20px; height:20px; }
+    .boss-categories:has(:nth-child(5)) .boss-category-pill { inset-inline:0; }
 }
 @media (max-width:360px) {
     #boss-preview { padding-inline:.65rem; }

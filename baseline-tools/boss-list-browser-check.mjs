@@ -36,15 +36,15 @@ try {
             const row = getComputedStyle(el.parentElement);
             const tab = getComputedStyle(el);
             return row.backgroundColor === fill && row.borderBottomWidth === '0px'
-                && tab.backgroundColor === fill && tab.boxShadow === 'none';
+                && tab.backgroundColor === 'rgba(0, 0, 0, 0)' && tab.boxShadow === 'none';
         }), 'The Special category row should flow into the roster without a separator or underline.');
         assert(await active.evaluate(el => {
-            const pill = getComputedStyle(el, '::after');
-            const icon = getComputedStyle(el, '::before');
+            const pill = getComputedStyle(el.querySelector('.boss-category-pill'));
+            const icon = getComputedStyle(el.querySelector('.boss-category-icon'));
             const label = el.querySelector('.boss-category-label').getBoundingClientRect();
             const contentWidth = parseFloat(icon.width) + parseFloat(getComputedStyle(el).columnGap) + label.width;
-            return pill.content !== 'none' && pill.backgroundColor !== 'rgba(0, 0, 0, 0)'
-                && pill.backgroundColor !== getComputedStyle(el).backgroundColor
+            return pill.display !== 'none' && pill.backgroundColor !== 'rgba(0, 0, 0, 0)'
+                && pill.backgroundColor !== getComputedStyle(el.parentElement).backgroundColor
                 && parseFloat(pill.width) > contentWidth && parseFloat(pill.height) > label.height
                 && parseFloat(pill.borderRadius) >= parseFloat(pill.height) / 2
                 && parseFloat(pill.height) < el.clientHeight;
@@ -490,11 +490,11 @@ try {
     const icons = {legendary:'ic_Legendary_small.png', 'sub-legendary':'pm144.icon.png', mythical:'ic_mythical.png'};
     if (hasParadox) icons.paradox = '1009.png';
     for (const [key,file] of Object.entries(icons)) {
-        const ready = page.locator('#boss-category-' + key + '.boss-icon');
+        const ready = page.locator('#boss-category-' + key + '.boss-icon .boss-category-icon');
         await ready.waitFor({timeout:15000});
         assert((await ready.evaluate(tab => getComputedStyle(tab,'::before').maskImage)).includes('/' + file));
     }
-    assert(await category('ultra-beasts').evaluate(tab =>
+    assert(await category('ultra-beasts').locator('.boss-category-icon').evaluate(tab =>
         getComputedStyle(tab,'::before').backgroundImage.includes('ultra-wormhole.png')));
     assert.equal(await page.locator('#boss-jump option[value="paradox"]').count(), Number(hasParadox));
     await selectedCategory('legendary');
@@ -505,8 +505,10 @@ try {
             return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2;
         }), 'The selected tab needs a visible indicator in forced colors.');
     }
-    assert(await category('legendary').evaluate(tab => getComputedStyle(tab,'::before').backgroundColor
-        !== getComputedStyle(tab).backgroundColor), 'Silhouettes must stay visible in forced colors.');
+    assert(await category('legendary').evaluate(tab => {
+        const icon = tab.querySelector('.boss-category-icon');
+        return getComputedStyle(icon,'::before').backgroundColor !== getComputedStyle(tab.parentElement).backgroundColor;
+    }), 'Silhouettes must stay visible in forced colors.');
     assert(await popup.evaluate(card => getComputedStyle(card).backgroundColor.startsWith('rgb(')),
         'Keep the preview opaque behind the name and Shadow flame when gradients are suppressed.');
     await page.emulateMedia({forcedColors:'none'});
@@ -547,6 +549,44 @@ try {
     await page.goto(invalid.toString(), {waitUntil:'domcontentloaded'});
     await selected('five-star');
     await selectedCategory('legendary');
+    // Seek the real motion synchronously so this check is independent of frame rate.
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const strip = panel('five-star').locator('.boss-categories');
+    const slide = await strip.evaluate(row => {
+        const center = el => {
+            const box = el.getBoundingClientRect();
+            return box.left + box.width / 2;
+        };
+        const selected = () => row.querySelector('[aria-selected="true"]');
+        const from = center(selected());
+        row.querySelector('#boss-category-ultra-beasts').click();
+        const pill = selected().querySelector('.boss-category-pill');
+        if (!pill?.getAnimations().length) return null;
+        const animations = row.getAnimations({subtree:true});
+        const duration = Math.max(...animations.map(a => a.effect.getComputedTiming().endTime));
+        const seek = fraction => {
+            for (const animation of animations) animation.currentTime = duration * fraction;
+            return center(pill);
+        };
+        const start = seek(0);
+        const middle = seek(.35);
+        const to = center(selected());
+        row.querySelector('#boss-category-sub-legendary').click();
+        const next = selected().querySelector('.boss-category-pill');
+        const resumed = center(next);
+        for (const animation of row.getAnimations({subtree:true})) animation.finish();
+        return {from, start, middle, to, resumed, end:center(next), target:center(selected())};
+    });
+    assert(slide, 'Changing Special categories should slide the highlight.');
+    assert(Math.abs(slide.start - slide.from) < 1 && slide.start < slide.middle && slide.middle < slide.to);
+    assert(Math.abs(slide.resumed - slide.middle) < 1 && Math.abs(slide.end - slide.target) < 1,
+        'Another selection should continue from the current position and settle on the new tab.');
+    await selectedCategory('sub-legendary');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await category('legendary').evaluate(tab => tab.click());
+    assert.equal(await strip.evaluate(row => row.getAnimations({subtree:true}).length), 0);
+    await selectedCategory('legendary');
+    await page.emulateMedia({reducedMotion:'no-preference'});
     invalid.search = '?bosses&tier=five-star&category=paradox';
     await page.goto(invalid.toString(), {waitUntil:'domcontentloaded'});
     await selectedCategory(hasParadox ? 'paradox' : 'legendary');
@@ -822,7 +862,7 @@ try {
     await selected('five-star',touch);
     await selectedCategory('legendary',touch);
     assert.deepEqual(await touch.locator('#boss-category-sub-legendary, #boss-category-mythical')
-        .evaluateAll(tabs => tabs.map(tab => tab.dataset.short)), ['Su','Si']);
+        .evaluateAll(tabs => tabs.map(tab => tab.querySelector('.boss-category-icon').dataset.short)), ['Su','Si']);
     await touch.reload({waitUntil:'domcontentloaded'});
     await selected('five-star',touch);
     await touch.goBack();
@@ -861,6 +901,14 @@ try {
     assert.match(await touch.locator('#boss-jump-bar span').innerText(),/Sublegendarios/);
     await jump.selectOption('ultra-beasts');
     await selectedCategory('ultra-beasts',touch);
+    assert(await category('ultra-beasts',touch).evaluate(tab => {
+        const pill = tab.querySelector('.boss-category-pill');
+        const motion = pill.getAnimations()[0];
+        if (motion) motion.currentTime = 0;
+        const box = tab.getBoundingClientRect();
+        const start = pill.getBoundingClientRect();
+        return start.top >= box.top && start.bottom <= box.bottom;
+    }), 'Jumping from a scrolled roster must keep the slide within the category row.');
     assert(!await preview.isVisible());
     await category('mythical',touch).tap();
     await selectedCategory('mythical',touch);
