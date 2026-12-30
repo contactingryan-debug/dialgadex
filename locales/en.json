@@ -697,6 +697,9 @@
         "filtered-breakdown-note": "Combat totals still use all raids. Only Strong + XL matchups are listed below."
     },
     "boss-list": {
+        "level-four-now": "Lv. 4 now",
+        "strength-help": "The best non-Mega sets 100%. All counters at 95% or higher are highlighted, including Megas.",
+        "party-help": "Only Megas with Level 4 unlocked can fill the XL slot. Unreleased adds future counters and assumes all Megas unlock Level 4.",
         "no-xl": "No matching XL booster",
         "party-error": "Counters unavailable",
         "title": "Raid Bosses",

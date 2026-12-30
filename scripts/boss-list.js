@@ -199,32 +199,54 @@ function ShowBossListPopup(entry) {
     PositionBossListPopup();
 }
 
-// Match the Pokédex grouping and tie order, reserving the last slot for catch XL.
+// Walk the native ranking strongest first, preserving the Pokédex grouping and tie order.
 function SelectBossParty(counters, roster, boss, level, unreleased) {
     const encounter = GetRaidCatchEncounter(boss, roster);
-    const attackers = new Map();
-    let booster;
+    const forms = new Map(roster.map(p => [PokemonDataKey(p), p]));
+    const party = [];
+    const attackers = new Set();
+    let hasBooster = false;
     for (let i = counters.length - 1; i >= 0; --i) {
         const counter = counters[i];
-        const key = GetUniqueIdentifier(counter, false, false);
         if (IsMegaPrimalUltraForm(counter)) {
-            if (booster) continue;
-            const pokemon = roster.find(p => PokemonDataKey(p) === PokemonDataKey(counter));
+            if (hasBooster) continue;
+            const pokemon = forms.get(PokemonDataKey(counter));
             if (!pokemon) continue;
+            const unlocked = HasSuperMaxUnlocked(pokemon);
+            if (!unreleased && !unlocked) continue;
             const match = GetCatchXLMatch(GetCatchXLBoostProfile(pokemon), encounter, level, unreleased);
-            if (match.eligible === true) booster = {...counter, projected:match.projected};
-        } else if (attackers.size < 5 && !attackers.has(key)) {
-            attackers.set(key, counter);
+            if (match.eligible !== true) continue;
+            // Keep a sixth ordinary counter unless a matching booster is found farther down.
+            if (party.length === 6) party.pop();
+            party.push({...counter, projected:match.projected || !unlocked});
+            hasBooster = true;
+        } else if (party.length < 6) {
+            const key = GetUniqueIdentifier(counter, false, false);
+            if (attackers.has(key)) continue;
+            attackers.add(key);
+            party.push(counter);
         }
-        if (attackers.size === 5 && booster) break;
+        if (party.length === 6 && hasBooster) break;
     }
-    const party = [...attackers.values()];
-    party[5] = booster;
-    return party;
+    // The raid rankings use the strongest non-Mega (including Shadow) as 100%.
+    const best = party.find(p => !IsMegaPrimalUltraForm(p))?.rat;
+    return party.map(counter => {
+        const ratio = best > 0 ? counter.rat / best : null;
+        return {...counter, ratio, strong:RaidAttackerPointValue(ratio) > 0};
+    });
+}
+
+function BossPartyPercent(counter) {
+    if (!Number.isFinite(counter.ratio)) return '';
+    // Rounding a near miss to 95% or 100% would contradict the highlight or leader.
+    const percent = Math.round(counter.ratio * 1000) / 10;
+    if (percent === 95 && !counter.strong) return '<95%';
+    if (percent === 100 && counter.ratio < 1 - 1e-9) return '<100%';
+    return percent.toLocaleString(currentLocale) + '%';
 }
 
 // GetStrongestVersus returns ascending ratings. The first charged move of each
-// weakness in the full attacker list determines its place, even past slot five.
+// weakness in the full attacker list determines its place, even beyond the preview.
 function OrderBossWeaknesses(types, counters) {
     const remaining = new Set(types);
     const ordered = [];
@@ -240,11 +262,13 @@ function OrderBossWeaknesses(types, counters) {
 
 let bossPartyTimer;
 function ShowBossParty(boss) {
+    clearTimeout(bossPartyTimer);
+    $(GetIncludeUnreleased() ? '#boss-unreleased' : '#boss-current').prop('checked', true);
     const row = $('#boss-party').empty().attr('aria-busy', 'true');
     const status = $('#boss-party-status').text(GetTranslation('dex.counters.loading', 'Loading counters…'));
     const slots = Array.from({length:6}, () => $('<li></li>').appendTo(row));
 
-    // Reserve the final space and start the icon downloads during the existing delay.
+    // Reserve the space and start the icon downloads during the existing delay.
     const weak = [...GetTypesEffectivenessAgainstTypes(boss.types)]
         .filter(([, multiplier]) => multiplier > 1.01)
         .sort((a, b) => b[1] - a[1])
@@ -261,22 +285,31 @@ function ShowBossParty(boss) {
             if (!slots[0][0].isConnected) return;
             const order = OrderBossWeaknesses(weak, counters);
             weaknesses.append(...order.map(type => icons.get(type)));
-            const party = SelectBossParty(counters, GetCalculationPokemon(search.unreleased),
-                boss, settings_supermega_level, search.unreleased);
-            status.text(party[5] ? GetTranslation('strongest.counters', 'Counters') : BossListText('no-xl'));
+            const roster = GetCalculationPokemon(search.unreleased);
+            const party = SelectBossParty(counters, roster, boss, settings_supermega_level, search.unreleased);
+            status.text(party.some(IsMegaPrimalUltraForm) ? GetTranslation('strongest.counters', 'Counters')
+                : GetRaidCatchEncounter(boss, roster).status === 'unknown' ? XLText('unknown') : BossListText('no-xl'));
             party.forEach((counter, i) => {
-                if (!counter) return;
-                const name = RaidLeaderboardName(counter).text() + (i === 5 ? ' · XL' : '')
-                    + (counter.projected ? ' (P)' : '');
+                const xl = IsMegaPrimalUltraForm(counter);
+                const badge = counter.projected ? 'XL (P)' : 'XL';
+                const percent = BossPartyPercent(counter);
+                const name = RaidLeaderboardName(counter).text();
+                const detail = [percent, xl && badge].filter(Boolean).join(' · ');
+                slots[i].toggleClass('party-mega', xl).toggleClass('party-strong', counter.strong);
                 const button = $('<button type="button" aria-pressed="false"></button>')
-                    .attr('aria-label', name).appendTo(slots[i]);
+                    .attr('aria-label', detail ? name + ' · ' + detail : name).appendTo(slots[i]);
                 const icon = $('<span class="pokemon-icon" aria-hidden="true"></span>').appendTo(button);
                 SetPokemonIcon(icon, counter.id, counter.form);
+                button.append($('<span class="party-name" aria-hidden="true"></span>').text(name));
+                if (xl) button.append('<span class="mega-mark" aria-hidden="true"></span>',
+                    $('<span class="party-xl" aria-hidden="true"></span>').text(badge));
+                if (counter.strong) button.append($('<span class="strength-mark" aria-hidden="true"></span>').text(percent));
                 if (counter.shadow) button.addClass('party-shadow');
                 button.on('click', () => {
                     row.find('button').attr('aria-pressed', 'false');
                     button.attr('aria-pressed', 'true');
                     status.text(name);
+                    if (detail) status.append($('<span></span>').text(detail));
                     FitBossPreview();
                 });
             });
@@ -515,6 +548,17 @@ function SwitchBossTab(tab) {
 function BindBossList() {
     $('#boss-jump').on('change', JumpToBossSection);
     $('#boss-preview-close').on('click', DismissBossPreview);
+    $('#boss-party-modes input').on('change', function() {
+        const unreleased = this.id === 'boss-unreleased';
+        SetIncludeUnreleased(unreleased);
+        // Keep the open card, selected tier and scroll position while changing the counter pool.
+        const url = new URL(location.href);
+        if (unreleased) url.searchParams.set('unreleased', '');
+        else url.searchParams.delete('unreleased');
+        bossHoverOrigin = null;
+        history.replaceState(history.state, '', url);
+        ShowBossParty($(bossPreviewTarget).data('boss'));
+    });
     $('#boss-preview').on('pointerenter', () => {
         clearTimeout(bossCloseTimer);
         CancelBossHover();
@@ -642,12 +686,14 @@ function BindBossList() {
 }
 
 function LoadBossListAndUpdateURL() {
-    UpdateURL('?bosses');
+    UpdateURL('?bosses' + (GetIncludeUnreleased() ? '&unreleased' : ''));
     return LoadBossList();
 }
 
 async function LoadBossList() {
     if (!await LoadPage('boss-list')) return;
+    const unreleased = new URLSearchParams(location.search).has('unreleased');
+    if (GetIncludeUnreleased() !== unreleased) SetIncludeUnreleased(unreleased);
     document.title = BossListText('meta-title');
     $('meta[name=description]').attr('content', BossListText('description'));
     RenderBossList();
@@ -694,6 +740,10 @@ function SelectBossListTier() {
 
 function RenderBossList() {
     bossHoverOrigin = null;
+    const counters = GetTranslation('strongest.counters', 'Counters');
+    $('#boss-party-modes').attr({'aria-label':counters, title:BossListText('party-help')});
+    $('#boss-party').attr({'aria-label':counters, 'aria-description':BossListText('strength-help'),
+        title:BossListText('strength-help')});
     const tabs = $('#boss-tier-tabs').empty().attr('aria-label', BossListText('raid-tiers'));
     const container = $('#boss-list-groups').empty();
     const groups = GetBossListGroups();

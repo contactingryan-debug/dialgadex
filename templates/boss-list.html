@@ -25,8 +25,22 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
     </div>
-    <p id="boss-party-status" role="status"></p>
-    <ol id="boss-party" aria-labelledby="boss-party-status"></ol>
+    <div class="boss-party-heading">
+        <p id="boss-party-status" role="status"></p>
+        <div id="boss-party-modes" role="radiogroup" aria-controls="boss-party">
+            <label>
+                <input type="radio" name="boss-party-mode" id="boss-current" checked>
+                <img src="imgs/mega.png" width="16" height="16" alt="Mega" data-i18n="terms.mega">
+                <span data-i18n="boss-list.level-four-now">Lv. 4 now</span>
+            </label>
+            <label>
+                <input type="radio" name="boss-party-mode" id="boss-unreleased">
+                <span aria-hidden="true">+</span>
+                <span data-i18n="boss-list.unreleased">Unreleased</span>
+            </label>
+        </div>
+    </div>
+    <ol id="boss-party"></ol>
     <div class="boss-preview-actions">
         <a id="boss-view-dex">Pokédex</a>
         <a id="boss-view-counters">

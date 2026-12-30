@@ -258,6 +258,20 @@ future release. Incomplete learnsets and Max Battle-only forms remain excluded.
 The roster includes both release states independently of the leaderboard's
 Unreleased toggle.
 
+The preview shows six counters in two rows of three, strongest first.
+**Lv. 4 now** includes one Mega with Level 4 released if its Candy XL boost
+matches the Pokémon you catch. The best matching Mega takes its place in
+damage order. Without a confirmed match, the sixth slot goes to another
+ordinary or Shadow counter. **+ Unreleased** includes future counters and
+assumes all Megas eventually unlock Level 4. It shares the Unreleased
+setting with Raid Counters. The link `?bosses&unreleased` opens this mode.
+
+A glow and Mega symbol identify the XL booster. **XL (P)** means the
+boost is projected. A mint percentage and underline highlight every counter
+at or above 95% of the best non-Mega rating, including eligible Megas.
+The reference includes Shadows, so a Mega can exceed 100%. The cutoff uses
+the unrounded rating. Select any counter to see its name and percentage.
+
 Enamorus (Incarnate), Regidrago, and Regieleki use their later five-star raid
 profile (15,000 HP). Narrow, sourced corrections replace stale Elite tags;
 current upstream five-star tags and unrelated raid profiles remain intact.

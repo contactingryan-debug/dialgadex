@@ -697,6 +697,9 @@
         "filtered-breakdown-note": "Les totaux de combat utilisent tous les raids. Seuls les bons contres avec bonus XL sont listés ci-dessous."
     },
     "boss-list": {
+        "level-four-now": "Niv. 4 actuel",
+        "strength-help": "Le meilleur contre hors Méga fixe la référence à 100 %. Tous les contres à 95 % ou plus sont mis en évidence, y compris les Méga-Évolutions.",
+        "party-help": "Seules les Méga-Évolutions dont le niveau 4 est débloqué peuvent occuper la place XL. « À venir » ajoute les futurs contres et suppose que toutes les Méga-Évolutions atteignent le niveau 4.",
         "no-xl": "Aucun bonus XL compatible",
         "party-error": "Contres indisponibles",
         "title": "Boss de raid",

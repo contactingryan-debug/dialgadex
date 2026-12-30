@@ -143,6 +143,12 @@ try {
     await page.route('**/graphics/pokemonicons-sheet.png', fail);
     await page.goto(new URL('?bosses', base).href, {waitUntil:'domcontentloaded'});
     await page.locator('.icon-sheet-unavailable .boss-entry[data-key="150/Mega"] > .boss-name').waitFor();
+    await page.locator('.boss-entry[data-key="150/Mega"]').press('Space');
+    const party = page.locator('#boss-party[aria-busy="false"]');
+    await party.locator('button').first().waitFor();
+    assert.equal(await party.locator('.party-name:visible').count(), 6);
+    assert(await party.locator('.party-name').evaluateAll(names => names.every(name =>
+        name.textContent && name.closest('button').getAttribute('aria-label').startsWith(name.textContent))));
     assert.deepEqual(errors, []);
     console.log('Pokédex, counters, costumes, motion changes, shiny toggles and unavailable artwork passed.');
 } finally {

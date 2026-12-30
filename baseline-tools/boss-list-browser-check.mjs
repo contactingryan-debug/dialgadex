@@ -328,6 +328,29 @@ try {
             });
         }), 'Keep weakness icons smaller than the boss types and inside the preview.');
     }
+    async function checkPartyGrid(card, expectXL = true) {
+        const buttons = card.locator('#boss-party[aria-busy="false"] button');
+        await buttons.first().waitFor();
+        const cells = await buttons.evaluateAll(items => items.map(button => {
+            const {x,y,width,height} = button.getBoundingClientRect();
+            const badge = button.querySelector('.party-xl');
+            const mark = button.querySelector('.strength-mark');
+            return {x,y,width,height, xl:!!badge?.offsetWidth, mega:!!button.querySelector('.mega-mark')?.offsetWidth,
+                highlight:mark?.textContent, label:button.getAttribute('aria-label')};
+        }));
+        assert.equal(cells.length,6);
+        assert(cells.every(cell => cell.width >= 44 && cell.height >= 44));
+        const [a,b,c,d] = cells;
+        assert(a.x < b.x && b.x < c.x && d.y > a.y, 'Show three counters in each of two rows.');
+        assert.deepEqual(cells.map(cell=>cell.x),[a.x,b.x,c.x,a.x,b.x,c.x]);
+        assert.deepEqual(cells.map(cell=>cell.y),[a.y,a.y,a.y,d.y,d.y,d.y]);
+        assert.equal(cells.filter(cell=>cell.xl).length,expectXL ? 1 : 0);
+        assert(cells.every(cell => cell.mega === cell.xl && cell.xl === cell.label.includes('· XL')),
+            'The Mega symbol and XL badge must follow the booster.');
+        assert(cells.some(cell => cell.highlight === '100%' && !cell.xl), 'Show the best non-Mega as 100%.');
+        assert(cells.every(cell => cell.label.includes('%') && (!cell.highlight || cell.label.includes(cell.highlight))),
+            'Include the damage share when inspecting a counter.');
+    }
     const image=popup.locator('.boss-popup-image');
     assert.equal(await image.count(),0,'Previews should load when a boss is selected.');
     assert.equal(await page.locator('.boss-roster img').count(),0,'Only the popup should load individual previews.');
@@ -394,9 +417,8 @@ try {
     assert.match(await image.getAttribute('src'),/\/black-white\/animated\/10043\.gif$/);
     assert(await mewtwoX.locator('.boss-sprite').isVisible(),'The preview must leave the static sprite in place.');
     const hoverParty = popup.locator('#boss-party[aria-busy="false"] button');
-    await hoverParty.first().waitFor();
-    assert.equal(await hoverParty.count(),6);
-    assert.match(await hoverParty.last().getAttribute('aria-label'),/XL/);
+    await checkPartyGrid(popup);
+    assert(await popup.locator('#boss-current').isChecked());
     assert.deepEqual(await pageState(), beforePreview, 'Hover must not move focus, scroll or history.');
     const cell = await mewtwoX.boundingBox(), card = await popup.boundingBox();
     assert(card.y >= cell.y + cell.height || card.y + card.height <= cell.y,
@@ -404,7 +426,21 @@ try {
     const lastSlot = await hoverParty.last().boundingBox();
     await page.mouse.move(lastSlot.x + lastSlot.width/2, lastSlot.y + lastSlot.height/2, {steps:20});
     await hoverParty.last().click();
-    assert.equal(await popup.locator('#boss-party-status').innerText(), await hoverParty.last().getAttribute('aria-label'));
+    assert.equal((await popup.locator('#boss-party-status').innerText()).replace('\n',' · '),
+        await hoverParty.last().getAttribute('aria-label'));
+    const released = await hoverParty.evaluateAll(buttons=>buttons.map(button=>button.getAttribute('aria-label')));
+    await popup.getByRole('radio',{name:/Unreleased/}).click();
+    await checkPartyGrid(popup);
+    assert(await page.evaluate(()=>GetIncludeUnreleased()));
+    assert(new URL(page.url()).searchParams.has('unreleased'));
+    assert.equal(await page.evaluate(()=>history.length),beforePreview[2]);
+    assert.equal(await popup.locator('#boss-party [aria-pressed="true"]').count(),0);
+    await popup.locator('#boss-unreleased').focus();
+    await page.keyboard.press('ArrowLeft');
+    await checkPartyGrid(popup);
+    assert(!await page.evaluate(()=>GetIncludeUnreleased()));
+    assert(!new URL(page.url()).searchParams.has('unreleased'));
+    assert.deepEqual(await hoverParty.evaluateAll(buttons=>buttons.map(button=>button.getAttribute('aria-label'))),released);
     assert.equal(await title.textContent(),'Mega Mewtwo X');
     await popup.locator('#boss-preview-close').click();
     await popup.waitFor({state:'hidden'});
@@ -794,6 +830,7 @@ try {
         await floette.hover();
         await popup.waitFor({state:'visible'});
         await checkBossHeading(popup, 'Mega Floette', 'Eternal Flower');
+        if (width === 390) await checkPartyGrid(popup, false);
         const box=await popup.boundingBox();
         assert(box.x>=0&&box.x+box.width<=width&&box.y>=0&&box.y+box.height<=900,'Hover preview must stay inside the viewport.');
         assert(await popup.evaluate(el=>el.scrollWidth<=el.clientWidth), 'The party must fit at '+width+'px.');
@@ -973,8 +1010,12 @@ try {
     assert.equal(await preview.locator('.boss-sprite:visible').count(),0);
     const art=await visibleArt.boundingBox(), action=await touch.locator('#boss-view-dex').boundingBox();
     assert(art.y+art.height<=action.y,'The preview image must fit above the buttons.');
+    await preview.locator('#boss-unreleased').tap();
+    await checkPartyGrid(preview);
+    await previewFits(x);
     await y.tap();
     await previewFits(y);
+    assert(await preview.locator('#boss-unreleased').isChecked());
     assert.match(await preview.locator('h2').innerText(),/Mewtwo Y/);
     assert.equal(await preview.locator('#boss-preview-art img').count(),1);
     await checkBossTypes(preview, ['Psíquico']);
@@ -982,6 +1023,7 @@ try {
     await touch.waitForFunction(()=>document.activeElement.id==='counters',null,{timeout:60000});
     const counterURL=new URL(touch.url());
     assert.equal(counterURL.hash,'#counters');
+    assert(await touch.evaluate(()=>GetIncludeUnreleased()), 'View counters must keep the preview’s Unreleased setting.');
     assert.equal(counterURL.searchParams.get('lang'),'es');
     assert.equal(counterURL.searchParams.get('f'),'MegaY');
     assert.equal(counterURL.searchParams.get('p'),'150');
@@ -993,22 +1035,24 @@ try {
     await selected('super-mega',touch);
     await preview.waitFor();
     await previewFits(y);
+    assert(await preview.locator('#boss-unreleased').isChecked());
+    await preview.locator('#boss-current').tap();
+    await checkPartyGrid(preview);
     await touch.keyboard.press('Escape');
     await preview.waitFor({state:'hidden'});
     assert(await y.evaluate(el=>document.activeElement===el),'Closing the card returns focus to the selected sprite.');
     await touch.keyboard.press('Enter');
     await preview.waitFor();
     const party = preview.locator('#boss-party[aria-busy="false"]');
-    await party.waitFor();
-    assert.equal(await party.locator('li').count(),6);
-    assert.equal(await party.locator('button').count(),6);
-    assert.match(await party.locator('button').last().getAttribute('aria-label'),/XL/);
+    await checkPartyGrid(preview);
+    await touch.keyboard.press('Tab');
+    assert.equal(await touch.evaluate(()=>document.activeElement.id),'boss-current');
     for (let i=0; i<6; i++) {
         await touch.keyboard.press('Tab');
         assert(await party.locator('button').nth(i).evaluate(el=>document.activeElement===el));
     }
     await touch.keyboard.press('Enter');
-    assert.equal(await preview.locator('#boss-party-status').innerText(),
+    assert.equal((await preview.locator('#boss-party-status').innerText()).replace('\n',' · '),
         await party.locator('button').last().getAttribute('aria-label'));
     await touch.keyboard.press('Tab');
     assert.equal(await touch.evaluate(()=>document.activeElement.id),'boss-view-dex');
@@ -1026,7 +1070,7 @@ try {
     const armored=entry('150/A');
     assert.match(await armored.getAttribute('aria-label'),/Acorazado/);
     await armored.tap();
-    await party.waitFor();
+    await checkPartyGrid(preview);
     await previewFits(armored);
     assert(await preview.evaluate(el=>el.scrollHeight<=el.clientHeight));
     await checkBossHeading(preview, 'Mewtwo', 'Acorazado');

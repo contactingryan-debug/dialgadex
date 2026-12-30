@@ -7,7 +7,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 function fixture(preview = true) {
     const context = vm.createContext({performance, setTimeout, structuredClone});
-    for (const name of ['dataload', 'settings', 'pokemon_enums', 'data-rules', 'pokemon_utils', 'catch-xl', 'boss-list'])
+    for (const name of ['dataload', 'settings', 'pokemon_enums', 'data-rules', 'pokemon_utils', 'catch-xl', 'raid-points', 'boss-list'])
         vm.runInContext(read('../scripts/' + name + '.js'), context);
     context.manifest = JSON.parse(read('../data/audit-overrides.json'));
     vm.runInContext(`
@@ -190,26 +190,82 @@ test('Silvally remains usable as an attacker while only Type: Null enters the pr
     }
 });
 
-test('party ranks unique forms and reserves slot six for the best eligible catch booster', () => {
+function partyFixture() {
     const {evaluate,json} = fixture(false);
     evaluate(`
         const boss = {id:6,form:'Mega',types:['Fire','Dragon'],_catchXLProjected:false};
         const base = {id:6,form:'Normal',types:['Fire','Flying']};
-        const flying = {id:18,form:'Mega',types:['Flying'],_catchXLProjected:false};
-        const dragon = {id:381,form:'Mega',types:['Dragon'],_catchXLProjected:false};
-        const fire = {id:229,form:'Mega',types:['Fire'],_catchXLProjected:false};
-        const roster = [base, flying, dragon, fire];
+        const mega = {form:'Mega', released:true, raid_tier:4, super_max_released:true, _catchXLProjected:false};
+        const flying = {...mega, id:18, types:['Flying']};
+        const locked = {...mega, id:142, types:['Flying'], raid_tier:8, super_max_released:false};
+        const dragon = {...mega, id:381, types:['Dragon']};
+        const fire = {...mega, id:229, types:['Fire']};
+        const roster = [base, flying, dragon, fire, locked];
+        // Ascending native ratings. The top Dragon matches the battle but not the catch.
         const ranked = [fire, ...[1,2,3,4,5,6].map(id=>({id,form:'Normal'})),
-            flying, {id:6,form:'Normal',shadow:true}, dragon];
-        const partyAt = level => SelectBossParty(ranked,roster,boss,level,false);
+            flying, {id:6,form:'Normal',shadow:true}, locked, dragon]
+            .map((p,rat)=>({id:p.id,form:p.form,shadow:!!p.shadow,rat:rat+1}));
+        const partyAt = (level, future = false) => SelectBossParty(ranked,roster,boss,level,future);
     `);
-    assert.deepEqual(json('partyAt(2).map(p=>p.id)'),[6,5,4,3,2,18]);
-    assert.equal(evaluate('partyAt(2)[0].shadow'),true);
-    assert.deepEqual(json('partyAt(1).map(p=>p?.id)'),[6,5,4,3,2,null]);
-    assert.equal(evaluate('SelectBossParty(ranked,[flying,dragon],boss,4,true)[5]'),undefined);
+    return {evaluate,json};
+}
+
+test('party keeps one current Level 4 catch match in native order among five unique attackers', () => {
+    const {evaluate,json} = partyFixture();
+    const before = json('[ranked,roster]');
+    assert.deepEqual(json('partyAt(4).map(p=>p.id)'),[6,18,5,4,3,2]);
+    assert.equal(evaluate('partyAt(4)[0].shadow'),true);
+    assert.deepEqual(json('partyAt(2).map(p=>p.id)'),[6,18,5,4,3,2]);
+    assert.deepEqual(json('[ranked,roster]'),before);
+    // Tied counters retain the Pokédex traversal order.
+    evaluate('ranked[7].rat = ranked[8].rat');
+    assert.deepEqual(json('partyAt(4).map(p=>p.id)'),[6,18,5,4,3,2]);
+});
+
+test('a lower matching Mega still makes the team and six attackers fill a party without one', () => {
+    const {evaluate,json} = partyFixture();
     evaluate('flying._catchXLProjected = true');
-    assert.equal(evaluate('partyAt(4)[5].id'),229);
-    assert.equal(evaluate('SelectBossParty(ranked,roster,boss,4,true)[5].projected'),true);
+    assert.deepEqual(json('partyAt(4).map(p=>p.id)'),[6,5,4,3,2,229]);
+    assert.deepEqual(json('partyAt(1).map(p=>p.id)'),[6,5,4,3,2,1]);
+    evaluate('fire.released = false');
+    assert.deepEqual(json('partyAt(4).map(p=>p.id)'),[6,5,4,3,2,1]);
+    assert.deepEqual(json('SelectBossParty(ranked,[flying,dragon],boss,4,true).map(p=>p.id)'),[6,5,4,3,2,1]);
+});
+
+test('Unreleased can put a projected Level 4 in first place without changing current eligibility', () => {
+    const {evaluate,json} = partyFixture();
+    assert.deepEqual(json('partyAt(4,true).map(p=>p.id)'),[142,6,5,4,3,2]);
+    assert.equal(evaluate('partyAt(4,true)[0].projected'),true);
+    evaluate('locked.released = false; locked._catchXLProjected = true');
+    assert.equal(evaluate('partyAt(4,true)[0].projected'),true);
+    assert.deepEqual(json('partyAt(4).map(p=>p.id)'),[6,18,5,4,3,2]);
+});
+
+test('party highlights use the best non-Mega, including Shadows, even when a Mega leads', () => {
+    const {evaluate,json} = partyFixture();
+    evaluate(`
+        ranked[8].rat = 10;
+        ranked[7].rat = 9.5;
+        ranked[6].rat = 9.496;
+        ranked[9].rat = 12;
+        SetXLStrongThreshold(100);
+    `);
+    assert.deepEqual(json('partyAt(4,true).slice(0,2).map(p=>[p.ratio,p.strong])'), [[1.2,true],[1,true]]);
+    assert.deepEqual(json('partyAt(4).slice(0,2).map(p=>[p.ratio,p.strong])'), [[1,true],[.95,true]]);
+    evaluate('ranked[7].rat = 9.499');
+    assert.equal(evaluate('partyAt(4)[1].strong'), false, 'Do not round up to the highlight threshold.');
+    assert.equal(evaluate('SelectBossParty([ranked[7]],roster,boss,4,false)[0].strong'), false);
+    assert.deepEqual(json('SelectBossParty([],roster,boss,4,false)'), []);
+});
+
+test('compact percentages respect the locale and never round a near miss up to a cutoff', () => {
+    const {evaluate,json} = fixture(false);
+    evaluate(`let currentLocale = 'en';
+        const percent = ratio => BossPartyPercent({ratio, strong:RaidAttackerPointValue(ratio) > 0});`);
+    assert.deepEqual(json('[null, .9496, .95, .9676, .9996, 1, 1.216].map(percent)'),
+        ['', '<95%', '95%', '96.8%', '<100%', '100%', '121.6%']);
+    evaluate("currentLocale = 'fr'");
+    assert.equal(evaluate('percent(.9058)'), '90,6%');
 });
 
 test('weaknesses follow the first matching charged move in the full attacker list', () => {

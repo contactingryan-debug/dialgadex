@@ -653,3 +653,12 @@ The calculation formulas and upstream data sources are unchanged.
 - Slide the raised tab between raid eggs as the new roster appears.
   Keep the eggs tappable during the slide and switch instantly with
   reduced motion or forced colors.
+
+## December 29, 2026 — Raid preview counters
+
+- Show six counters in two rows of three. Rank the best matching XL
+  booster by damage and fill the team even when no booster qualifies.
+- Limit current Megas to released Level 4 forms. Share the Unreleased
+  setting with Raid Counters and mark projected XL boosts.
+- Show a Mega aura and symbol independently of the 95% damage highlight.
+  Display the selected counter’s name and relative rating.
