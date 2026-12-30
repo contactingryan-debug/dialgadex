@@ -100,8 +100,14 @@ is applied once, separately from power prediction and the level +2 projection.
 **P** marks a projected move. Click it to inspect its base power and assumptions,
 or choose **Projected +moves** in Data Audit and use Copy details. Assignments
 are scoped to individual forms, so identical move names can have different
-estimated powers. Aerodactyl's Rock Slide+ remains an explicitly unverified
-assignment hypothesis. No +move is invented for an unassigned form, and forecasts
+estimated powers. The [game move IDs](https://cdn.jsdelivr.net/npm/@na-ji/pogo-protos@2.271.0/compiled.d.ts)
+and [game text](https://github.com/sora10pls/holoholo-text/tree/e5813dbbb07827b826e06425806ad04dcc30391f)
+pair Mega Aerodactyl with Rock Slide+ (619) and Mega Tatsugiri with Dragon
+Pulse+ (586). Both powers remain estimates. The Tatsugiri ID is shared at the
+species level and does not establish eligibility for every base form.
+Data Audit and Copy details show the game move ID for all 96 transformations.
+The calculator keeps its own forecast IDs separate. A reserved ID alone
+does not grant an attack, and forecasts
 do not make placeholder learnsets eligible. Data Preview is needed only for
 forms absent from the current source roster. The December 30 battle data
 includes 22 current +moves. Unreleased adds the announced Weather Ball+ (125)
@@ -574,7 +580,7 @@ daylight saving changes. A separate read-only job runs at minutes 7 and 37
 of each hour. It requests an extra refresh from two hours before through
 36 hours after a planned debut, a dated pending review or a matched Super
 Mega Raid Day. GitHub may delay scheduled runs. The separate freshness
-report keeps its twice-daily schedule.
+report runs weekly on Friday evenings.
 
 Each refresh checks the inputs for all four views and rebuilds any that
 changed. Changes to calculation scripts or data on
@@ -692,7 +698,7 @@ template, worker, locale, and correction-manifest content versions.
 ## Check data freshness
 
 [Check data freshness](https://github.com/contactingryan-debug/dialgadex/actions/workflows/data-freshness.yml)
-is scheduled for **6:15 AM and 6:15 PM Pacific** and runs on relevant changes
+is scheduled for **Fridays at 8:15 PM Pacific** and runs on relevant changes
 to `main`. You can also choose **Run workflow** on `main`. Open a run for the
 comparison summary or download its Markdown and JSON reports for 14 days.
 The check reads the published battle data and compares both Mega XL pools
@@ -705,8 +711,20 @@ The job posts warnings in GitHub Actions and the report. It flags **14 full
 days** without a change to any of the four resource files. An unrelated
 commit cannot reset that clock. If file history is unavailable, the report
 labels the repository date as a fallback and marks verification incomplete.
-The same age threshold applies separately to the Game Master and news.
+The same age threshold applies separately to the Game Master, game text mirror and news.
 
+- The [game text mirror](https://github.com/sora10pls/holoholo-text) supplies
+  app and remote text at one revision across 15 languages. The checker watches
+  every unnamed assignment in the Plus move registry. It reports the game ID,
+  form and a sample translation in the summary, with all matches and file
+  fingerprints in JSON. It resolves references to ordinary move names within
+  each language. Missing files leave the comparison incomplete.
+- The initial watch covers Mega Kangaskhan (511), Mega Darkrai (557), Mega
+  Floette (570), Mega Zygarde (576), Mega Magearna (581), Primal Kyogre (588),
+  Primal Groudon (589) and Ultra Necrozma (596). New text and PvE definitions
+  trigger review independently. Check the exact form, parent attack and
+  battle data before updating the registry. Names alone cannot set power,
+  release status or Level 4 eligibility.
 - The [Game Master mirror](https://github.com/alexelgt/game_masters) is
   read at a single commit. The check compares PvE moves, matching normal and
   transformed forms, types, stats and assigned +moves. It lists new move

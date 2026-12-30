@@ -42,7 +42,12 @@ try {
         check(GetPlusMoveProjectionInfo(pinsir,true).move.power===150,'Pinsir prediction differs from the recovered model.');
         check(GetPlusMoveProjectionInfo(bax,true).move.power===140&&bax.stats.baseStamina===244,'Baxcalibur prediction mismatch.');
         check(GetPlusMoveProjectionInfo(sableye,true).move.power===160,'Published Night Shade+ lost priority.');
-        check(GetPlusMoveProjectionInfo(aero,true).move.projection_hypothesis,'Aerodactyl hypothesis label missing.');
+        for (const [pokemon,id,power] of [[aero,619,150],[get(978),586,170]]) {
+            const plus=GetPlusMoveProjectionInfo(pokemon,true);
+            check(plus.rule.gameMoveId===id && plus.rule.assignmentEvidence==='Datamined assignment'
+                && !plus.move.projection_hypothesis && plus.move.power===power && plus.powerKind==='estimated',
+                'Datamined assignment or power status mismatch.');
+        }
         const weather=GetPlusMoveProjectionInfo(abomasnow,true).move;
         check(weather.type==='Ice'&&TranslatedMoveName(weather.id,weather.type).endsWith('+'),'Weather Ball+ lost its Ice type.');
         for(const id of [800,801])check(!future.some(p=>p.id===id&&p._plusProjections),'Placeholder received a forecast.');

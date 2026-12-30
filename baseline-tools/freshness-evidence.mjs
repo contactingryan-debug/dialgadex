@@ -2,6 +2,7 @@ import {setTimeout as pause} from 'node:timers/promises';
 import {digest, download, fileRevision, gmRepo} from './freshness-inputs.mjs';
 import {feeds} from './freshness-model.mjs';
 import {articleFacts, compareNews, newsCards, newsURL} from './freshness-news.mjs';
+import {checkPlusText} from './freshness-plus.mjs';
 import {verifyMaster} from './freshness-master.mjs';
 import {publishedGameData} from './game-data.mjs';
 
@@ -36,6 +37,16 @@ export async function independent(app, ref, checked, {token, get = download, rev
     }
     if (dates.length === feeds.length) latest = dates.sort().at(-1);
     ages.push(age(dates.length === feeds.length ? 'DialgaDex feeds' : 'DialgaDex repository (fallback)', latest, checked));
+
+    const assignments = app.local['plus-move-projections.json'].assignments;
+    try {
+        const text = await checkPlusText(assignments, {token, get, retry});
+        if (text) {
+            result.plusText = text;
+            ages.push(age('Pokémon GO text mirror', text.committedAt, checked));
+            if (text.missing.length) errors.push('Move text unavailable for ' + text.missing.join(', '));
+        }
+    } catch { errors.push('Reserved move text check unavailable. Check the text mirror revision and move IDs.'); }
 
     let powers;
     try {
@@ -116,6 +127,11 @@ export function warnings(evidence) {
     if (releases.some(r => r.status === 'unavailable')) alerts.push('Official release evidence incomplete. Checked fallback availability.');
     if (evidence.published?.releaseReviews?.some(r => r.status === 'Needs review'))
         alerts.push('Release checks are waiting for evidence or review. See the announcement details.');
+    const found = evidence.plusText?.rows.filter(row => row.hits.length);
+    if (found?.length) alerts.push('Review new text for reserved move IDs ' + found.map(row => row.gameMoveId).join(', ') + '.');
+    const pending = evidence.master?.pending?.filter(p => p.reservedMoveId);
+    if (pending?.length) alerts.push('Review Game Master definitions for reserved move IDs ' +
+        pending.map(p => p.reservedMoveId).join(', ') + '.');
     const n = evidence.master?.findings.length;
     if (n) alerts.push(n === 1 ? 'One Game Master discrepancy needs review.' : n + ' Game Master discrepancies need review.');
     if (evidence.news?.checks.some(item => !['Matched', 'Await release evidence'].includes(item.status)))

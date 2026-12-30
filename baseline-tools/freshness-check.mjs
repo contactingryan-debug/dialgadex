@@ -420,3 +420,69 @@ test('freshness reports distinguish scheduled, confirmed and held Super Mega rai
     assert.match(output,/80\/Mega\) .*Needs review.*event-2/);
     assert.match(output,/80\/Mega .*Conflicting dates/);
 });
+
+test('freshness watches only reserved IDs and keeps every translation advisory',async () => {
+    const {data,run,assign} = fixture();
+    assign(160);
+    const app=await run(), ref={committedAt:checked,revision:'b'.repeat(40)};
+    const assignments=app.local['plus-move-projections.json'].assignments;
+    assignments.push({id:115,form:'Mega',pokemon:'Mega Kangaskhan',gameMoveId:511,move:null},
+        {id:800,form:'Ultra',pokemon:'Ultra Necrozma',gameMoveId:596,move:null},
+        {id:382,form:'Mega',pokemon:'Primal Kyogre',gameMoveId:588,move:null});
+    const original=structuredClone(assignments);
+    const bytes=data=>Buffer.from(JSON.stringify({data}));
+    const base=['move_name_0064','Rock Slide','move_name_0619','<<move_name_0064>>+',
+        'move_name_0586','<<move_name_0082>>+','move_name_0082','Dragon Pulse'];
+    let broken=false;
+    const get=async (url,headers)=>{
+        if (url.includes('api.github.com/repos/sora10pls/holoholo-text/')) {
+            assert.equal(headers.Authorization,'Bearer test-only');
+            return Buffer.from(JSON.stringify({sha:ref.revision,commit:{committer:{date:checked}}}));
+        }
+        assert.equal(headers,undefined);
+        if (url===newsURL) return Buffer.from(newsIndex);
+        if (url===newsURL+'/test-day') return Buffer.from(story);
+        if (url.endsWith('/GAME_MASTER.json')) return Buffer.from(JSON.stringify(masterFixture(data)));
+        assert.ok(url.startsWith('https://raw.githubusercontent.com/sora10pls/holoholo-text/'+ref.revision+'/'));
+        if (url.includes('/Release/')) return bytes(broken && url.includes('/English/') ? ['bad'] :
+            [...base,'move_name_0511','<<move_name_0064>> +']);
+        return bytes(url.includes('/Japanese/') ? ['move_name_0596','Sample+'] : ['move_name_0115','Unrelated']);
+    };
+    const scan=()=>independent(app,ref,checked,{token:'test-only',revision:async()=>ref,get});
+    const evidence=await scan();
+    assert.deepEqual(evidence.errors,[]);
+    assert.equal(evidence.plusText.files.length,30);
+    assert.deepEqual(evidence.plusText.rows.map(r=>[r.gameMoveId,r.hits.length]),[[511,15],[596,1],[588,0]]);
+    assert.equal(evidence.plusText.rows[0].hits[0].name,'Rock Slide+');
+    assert.equal(evidence.plusText.rows[1].hits[0].locale,'ja-jp');
+    assert.match(warnings(evidence).join(' '),/511.*596/);
+    assert.doesNotMatch(warnings(evidence).join(' '),/Sample\+/);
+    const counts=app.counts;
+    const output=markdown({from:ref,to:ref,checked,forms:[],moves:[],changedRules:[],changedFeeds:[],
+        counts:{before:counts,after:counts},watch:[],rankings:{},scenarios:[],evidence});
+    assert.match(output,/Mega Kangaskhan.*511.*Rock Slide\+/);
+    assert.match(output,/Ultra Necrozma.*596.*Sample\+/);
+    assert.match(output,/Primal Kyogre.*588.*Unnamed/);
+    broken=true;
+    const partial=await scan();
+    assert.match(partial.errors.join(' '),/en-us/);
+    assert.equal(partial.plusText.rows[0].hits.length,14);
+    assert.equal(partial.master.matched,4);
+    assert.deepEqual(assignments,original);
+});
+
+test('reserved Primal and Ultra PvE records also trigger review without a name in game text',async () => {
+    const {data,run,assign}=fixture();
+    assign(160);
+    const app=await run(), records=masterFixture(data);
+    for (const [mode,species,id] of [['PRIMAL','GROUDON','0383'],['ULTRA','NECROZMA','0800']]) {
+        const movementId='TEMP_EVOLUTION_'+mode+'_V'+id+'_POKEMON_'+species;
+        records.push({data:{templateId:'VM_MOVE_'+movementId,moveSettings:{movementId,power:150,
+            durationMs:2100,pokemonType:'POKEMON_TYPE_NORMAL',vfxName:'example'}}});
+    }
+    app.local['plus-move-projections.json'].assignments.push(
+        {id:383,form:'Mega',gameMoveId:589,move:null},{id:800,form:'Ultra',gameMoveId:596,move:null});
+    const master=verifyMaster(records,app);
+    assert.deepEqual(master.pending.map(p=>p.key),['383/Mega','800/Ultra']);
+    assert.match(warnings({ages:[],errors:[],master}).join(' '),/Game Master.*589.*596/);
+});

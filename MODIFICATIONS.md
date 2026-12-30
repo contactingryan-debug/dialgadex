@@ -770,3 +770,14 @@ The calculation formulas and upstream data sources are unchanged.
 - Link the whole tile for nearby species and alternate forms. Keep the
   shiny toggle on the current profile and preserve links to ranked levels
   and the selected language.
+
+## December 30, 2026 — Transformation move evidence
+
+- Record 96 game move IDs and show them in Data Audit and Copy details.
+  Classify Rock Slide+ for Mega Aerodactyl and Dragon Pulse+ for Mega
+  Tatsugiri as datamined assignments. Preserve their estimated powers.
+- Check unnamed moves across 15 languages in app and remote text. Flag
+  new names and Game Master definitions for review, including Primal and
+  Ultra forms. Keep the checks separate from battle and release decisions.
+- Schedule the freshness report for Fridays at 8:15 PM Pacific. Keep raid
+  leaderboard refreshes, release checks and on-demand runs unchanged.

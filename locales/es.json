@@ -634,6 +634,7 @@
         "level-rule": "Supuesto de nivel",
         "projected-level-note": "Proyección: con no lanzados y nivel Super Mega 4, cada forma Mega, Primigenia y Ultra recibe +2 niveles una vez (N50 → N52).",
         "plus-move": "Movimiento +",
+        "plus-game-id": "ID del movimiento en el juego",
         "plus-status": "Estado del movimiento +",
         "plus-power": "Potencia del movimiento +",
         "plus-assumptions": "Supuestos del movimiento +",

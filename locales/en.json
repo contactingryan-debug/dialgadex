@@ -634,6 +634,7 @@
         "level-rule": "Level assumption",
         "projected-level-note": "Projection: with unreleased included and Super Mega level 4, every Mega, Primal, and Ultra form receives +2 levels once (L50 → L52).",
         "plus-move": "+move",
+        "plus-game-id": "Game move ID",
         "plus-status": "+move status",
         "plus-power": "+move power",
         "plus-assumptions": "+move assumptions",

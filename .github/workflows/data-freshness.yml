@@ -2,7 +2,7 @@ name: Check data freshness
 
 on:
   schedule:
-    - cron: '15 6,18 * * *'
+    - cron: '15 20 * * 5'
       timezone: America/Los_Angeles
   workflow_dispatch:
   push:

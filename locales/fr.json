@@ -634,6 +634,7 @@
         "level-rule": "Hypothèse de niveau",
         "projected-level-note": "Projection : avec les Pokémon non sortis et le niveau Super Méga 4, chaque forme Méga, Primo et Ultra reçoit une fois +2 niveaux (N50 → N52).",
         "plus-move": "Attaque +",
+        "plus-game-id": "Identifiant de l’attaque en jeu",
         "plus-status": "État de l’attaque +",
         "plus-power": "Puissance de l’attaque +",
         "plus-assumptions": "Hypothèses de l’attaque +",

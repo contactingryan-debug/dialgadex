@@ -47,7 +47,7 @@ function rankSummary(rows, names) {
     return [result, ...notes].join('\n');
 }
 
-function sourceSummary({ages, errors, master, news, threshold, published}, link) {
+function sourceSummary({ages, errors, master, news, threshold, published, plusText}, link) {
     const rows = ['## Independent checks', '',
         'A warning appears after ' + threshold + ' full days without updates. DialgaDex age uses the newest change across its four files.', '',
         table(['Source', 'Updated (UTC)', 'Days old', 'Age check'],
@@ -86,6 +86,18 @@ function sourceSummary({ages, errors, master, news, threshold, published}, link)
         }
     }
     if (errors.length) rows.push('**Incomplete verification**', '', ...errors.map(e => '- ' + text(e)), '');
+    if (plusText) {
+        const {rows: watched, files, missing} = plusText;
+        rows.push('### Reserved transformation moves · ' + link(plusText), '',
+            `Checked ${files.length} of ${files.length + missing.length} app and remote text files. ` +
+            'Review new names against battle data before assigning a move. The JSON includes every language match.', '',
+            table(['Form', 'Game move ID', 'Text to review', 'Matches'], watched.map(r => {
+                const sample = r.hits[0];
+                return [r.pokemon, r.gameMoveId, sample
+                    ? sample.name.slice(0,100) + ' (' + sample.source + '/' + sample.locale + ')'
+                    : missing.length ? 'Incomplete check' : 'Unnamed', r.hits.length];
+            })));
+    }
     if (master) {
         rows.push('### Game Master · ' + link(master), '',
             `Compared ${master.matched} ordinary PvE moves, ${master.regular} normal forms and ${master.mega} transformations. ` +

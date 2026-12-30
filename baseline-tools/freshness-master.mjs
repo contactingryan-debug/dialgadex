@@ -3,7 +3,7 @@ import {legacyDugtrio} from './game-master-forms.mjs';
 // Only PvE templates. Combat (PvP), level multipliers and event modifiers are separate records.
 const moveFields = {power: 'power', duration: 'durationMs', energy_delta: 'energyDelta',
     damage_window_start: 'damageWindowStartMs', damage_window_end: 'damageWindowEndMs'};
-const forms = {MEGA: 'Mega', MEGA_X: 'Mega', MEGA_Y: 'MegaY', MEGA_Z: 'MegaZ', PRIMAL: 'Mega'};
+const forms = {MEGA: 'Mega', MEGA_X: 'Mega', MEGA_Y: 'MegaY', MEGA_Z: 'MegaZ', PRIMAL: 'Mega', ULTRA: 'Ultra'};
 const types = (...values) => values.filter(Boolean).map(v => v.replace(/^POKEMON_TYPE_/, '')).sort().join('/');
 const stats = s => [s?.baseAttack, s?.baseDefense, s?.baseStamina].join('/');
 const label = s => s.toLowerCase().split('_').map(word => word[0]?.toUpperCase() + word.slice(1)).join(' ');
@@ -16,7 +16,7 @@ function indexMaster(records) {
         const id = data?.templateId || '';
         const move = data?.moveSettings;
         const ordinary = /^V(\d+)_MOVE_/.exec(id);
-        const special = /^VM_MOVE_TEMP_EVOLUTION_(MEGA(?:_[XYZ])?)_V(\d+)_POKEMON_(.+)$/.exec(id);
+        const special = /^VM_MOVE_TEMP_EVOLUTION_(MEGA(?:_[XYZ])?|PRIMAL|ULTRA)_V(\d+)_POKEMON_(.+)$/.exec(id);
         if (ordinary || special) {
             const map = ordinary ? moves : specials;
             const key = ordinary ? +ordinary[1] : +special[2] + '/' + forms[special[1]];
@@ -113,6 +113,7 @@ export function verifyMaster(records, app) {
         const m = plus && app.moves.get('Charged · ' + plus.move);
         const evidence = {key, form: name, move: g.vfxName || g.movementId, power: g.power};
         if (!m) {
+            if (rule?.move === null) evidence.reservedMoveId = rule.gameMoveId;
             pending.push({...evidence, forecast: entry?.preview?.plus?.power});
             continue;
         }

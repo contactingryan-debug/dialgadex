@@ -13,7 +13,7 @@ let jb_source_pkm, jb_source_spec, jb_source_cm, jb_audit_manifest, jb_plus_pred
 let jb_catch_profiles;
 let jb_future_moves = [];
 const CATCH_XL_URL = 'data/catch-xl-profiles.json?v=ebb12b28669b';
-const PLUS_PREDICTIONS_URL = 'data/plus-move-projections.json?v=03e4cf707cb9';
+const PLUS_PREDICTIONS_URL = 'data/plus-move-projections.json?v=9608d29d3c9b';
 const AUDIT_MANIFEST_URL = 'data/audit-overrides.json?v=167a805640b0';
 
 // The refresh job publishes one complete, checked battle dataset beside both boards.

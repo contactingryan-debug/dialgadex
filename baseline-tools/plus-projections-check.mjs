@@ -155,10 +155,12 @@ test('same named predictions remain form-specific and evidence is exposed', () =
     const moves=json('future.filter(p=>p.id===3).map(p=>GetPlusMoveProjectionInfo(p,true).move)');
     assert.notEqual(moves[0].name,moves[1].name);assert.notEqual(moves[0].power,moves[1].power);
     const aero=json('GetPlusMoveProjectionInfo(future.find(p=>p.id===142),true)');
-    assert.equal(aero.move.projection_hypothesis,true);
-    assert.match(evaluate(`PlusMoveProjectionSummary(FindChargedMove(${JSON.stringify(aero.move.name)}))`),/unverified hypothesis/);
+    assert.equal(aero.move.projection_hypothesis,false);
+    assert.doesNotMatch(evaluate(`PlusMoveProjectionSummary(FindChargedMove(${JSON.stringify(aero.move.name)}))`),/unverified hypothesis/);
+    assert.equal(aero.move.id,1000000 + aero.rule.registryRow);
     evaluate('auditContext=BuildPokemonAuditContext()');
     const copy=evaluate('PokemonAuditCopyText(GetPokemonAuditInfo(127,"Mega",auditContext),auditContext)');
+    assert.match(copy,/Game move ID: 513/);
     assert.match(copy,/Aerial Ace\+/);assert.match(copy,/150 \(estimated\)/);assert.match(copy,/base Attack 305/);
     assert.match(copy,/not used in current-only rankings/);
 });
@@ -240,4 +242,26 @@ test('the December fit uses one permanent base power per verified Plus move', ()
         deltas[delta] = (deltas[delta] || 0) + 1;
     }
     assert.deepEqual(deltas,{'-5':30,'0':34,'5':1});
+});
+
+test('the 96 game IDs identify forms independently of internal forecast IDs', () => {
+    const rows=projections.assignments;
+    assert.equal(rows.length,96);
+    assert.equal(new Set(rows.map(r=>r.gameMoveId)).size,96);
+    assert.ok(rows.every(r=>Number.isSafeInteger(r.gameMoveId) && r.gameMoveId>0));
+    assert.equal(new Set(rows.map(r=>r.id+'/'+r.form)).size,96);
+    assert.deepEqual(Object.fromEntries(rows.filter(r=>!r.move).map(r=>[r.id+'/'+r.form,r.gameMoveId])),{
+        '115/Mega':511,'382/Mega':588,'383/Mega':589,'491/Mega':557,
+        '670/Mega':570,'718/Mega':576,'800/Ultra':596,'801/Mega':581
+    });
+    for (const [id,gameMoveId,move,power] of [[142,619,'Rock Slide+',150],[978,586,'Dragon Pulse+',170]]) {
+        const r=rows.find(r=>r.id===id);
+        assert.equal(r.gameMoveId,gameMoveId);
+        assert.equal(r.move,move);
+        assert.equal(r.assignmentEvidence,'Datamined assignment');
+        assert.equal(r.publishedPower,null);
+        assert.equal(r.referencePrediction,power);
+        assert.equal(r.hypothesis,false);
+    }
+    assert.deepEqual(rows.filter(r=>[6,150,359].includes(r.id)).map(r=>r.gameMoveId),[499,500,495,496,539,540]);
 });

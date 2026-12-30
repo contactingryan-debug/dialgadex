@@ -211,6 +211,7 @@ function BuildPokemonAuditDetails(info, context) {
     if (info.plusMove) {
         const plus = info.plusMove;
         add('plus-move', plus.rule.move || AuditText('plus-unassigned'));
+        if (plus.rule.gameMoveId) add('plus-game-id', plus.rule.gameMoveId);
         add('plus-status', AuditText('plus-' + plus.status));
         if (plus.move) {
             add('plus-power', FormatTranslation('plus-moves.power-detail', {power: plus.move.power,
@@ -299,6 +300,7 @@ function PokemonAuditCopyText(info, context) {
             `+move: ${info.plusMove.rule.move || 'unassigned'}; ${AuditText('plus-' + info.plusMove.status)}`,
             ...(info.plusMove.move ? [`+move base power: ${info.plusMove.move.power} (${info.plusMove.powerKind}); energy: ${info.plusMove.move.energy_delta}; duration: ${info.plusMove.move.duration} ms; effective power at Mega level ${settings_supermega_level}: ${Number(ProcessPower(info.plusMove.move).toFixed(4))}`] : []),
             ...(info.plusMove.move?._plus_projection ? [PlusMoveProjectionSummary(info.plusMove.move)] : []),
+            ...(info.plusMove.rule.gameMoveId ? ['Game move ID: ' + info.plusMove.rule.gameMoveId] : []),
             `Saved assignment evidence: ${info.plusMove.rule.assignmentEvidence}`,
             ...(info.plusMove.rule.sources || [])] : []),
         ...(['fm_add','cm_add','fm_rem','cm_rem'].some(key => info.selected?.[key]?.length)
