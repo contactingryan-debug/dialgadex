@@ -1,14 +1,14 @@
 {
-    "reviewed": "2026-12-19",
-    "modelDate": "2026-10-17",
+    "reviewed": "2026-12-30",
+    "modelDate": "2026-12-30",
     "model": {
-        "intercept": 147.391,
-        "attackCoefficient": -0.125502,
-        "durationCoefficient": 16.80809,
+        "intercept": 145.33571221575835,
+        "attackCoefficient": -0.1029132629765989,
+        "durationCoefficient": 14.246417317208586,
         "roundTo": 5
     },
     "energy": 100,
-    "assumptions": "Use published/source powers first; estimate unknown powers from base GO Attack and ordinary move duration, round to nearest five. Energy 100 and parent timing are assumptions for definitions not supplied by the source. Mega level scaling is applied separately by the native calculator.",
+    "assumptions": "Use source and published powers first. Estimate missing base power from Mega base GO Attack and ordinary move duration using a least-squares fit to 23 verified raid powers, rounded to the nearest five. Assume 100 energy and parent timing for missing definitions. Apply Mega level scaling separately in the native calculator.",
     "assignments": [
         {
             "id": 3,
@@ -21,7 +21,7 @@
             "type": "Grass",
             "referenceAttack": 241,
             "referenceDuration": 2500.0,
-            "referencePrediction": 160,
+            "referencePrediction": 155,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -51,7 +51,7 @@
             "type": "Fire",
             "referenceAttack": 319,
             "referenceDuration": 3500.0,
-            "referencePrediction": 165,
+            "referencePrediction": 160,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -66,7 +66,7 @@
             "type": "Water",
             "referenceAttack": 264,
             "referenceDuration": 2000,
-            "referencePrediction": 150,
+            "referencePrediction": 145,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -96,7 +96,7 @@
             "type": "Flying",
             "referenceAttack": 280,
             "referenceDuration": 2500.0,
-            "referencePrediction": 155,
+            "referencePrediction": 150,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -207,7 +207,7 @@
             "type": "Ghost",
             "referenceAttack": 349,
             "referenceDuration": 3000,
-            "referencePrediction": 155,
+            "referencePrediction": 150,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -276,7 +276,7 @@
             "type": "Rock",
             "referenceAttack": 292,
             "referenceDuration": 2500.0,
-            "referencePrediction": 155,
+            "referencePrediction": 150,
             "publishedPower": null,
             "hypothesis": true
         },
@@ -336,7 +336,7 @@
             "type": "Grass",
             "referenceAttack": 276,
             "referenceDuration": 5000,
-            "referencePrediction": 195,
+            "referencePrediction": 190,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -351,7 +351,7 @@
             "type": "Dragon",
             "referenceAttack": 304,
             "referenceDuration": 1000,
-            "referencePrediction": 125,
+            "referencePrediction": 130,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -381,7 +381,7 @@
             "type": "Steel",
             "referenceAttack": 212,
             "referenceDuration": 3500.0,
-            "referencePrediction": 180,
+            "referencePrediction": 175,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -516,7 +516,7 @@
             "type": "Fairy",
             "referenceAttack": 326,
             "referenceDuration": 3500.0,
-            "referencePrediction": 165,
+            "referencePrediction": 160,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -549,7 +549,7 @@
             "type": "Fairy",
             "referenceAttack": 188,
             "referenceDuration": 3000,
-            "referencePrediction": 175,
+            "referencePrediction": 170,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -624,7 +624,7 @@
             "type": "Fire",
             "referenceAttack": 253,
             "referenceDuration": 3000,
-            "referencePrediction": 165,
+            "referencePrediction": 160,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -639,7 +639,7 @@
             "type": "Fairy",
             "referenceAttack": 222,
             "referenceDuration": 4000,
-            "referencePrediction": 185,
+            "referencePrediction": 180,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -669,7 +669,7 @@
             "type": "Steel",
             "referenceAttack": 244,
             "referenceDuration": 2500.0,
-            "referencePrediction": 160,
+            "referencePrediction": 155,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -811,7 +811,7 @@
             "type": "Flying",
             "referenceAttack": 377,
             "referenceDuration": 3500.0,
-            "referencePrediction": 160,
+            "referencePrediction": 155,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -841,7 +841,7 @@
             "type": "Fighting",
             "referenceAttack": 282,
             "referenceDuration": 2500.0,
-            "referencePrediction": 155,
+            "referencePrediction": 150,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -856,7 +856,7 @@
             "type": "Ground",
             "referenceAttack": 339,
             "referenceDuration": 3500.0,
-            "referencePrediction": 165,
+            "referencePrediction": 160,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -871,7 +871,7 @@
             "type": "Dragon",
             "referenceAttack": 321,
             "referenceDuration": 3500.0,
-            "referencePrediction": 165,
+            "referencePrediction": 160,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -916,7 +916,7 @@
             "type": "Ice",
             "referenceAttack": 240,
             "referenceDuration": 3000,
-            "referencePrediction": 170,
+            "referencePrediction": 165,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -964,7 +964,7 @@
             "type": "Fire",
             "referenceAttack": 331,
             "referenceDuration": 2500.0,
-            "referencePrediction": 150,
+            "referencePrediction": 145,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -988,7 +988,7 @@
             "type": "Fire",
             "referenceAttack": 287,
             "referenceDuration": 4000,
-            "referencePrediction": 180,
+            "referencePrediction": 175,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -1018,7 +1018,7 @@
             "type": "Fairy",
             "referenceAttack": 147,
             "referenceDuration": 2500.0,
-            "referencePrediction": 170,
+            "referencePrediction": 165,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -1033,7 +1033,7 @@
             "type": "Bug",
             "referenceAttack": 257,
             "referenceDuration": 2000,
-            "referencePrediction": 150,
+            "referencePrediction": 145,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -1063,7 +1063,7 @@
             "type": "Electric",
             "referenceAttack": 291,
             "referenceDuration": 2500.0,
-            "referencePrediction": 155,
+            "referencePrediction": 150,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -1093,7 +1093,7 @@
             "type": "Ground",
             "referenceAttack": 284,
             "referenceDuration": 3500.0,
-            "referencePrediction": 170,
+            "referencePrediction": 165,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -1153,7 +1153,7 @@
             "type": "Fire",
             "referenceAttack": 273,
             "referenceDuration": 4000,
-            "referencePrediction": 180,
+            "referencePrediction": 175,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -1222,7 +1222,7 @@
             "type": "Poison",
             "referenceAttack": 236,
             "referenceDuration": 3000,
-            "referencePrediction": 170,
+            "referencePrediction": 165,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -1237,7 +1237,7 @@
             "type": "Fighting",
             "referenceAttack": 280,
             "referenceDuration": 2500.0,
-            "referencePrediction": 155,
+            "referencePrediction": 150,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -1291,7 +1291,7 @@
             "type": "Steel",
             "referenceAttack": 260,
             "referenceDuration": 2000,
-            "referencePrediction": 150,
+            "referencePrediction": 145,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -1306,7 +1306,7 @@
             "type": "Dragon",
             "referenceAttack": 278,
             "referenceDuration": 3000,
-            "referencePrediction": 165,
+            "referencePrediction": 160,
             "publishedPower": null,
             "hypothesis": false
         },
@@ -1399,7 +1399,7 @@
             "type": "Dragon",
             "referenceAttack": 262,
             "referenceDuration": 3500.0,
-            "referencePrediction": 175,
+            "referencePrediction": 170,
             "publishedPower": null,
             "hypothesis": false
         },

@@ -28,7 +28,7 @@ function fixture() {
     return {evaluate, json};
 }
 
-test('all unknown canonical powers reproduce the recovered per-move model', () => {
+test('all unknown powers match the saved forecasts at the reference inputs', () => {
     const {json} = fixture();
     const predicted = projections.assignments.filter(rule => rule.move && rule.publishedPower == null);
     assert.equal(predicted.length, 65);
@@ -200,4 +200,44 @@ test('staged definitions and exact-form learnsets follow calculation scope indep
     assert(!json('[...snapshot.fastMoves,...snapshot.chargedMoves].some(m=>m._unreleased)'));
     evaluate('RefreshPlusMoveProjections(false)');
     assert.deepEqual(json('[jb_pkm,jb_cm,jb_fm]'), before);
+});
+
+test('the December fit uses one permanent base power per verified Plus move', () => {
+    const known = projections.assignments.filter(r => r.publishedPower != null);
+    assert.equal(known.length,23);
+    assert.equal(new Set(known.map(r=>r.move)).size,known.length);
+    assert.equal(new Set(known.map(r=>r.id+'/'+r.form)).size,known.length);
+    assert.ok(known.every(r=>!r.hypothesis && r.move && r.referenceAttack > 0 && r.referenceDuration > 0));
+    assert.deepEqual(known.filter(r=>[36,80,362,478].includes(r.id))
+        .map(r=>[r.move,r.referencePrediction,r.publishedPower]),[
+            ['Moonblast+',185,160],['Chilling Water+',180,160],['Ice Beam+',175,170],['Weather Ball+',135,125]
+        ]);
+
+    // Independent two-variable least squares with centered predictors.
+    const attack = known.map(r=>r.referenceAttack);
+    const seconds = known.map(r=>r.referenceDuration / 1000);
+    const power = known.map(r=>r.publishedPower);
+    const mean = a => a.reduce((sum,x)=>sum+x,0) / a.length;
+    const cov = (a,b) => {
+        const x = mean(a), y = mean(b);
+        return mean(a.map((v,i)=>(v-x)*(b[i]-y)));
+    };
+    const aa = cov(attack,attack), tt = cov(seconds,seconds), at = cov(attack,seconds);
+    const ap = cov(attack,power), tp = cov(seconds,power);
+    const det = aa*tt-at*at;
+    assert.ok(det>0);
+    const a = (ap*tt-tp*at)/det, t = (tp*aa-ap*at)/det;
+    const model = projections.model;
+    assert.ok(Math.abs(model.attackCoefficient-a)<1e-10);
+    assert.ok(Math.abs(model.durationCoefficient-t)<1e-10);
+    assert.ok(Math.abs(model.intercept-(mean(power)-a*mean(attack)-t*mean(seconds)))<1e-10);
+    assert.equal(model.roundTo,5);
+    assert.equal(projections.energy,100);
+    const deltas = {};
+    for (const r of projections.assignments.filter(r=>r.move && r.publishedPower == null)) {
+        const old = 5*Math.round((147.391-0.125502*r.referenceAttack+16.80809*r.referenceDuration/1000)/5);
+        const delta = r.referencePrediction - old;
+        deltas[delta] = (deltas[delta] || 0) + 1;
+    }
+    assert.deepEqual(deltas,{'-5':30,'0':34,'5':1});
 });

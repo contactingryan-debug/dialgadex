@@ -742,3 +742,10 @@ The calculation formulas and upstream data sources are unchanged.
   Keep Mega Glalie’s regular Mega raid profile.
 - Check the exact extra attack added to a released Mega after the official
   start against the Game Master and announcement. Warn when proof is missing.
+
+## December 30, 2026 — Unreleased +move estimates
+
+- Refit the October model with 23 verified base raid powers. At the reference
+  inputs, 30 estimates drop by five, one rises by five and 34 stay the same.
+- Keep published powers, source values, availability and native eDPS rules
+  unchanged. Reproduce the fit and check the forecasts in the projection tests.

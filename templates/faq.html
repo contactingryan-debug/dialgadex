@@ -298,9 +298,11 @@
         <h3>How are predicted +moves included?</h3>
         <p><b>Unreleased</b> enables the saved form-specific +move assignments.
             <b>P</b> marks a projection. Click a move for its base power and assumptions.
-            Source and published powers take priority. Unknown base power uses
-            <code>round_to_5(147.391 − 0.125502 × base GO Attack + 16.80809 × duration_seconds)</code>,
-            with 100 energy and the ordinary move's type and timing assumed.</p>
+            Source and published powers take priority. For unknown base powers, the
+            December 30, 2026 model uses 23 verified raid powers, including announced moves.
+            The approximate formula is
+            <code>round_to_5(145.335712 − 0.102913263 × Mega base GO Attack + 14.246417317 × duration_seconds)</code>.
+            We assume 100 energy and the ordinary move's type and timing.</p>
         <p>Mega level power scaling applies once, separately from this prediction and the
             +2 level rule. Aerodactyl's Rock Slide+ is labeled an unverified assignment hypothesis.
             No +move is invented for forms without an assignment, and placeholder moves remain

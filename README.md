@@ -90,8 +90,9 @@ explains each held value. Forecasts alone never override live powers.
 With **Unreleased on**, the saved +move assignments are also available.
 Existing definitions take priority after reviewed corrections. For missing
 definitions, the forecast uses published power when available. Otherwise,
-base power is `round_to_5(147.391 - 0.125502 × base GO Attack +
-16.80809 × duration_seconds)`. Unknown definitions assume 100 energy and inherit
+the December 30, 2026 estimate is approximately
+`round_to_5(145.335712 − 0.102913263 × Mega base GO Attack +
+14.246417317 × parent PvE seconds)`. Unknown definitions assume 100 energy and inherit
 the ordinary parent move's type and timing. The native Mega level power scaling
 is applied once, separately from power prediction and the level +2 projection.
 
@@ -104,6 +105,20 @@ do not make placeholder learnsets eligible. Data Preview is needed only for
 forms absent from the current source roster. The December 30 battle data
 includes 22 current +moves. Unreleased adds the announced Weather Ball+ (125)
 for Mega Froslass and 65 estimates.
+
+The coefficients are fixed between reviews. The calculator uses the selected
+form’s current base Attack and parent duration when available. The
+[assignment file](data/plus-move-projections.json) stores full precision and
+reference inputs. The least-squares fit uses one observation per verified
+permanent raid power, including announced powers. It excludes temporary
+boosts and Mega level multipliers. Training never grants availability.
+
+To reproduce the fit, run `node --test baseline-tools/plus-projections-check.mjs`.
+The test compares the refit with the [October 17 model](https://github.com/contactingryan-debug/dialgadex/blob/7f8e8413837630b135cb7a937c71c7b27cb9d23a/data/plus-move-projections.json).
+The 19 original powers are joined by Moonblast+ (160), Chilling Water+ (160),
+Ice Beam+ (170) and Weather Ball+ (125). Once a power is known, keep its
+earlier `referencePrediction` for backtesting. For unknown powers, update
+the reference forecasts when reviewing a new fit.
 
 The Mega Baxcalibur 3% projection is **331/221/244**. The stamina correction uses
 `round((50 + 1.75 × 115) × .97) = 244`, applying the adjustment before rounding.
