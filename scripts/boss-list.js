@@ -325,11 +325,20 @@ function PrepareRaidParty(prefix, boss, onResize) {
                 const detail = [damage, xl && badge].filter(Boolean).join(' · ');
                 slots[i].toggleClass('party-mega', xl).toggleClass('party-strong', counter.strong);
                 if (counter.strong && counter.cm_type) slots[i].attr('data-type', counter.cm_type);
-                const button = $('<button type="button" aria-pressed="false"></button>')
+                const link = BuildPokedexLink(counter, {
+                    level:counter.level,
+                    beforeOpen(event, touch) {
+                        if (touch && !link.hasClass('party-selected')) {
+                            inspect();
+                            return false;
+                        }
+                        if (prefix === 'boss') SaveBossViewForBack(bossPreviewTarget);
+                    },
+                })
                     .attr('aria-label', detail ? name + ' · ' + detail : name).appendTo(slots[i]);
-                const icon = $('<span class="pokemon-icon" aria-hidden="true"></span>').appendTo(button);
+                const icon = $('<span class="pokemon-icon" aria-hidden="true"></span>').appendTo(link);
                 SetPokemonIcon(icon, counter.id, counter.form);
-                button.append($('<span class="party-name" aria-hidden="true"></span>').text(name));
+                link.append($('<span class="party-name" aria-hidden="true"></span>').text(name));
                 if (xl) {
                     const candy = $('<span class="party-xl" aria-hidden="true"></span>');
                     candy.append($('<img alt="" src="imgs/rare-candy-xl.svg">').one('error', function() {
@@ -340,23 +349,24 @@ function PrepareRaidParty(prefix, boss, onResize) {
                         '<circle cx="8" cy="8" r="7.25" stroke-width="1.5"/>' +
                         '<path d="M8 3.6V8l3.2 1.9" fill="none" stroke-width="2" stroke-linecap="round"/>' +
                         '</svg>');
-                    button.append('<span class="mega-mark" aria-hidden="true"></span>', candy);
+                    link.append('<span class="mega-mark" aria-hidden="true"></span>', candy);
                 }
-                if (percent) button.append($('<span class="strength-mark" aria-hidden="true"></span>').text(percent));
-                if (counter.shadow) button.addClass('party-shadow');
-                button.on('click', () => {
-                    if (button.attr('aria-pressed') === 'true') {
-                        if (prefix === 'boss') SaveBossViewForBack(bossPreviewTarget);
-                        LoadPokedexAndUpdateURL(GetPokeDexMon(counter.id, counter.form));
-                        return;
-                    }
-                    row.find('[aria-pressed="true"]').attr('aria-pressed', 'false').removeAttr('aria-description title');
+                if (percent) link.append($('<span class="strength-mark" aria-hidden="true"></span>').text(percent));
+                if (counter.shadow) link.addClass('party-shadow');
+                function inspect() {
+                    if (link.hasClass('party-selected')) return;
+                    row.find('.party-selected').removeClass('party-selected').removeAttr('aria-description title');
                     const open = RaidLeaderboardText('open-pokemon', {pokemon:name});
-                    button.attr({'aria-pressed':'true', 'aria-description':open, title:open});
+                    link.addClass('party-selected').attr({'aria-description':open, title:open});
                     status.text(name).append(
                         BuildPartyMove(counter.fm_id, counter.fm_type, counter.fm, counter.fm_is_elite),
                         BuildPartyMove(counter.cm_id, counter.cm_type, counter.cm, counter.cm_is_elite));
                     onResize?.();
+                }
+                link.on('pointerenter', event => {
+                    if (event.pointerType === 'mouse' && !event.buttons) inspect();
+                }).on('focus', function() {
+                    if (this.matches(':focus-visible')) inspect();
                 });
             });
         } finally {
@@ -403,7 +413,7 @@ function ShowBossPreview(entry, {restoreTop, hover = false} = {}) {
     // Reserve the image space while the exact form loads, including on slow connections.
     if (id !== 150 || form !== 'A') art.append($(entry).find('.boss-sprite').clone());
     art.append(BuildBossPopupImage(id, form));
-    $('#boss-view-dex').attr('href', entry.getAttribute('href'));
+    $('#boss-view-dex, #boss-preview-profile').attr('href', entry.getAttribute('href'));
     $('#boss-view-counters').attr('href', entry.getAttribute('href') + '#counters');
     ShowBossParty(pokemon);
     $('#boss-preview').toggleClass('boss-preview-hover', hover).prop('hidden', false).scrollTop(0);
@@ -680,7 +690,7 @@ function BindBossList() {
     $('#boss-preview').on('pointerenter', () => {
         clearTimeout(bossCloseTimer);
         CancelBossHover();
-    }).on('pointerleave', LeaveBossPreview).on('click', 'a', function(event) {
+    }).on('pointerleave', LeaveBossPreview).on('click', '#boss-preview-profile, .boss-preview-actions a', function(event) {
         if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         OpenBossEntry(bossPreviewTarget, this.id === 'boss-view-counters');
@@ -919,10 +929,8 @@ function BuildBossRoster(group, emptyMessage) {
         const availability = unreleased.has(pokemon) ? 'unreleased' : 'released';
         const name = BossListPokemonName(pokemon).attr('aria-hidden', 'true');
         const status = availability === 'unreleased' ? BossListText('unreleased') : '';
-        const query = new URLSearchParams({p: pokemon.id, f: pokemon.form});
-        if (currentLocale !== 'en') query.set('lang', currentLocale);
         const link = $('<a class="boss-entry"></a>').attr({
-            href: '?' + query,
+            href: PokedexHref(pokemon),
             'aria-keyshortcuts': 'Space',
             'data-key': PokemonDataKey(pokemon), 'data-id': pokemon.id, 'data-form': pokemon.form,
             'data-availability': availability,

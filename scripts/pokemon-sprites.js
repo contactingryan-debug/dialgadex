@@ -299,7 +299,7 @@ function BuildPokemonSprite(id, form, shiny, alt, loaded, unavailable) {
         const url = sources[index++];
         if (!url) {
             image.remove();
-            unavailable();
+            unavailable?.();
             return;
         }
         image.toggleClass('pixel-art', url.includes('/black-white/') || url.includes('/pokemon-sprite/sprites/'))
@@ -314,15 +314,14 @@ function BuildPokemonSprite(id, form, shiny, alt, loaded, unavailable) {
         next();
     }).on('error', next).on('load', () => {
         image.prop('hidden', false);
-        loaded();
+        loaded?.();
     });
     next();
     return image;
 }
 
-function BuildPokemonSpriteButton(id, form, label, selected) {
+function BuildPokemonSpriteButton(id, form, label) {
     const button = $('<button type="button" class="img-container"></button>')
-        .toggleClass('container-selected', selected)
         .attr('aria-label', FormatTranslation('terms.shiny-sprite', {pokemon:label}, 'Shiny colors for {pokemon}'));
     let shiny = false;
     function show(nextShiny) {

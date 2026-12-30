@@ -223,9 +223,10 @@ try {
     const captions=entry.locator('.raid-point-description:visible');
     assert.equal(await captions.count(),await entry.locator('.raid-point-group').count());
     assert((await captions.allTextContents()).every(text=>text.includes('XL booster')&&text.includes('95')));
-    await group.locator(`[data-boss="${projected.boss}"]`).click();
-    assert.equal(await entry.locator('.raid-matchup[aria-pressed=true]').getAttribute('data-boss'),projected.boss);
-    assert.equal(new URL(await entry.locator('.raid-pokemon-link').getAttribute('href'),base).searchParams.get('lvl'),'52');
+    const bossLink=group.locator(`a[data-boss="${projected.boss}"]`);
+    const params=new URL(await bossLink.getAttribute('href'),base).searchParams;
+    assert.equal(params.get('p')+'/'+params.get('f'),projected.boss);
+    assert.equal(new URL(await entry.locator('..').locator('.raid-pokemon-link').getAttribute('href'),base).searchParams.get('lvl'),'52');
     assert.equal(await entry.locator('.raid-scoring, .raid-selected, .raid-xl-summary').count(),0);
     assert(!/\[forecast:/.test(await entry.innerText()),'Scoped internal move names must not be shown.');
     for(const width of [320,390,900]){

@@ -757,8 +757,6 @@ function GetMonSearchIssue(parent, pkm_obj, form_issue = false, shadow_issue = f
     if (form_text.length > 0 && !form_issue)
         leftside.append(`<span class='poke-form-name'> (${form_text})</span>`);
 
-    parent.append(leftside);
-
     const rightside = $("<div></div>");
     if (form_text.length > 0 && form_issue)
         rightside.append(`<span class='poke-form-name issue-highlight'> (${form_text})</span>`);
@@ -777,7 +775,10 @@ function GetMonSearchIssue(parent, pkm_obj, form_issue = false, shadow_issue = f
             rightside.append("<span class='issue-highlight'>" + GetTranslation("search-string.missing", "Missing: ") + "</span>");
         rightside.append(`<span class="type-text bg-${cm_obj.type}">${cm_issue.move}</span>`);
     }
-    parent.append(rightside);
+    const link = BuildPokedexLink(pkm_obj, {
+        beforeOpen:() => document.getElementById('search-string-popup').close(),
+    });
+    parent.append(link.append(leftside, rightside));
 }
 
 

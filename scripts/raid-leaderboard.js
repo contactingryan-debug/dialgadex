@@ -77,7 +77,7 @@ function GetRaidLeaderboardSnapshot(includeMegas = GetRaidLeaderboardIncludeMega
         settings:GetRaidLeaderboardSettings(includeMegas, includeUnreleased)};
 }
 
-const RAID_WORKER_URL = 'scripts/raid-leaderboard-worker.js?v=def465a8cdac';
+const RAID_WORKER_URL = 'scripts/raid-leaderboard-worker.js?v=4b766b53b959';
 
 async function RaidFingerprint(value) {
     const bytes = new TextEncoder().encode(JSON.stringify(value, (key, item) =>
@@ -658,7 +658,7 @@ function RefreshRaidLeaderboardScores({unchanged, restore} = {}) {
         forms: result.bossCount, groups: result.groupCount,
     }));
     if (unchanged) {
-        // Preserve the user's scroll position, open rows, focus and selected boss.
+        // Preserve the user's scroll position, open rows and focus.
         $('#raid-list .raid-saved-move').each(function() {
             $(this).replaceWith(GetMoveLink(...$(this).data('move'), true));
         });
@@ -733,11 +733,11 @@ function RaidLeaderboardNumber(number, digits = 1) {
 function RenderRaidLeaderboard(restore = false) {
     const result = DisplayedRaidResult();
     if (!result) return;
-    const open = new Map();
+    const open = new Set();
     const focus = restore && document.activeElement;
-    const focusKey = focus && focus.closest('.raid-entry')?.dataset.key;
+    const focusKey = focus && focus.closest('.raid-row')?.querySelector('.raid-entry').dataset.key;
     if (restore) for (const entry of document.querySelectorAll('#raid-list .raid-entry[open]')) {
-        open.set(entry.dataset.key, entry.querySelector('[aria-pressed="true"]')?.dataset.boss);
+        open.add(entry.dataset.key);
     }
     const showLower = restore && !$('#raid-lower-tiers').prop('hidden');
     $('#raid-results').toggleClass('raid-mega-view',!!raidLeaderboardState.includeMegas);
@@ -763,14 +763,19 @@ function RenderRaidLeaderboard(restore = false) {
             (tier === 'F' ? lower : top).append(group);
             previousTier = tier;
         }
-        const entry = $('<details class="raid-entry"></details>').attr('data-key', row.key)
+        // Keep the Pokédex link and the disclosure as separate keyboard targets.
+        const wrapper = $('<div class="raid-row"></div>').appendTo(group);
+        const name = RaidLeaderboardName(row, raidLeaderboardState.includeMegas);
+        const label = raidLeaderboardState.includeMegas ? RaidLeaderboardName(row).text() : name.text();
+        const profile = BuildPokedexLink(row, {level:row.level, label})
+            .addClass('raid-pokemon-link').appendTo(wrapper);
+        profile.append(SetPokemonIcon($('<span class="raid-sprite pokemon-icon"></span>'), row.id, row.form));
+        const entry = $('<details class="raid-entry"></details>').attr('data-key', row.key).appendTo(wrapper)
             .toggleClass('raid-entry-even', index % 2 === 1);
         const summary = $('<summary class="raid-grid"></summary>');
         summary.append($('<span class="raid-tier" aria-hidden="true"></span>'));
         summary.append($('<span class="raid-rank"></span>').text(index + 1));
-        summary.append($('<span class="raid-sprite-slot" aria-hidden="true"></span>').append(
-            SetPokemonIcon($('<span class="raid-sprite pokemon-icon"></span>'), row.id, row.form)));
-        const name = RaidLeaderboardName(row, raidLeaderboardState.includeMegas);
+        summary.append('<span aria-hidden="true"></span>');
         summary.append(name);
         const score = $('<span class="raid-score"></span>').attr('title', RaidLeaderboardText('points-title', {
             points: RaidLeaderboardNumber(row.points, 2),
@@ -780,19 +785,21 @@ function RenderRaidLeaderboard(restore = false) {
         summary.append(score);
         entry.append(summary);
         let restoring = open.has(row.key);
-        if (restoring) entry.append(BuildRaidProfileLink(row), BuildRaidLeaderboardBreakdown(row, open.get(row.key)));
+        function addDetails() {
+            profile.append(BuildPokemonSprite(row.id, row.form, false, ''));
+            entry.append(BuildRaidLeaderboardBreakdown(row));
+        }
+        if (restoring) addDetails();
         entry.prop('open', restoring).on('toggle', function() {
             if (this.open) {
-                if (!this.querySelector('.raid-breakdown'))
-                    entry.append(BuildRaidProfileLink(row), BuildRaidLeaderboardBreakdown(row));
+                if (!this.querySelector('.raid-breakdown')) addDetails();
                 if (!restoring) this.scrollIntoView({block:'nearest', behavior:'instant'});
             }
             restoring = false;
             QueueRaidLeaderboardTierLabels();
         });
-        group.append(entry);
         if (row.key === focusKey) {
-            const target = focus.matches('.raid-pokemon-link') ? entry.find('.raid-pokemon-link')[0]
+            const target = focus.matches('.raid-pokemon-link') ? profile[0]
                 : entry.find('.raid-matchup').toArray().find(el => el.dataset.boss === focus.dataset.boss);
             (target || summary[0]).focus({preventScroll:true});
         }
@@ -811,18 +818,6 @@ function RaidSpriteWithFallback(pokemon) {
     const icon = SetPokemonIcon($('<span class="pokemon-icon"></span>'), pokemon.id, pokemon.form);
     const image = BuildPokemonSprite(pokemon.id, pokemon.form, false, '', () => icon.hide(), () => icon.show());
     return [icon, image];
-}
-
-function BuildRaidProfileLink(row) {
-    const params = new URLSearchParams({p:row.id, f:row.form, lvl:row.level});
-    if (currentLocale !== 'en') params.set('lang', currentLocale);
-    const label = RaidLeaderboardText('open-pokemon', {pokemon:RaidLeaderboardName(row).text()});
-    return $('<a class="raid-pokemon-link"></a>').attr({href:'?' + params, 'aria-label':label, title:label})
-        .append(...RaidSpriteWithFallback(row)).on('click', event => {
-            if (!jb_pkm || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
-            event.preventDefault();
-            LoadPokedexAndUpdateURL(GetPokeDexMon(row.id, row.form, row.level));
-        });
 }
 
 // Insertion order keeps the strongest matchup first at both levels.
@@ -857,8 +852,7 @@ function RaidPointDescription(matchup, boss, result) {
     return RaidLeaderboardText(matchup.points === 2 ? 'best-edps' : 'near-edps');
 }
 
-// The two views share the same ranking and artwork. Only the tile action differs.
-function BuildRaidMatchupGroups(row, bosses, result, createTile, savedMoves) {
+function BuildRaidMatchupGroups(row, bosses, result, {counters = false, savedMoves} = {}) {
     // Cached rankings include move names. The move editor needs current definitions.
     function moveLabel(name, type, elite) {
         if (!savedMoves) return GetMoveLink(name, type, elite, true);
@@ -895,7 +889,7 @@ function BuildRaidMatchupGroups(row, bosses, result, createTile, savedMoves) {
             for (const matchup of matchups) {
                 const boss = bosses[matchup.bossIndex];
                 const art = $('<span class="counter-art"></span>').append(...RaidSpriteWithFallback(boss));
-                const tile = createTile(boss, matchup).addClass('raid-matchup')
+                const tile = BuildPokedexLink(boss, {counters}).addClass('raid-matchup')
                     .attr('data-boss', boss.id + '/' + boss.form).append(art, RaidLeaderboardName(boss));
                 grid.append(tile);
             }
@@ -904,20 +898,11 @@ function BuildRaidMatchupGroups(row, bosses, result, createTile, savedMoves) {
     return groups;
 }
 
-function BuildRaidLeaderboardBreakdown(row, selectedBoss) {
+function BuildRaidLeaderboardBreakdown(row) {
     const container = $('<div class="raid-breakdown"></div>');
     const header = $('<h2 class="raid-preview-header"></h2>').text(GetTranslation('dex.counters.best-against', 'Best Against'));
-    let selected;
     const bosses = raidLeaderboardPreview?.bosses || raidLeaderboardMatrix.bosses;
-    const groups = BuildRaidMatchupGroups(row, bosses, DisplayedRaidResult(), boss => {
-        const button = $('<button type="button"></button>').attr('aria-pressed', 'false');
-        if (!selected || selectedBoss === boss.id + '/' + boss.form) selected = button;
-        return button.on('click', () => {
-            selected.attr('aria-pressed', 'false');
-            selected = button.attr('aria-pressed', 'true');
-        });
-    }, raidLeaderboardPreview?.moves);
-    selected?.attr('aria-pressed', 'true');
+    const groups = BuildRaidMatchupGroups(row, bosses, DisplayedRaidResult(), {savedMoves:raidLeaderboardPreview?.moves});
     container.append(header, groups);
     if (row.transformed && row.xlProjected)
         container.append($('<p class="raid-muted"></p>').text(XLText('projected-count',{count:row.xlProjected})));

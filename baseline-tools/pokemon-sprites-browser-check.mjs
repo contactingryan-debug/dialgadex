@@ -51,14 +51,14 @@ try {
     await art('/black-white/animated/10034.gif');
     const dexParty = page.locator('#dex-party');
     assert.equal(await dexParty.count(), 1, 'Put a compact party below the Pokédex profile.');
-    await dexParty.locator('button').first().waitFor();
-    assert.equal(await dexParty.locator('button').count(), 6);
+    await dexParty.locator('a').first().waitFor();
+    assert.equal(await dexParty.locator('a').count(), 6);
     assert.equal(await page.locator('#counters-details').evaluate(el => el.open), false);
     assert.equal(await page.locator('#counters-grid .counter-art').count(), 0, 'Defer full-size art until requested.');
     await page.locator('#counters-details > summary').press('Enter');
     await page.locator('.counter-art .pokemon-sprite').first().waitFor({timeout:120000});
     await page.locator('.counter-art .loading').first().waitFor({state:'detached'});
-    assert(await page.locator('#counters-grid > div').evaluateAll(cells => cells.every(cell => {
+    assert(await page.locator('#counters-grid > a').evaluateAll(cells => cells.length && cells.every(cell => {
         const image = cell.querySelector('.pokemon-sprite')?.getBoundingClientRect();
         const rating = cell.querySelector('.counter-ratings').getBoundingClientRect();
         return image && rating.bottom <= image.top + 1 && image.width <= cell.clientWidth + 1;
@@ -76,20 +76,28 @@ try {
     await page.route('**/black-white/animated/shiny/6.gif', fail);
     await page.route('**/black-white/shiny/6.png', fail);
     await normal.click();
-    await art('/pogo-shiny-256/charizard.png', normal);
-    const y = page.locator('.img-container[aria-label$="Mega Charizard Y"]');
+    await art('/black-white/animated/6.gif');
+    await selected.click();
+    await art('/pogo-shiny-256/charizard.png');
+    const y = page.locator('#additional-containers').getByRole('link', {name:/Mega Charizard Y/});
     await page.route('**/black-white/animated/shiny/10035.gif', fail);
     await page.route('**/black-white/shiny/10035.png', fail);
     await page.route('**/pogo-shiny-256/charizard-megay.png', fail);
     await y.click();
-    await art('/black-white/animated/10035.gif', y);
-    assert.equal(await y.getAttribute('aria-pressed'), 'false');
-    assert.equal(await y.locator('.shiny-marker').count(), 0);
+    await art('/black-white/animated/10035.gif');
+    await selected.click();
+    await art('/black-white/animated/10035.gif');
+    assert.equal(await selected.getAttribute('aria-pressed'), 'false');
+    assert.equal(await selected.locator('.shiny-marker').count(), 0);
+    await page.locator('#additional-containers').getByRole('link', {name:/Mega Charizard X/}).click();
+    await art('/black-white/animated/10034.gif');
     await selected.evaluate(button => { button.click(); button.click(); });
     await art('/black-white/animated/10034.gif');
     assert.equal(await selected.locator('.pokemon-img').count(), 1);
 
     // The loading indicator should span the available columns without adding tracks.
+    await page.locator('#counters-details > summary').press('Enter');
+    await page.locator('#counters-grid .counter-art').first().waitFor();
     await page.setViewportSize({width:375,height:812});
     await page.emulateMedia({reducedMotion:'reduce'});
     assert(await page.evaluate(() => {
@@ -134,7 +142,7 @@ try {
     await page.emulateMedia({reducedMotion:'reduce'});
     await go('?p=25&f=Horizons');
     await art('/pogo-256/pikachu-horizons.png');
-    await art('/pogo-256/pikachu-flying01.png', page.locator('.img-container[aria-label$="Pikachu Flying"]'));
+    await art('/pogo-256/pikachu-flying01.png', page.locator('#additional-containers').getByRole('link', {name:/Pikachu Flying/}));
     assert.equal(await page.locator('.pokemon-sprite[src$=".gif"]').count(), 0);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 
@@ -153,12 +161,12 @@ try {
     await page.locator('.icon-sheet-unavailable .boss-entry[data-key="150/Mega"] > .boss-name').waitFor();
     await page.locator('.boss-entry[data-key="150/Mega"]').press('Space');
     const party = page.locator('#boss-party[aria-busy="false"]');
-    await party.locator('button').first().waitFor();
+    await party.locator('a').first().waitFor();
     await party.getByText('XL', {exact:true}).waitFor({timeout:5000});
     assert.equal(await party.locator('.xl-clock').count(), 0);
     assert.equal(await party.locator('.party-name:visible').count(), 6);
     assert(await party.locator('.party-name').evaluateAll(names => names.every(name =>
-        name.textContent && name.closest('button').getAttribute('aria-label').startsWith(name.textContent))));
+        name.textContent && name.closest('a').getAttribute('aria-label').startsWith(name.textContent))));
     // A missing candy image must leave the clock and the accessible projection label intact.
     await page.evaluate(() => {
         const boss = {...$('.boss-entry[data-key="150/Mega"]').data('boss'), _catchXLProjected:true};
@@ -175,13 +183,13 @@ try {
     assert(await party.locator('.party-xl .xl-clock').isVisible());
     const status = page.locator('#boss-party-status');
     const lines = async () => (await status.innerText()).trim().split(/\n+/);
-    await party.getByRole('button', {name:/Necrozma.*100%/}).click();
+    await party.getByRole('link', {name:/Necrozma.*100%/}).hover();
     assert.deepEqual(await lines(), ['Necrozma (Dawn Wings)', 'Shadow Claw', 'Moongeist Beam*']);
-    await party.getByRole('button', {name:/XL \(Projected\)$/}).click();
+    await party.getByRole('link', {name:/XL \(Projected\)$/}).hover();
     assert.deepEqual(await lines(), ['Mewtwo (Mega Y)', 'Psycho Cut', 'Shadow Ball*']);
     assert.deepEqual(await status.getByRole('img').evaluateAll(icons => icons.map(icon => icon.ariaLabel)),
         ['Psychic', 'Ghost']);
-    await party.getByRole('button', {name:/XL \(Projected\)$/}).press('Enter');
+    await party.getByRole('link', {name:/XL \(Projected\)$/}).press('Enter');
     const counter = new URL(page.url());
     assert.equal(counter.searchParams.get('p'), '150');
     assert.equal(counter.searchParams.get('f'), 'MegaY');

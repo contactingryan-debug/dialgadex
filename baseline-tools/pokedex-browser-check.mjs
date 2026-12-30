@@ -18,8 +18,8 @@ try {
     assert.equal(await page.locator('#pokedex .img-container').count(), 1);
     assert.equal(await page.locator('#pokedex h1').innerText(), 'Mega Staraptor');
     assert.equal(await page.locator('#pokedex .container-selected').count(), 0);
-    assert.equal(await page.locator('#additional-containers .container-selected + a').getAttribute('href'), '?p=398&f=Mega');
-    assert.equal(await page.locator('#pokedex-details + #pokedex-navigation #main-container .pokemon-name')
+    assert.equal(await page.locator('#additional-containers a[aria-current=page]:has(.container-selected)').getAttribute('href'), '?p=398&f=Mega');
+    assert.equal(await page.locator('#pokedex-details + #pokedex-navigation #main-container a:has(.pokemon-name)')
         .getAttribute('href'), '?p=398&f=Normal');
     assert.deepEqual(await page.locator('#pokedex-details .card-title').allTextContents(), ['Best Against']);
     assert.equal(await page.locator('#counters-details').evaluate(el => el.open), true,
@@ -105,7 +105,7 @@ try {
     await page.locator('#counters-filters').waitFor();
     await filters.press('Escape');
     assert.equal(await page.locator('#counters-filters').isVisible(), false);
-    const cells = page.locator('#counters-grid > div');
+    const cells = page.locator('#counters-grid > a');
     for (const index of [0, 3]) {
         const rating = cells.nth(index).locator('.counters-rat-row').first();
         await rating.hover();
@@ -132,7 +132,7 @@ try {
     await page.locator('#move-edit[open]').waitFor({state:'hidden'});
     await page.evaluate(() => LoadPokedexAndUpdateURL(GetPokeDexMon(10, 'Normal')));
     await page.waitForFunction(() => current_pkm_obj.id === 10 && document.querySelector('#best-against').hidden
-        && document.querySelector('#dex-party button'));
+        && document.querySelector('#dex-party a'));
     assert.equal(await links.count(), 0);
     // A late result for the same form must never replace a newer party or its weakness order.
     const sync = await page.evaluate(async () => {
@@ -140,7 +140,7 @@ try {
         const row = document.getElementById('dex-weaknesses');
         const party = document.getElementById('dex-party');
         const state = () => [party.ariaBusy, getComputedStyle(row).visibility, row.offsetHeight,
-            party.querySelectorAll('button').length, [...row.children].map(el => el.dataset.type)];
+            party.querySelectorAll('a').length, [...row.children].map(el => el.dataset.type)];
         try {
             GetStrongestVersus = () => new Promise(resolve => pending.push(resolve));
             const older = LoadPokedexCounters(), newer = LoadPokedexCounters();

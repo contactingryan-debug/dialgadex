@@ -27,6 +27,7 @@ from the **GO Battle League** tab. The searches use English Pokémon GO terms.
 - **Families** shows or hides whole evolution families without IV or CP limits.
   Search the directory by name, earlier evolution or Dex number to inspect one
   target's IV table and searches. **All targets** returns to the combined set.
+  Select the name to choose a target or its sprite to open that form in the Pokédex.
 
 The [Open Great League Overall](https://pvpoke.com/rankings/all/1500/overall/)
 top 100 includes Shadows and forms in their ranked slots. Only Mega Evolutions
@@ -142,8 +143,10 @@ movesets, and scores follow the corresponding individual view, including ties.
 
 The Pokédex, raid previews and counters use front sprites from the
 [PokéAPI Black & White collection](https://github.com/PokeAPI/sprites/tree/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites/pokemon/versions/generation-v/black-white).
-Select a Pokédex sprite to toggle shiny colors. Reduced motion uses stills.
-Search, lists and raid grids keep compact, static icons.
+Select a Pokémon tile to open the form shown. In the Pokédex, the large
+profile sprite toggles shiny colors. The tiles below the profile open nearby
+species and alternate forms. Reduced motion uses stills. Search, lists and
+raid grids keep compact, static icons.
 
 Pokédex profiles pair a [Pokémon GO type icon](https://github.com/PokeMiners/pogo_assets/tree/db10df75d6f6f92018d9786af0aecc238fecc4ef/Images/Types)
 with each localized type name in a tinted badge. Raid previews put just the
@@ -198,9 +201,10 @@ remains the scoring metric.
 Pokédex pages. Bosses are grouped by moveset, then by displayed point value,
 highest first. Each group explains the award above its point value.
 For example, a 2-point win against one of four Deoxys forms contributes
-0.5 points. Select a move to inspect it. On a leaderboard, select a boss
-to highlight it. Select the expanded attacker sprite to open its Pokédex
-entry. On a Pokédex page, select a boss to jump to its raid counters.
+0.5 points. Select a move to inspect it. On a leaderboard, the attacker's
+name expands the row. Its sprite opens the Pokédex whether the row is open
+or closed. Each boss tile opens that boss's Pokédex entry. From an
+attacker's Pokédex page, the boss tile goes straight to the raid counters.
 
 The funnel in the leaderboard header contains the Species Filters: Unreleased,
 Shadow, and Legendary. Shadow is shown in the Attacker view. Legendary also
@@ -290,11 +294,12 @@ ordinary or Shadow counter. **+ Unreleased** includes future counters and
 assumes all Megas eventually unlock Level 4. It shares the Unreleased
 setting with the Pokédex. The link `?bosses&unreleased` opens this mode.
 
-Select a counter to see its name and the moves used for that matchup
-below the party. The fast move appears first, followed by the charged
-move. Each icon shows the move’s type. An asterisk marks a move with
-limited availability. Select a different counter to compare moves, or
-select the same counter again to open that form in the Pokédex.
+Hover over a counter or focus it with the keyboard to see its name and
+moves below the party. Click anywhere on the tile or press Enter to open
+that form in the Pokédex. On touchscreens, tap once for moves and tap the
+same tile again to open the Pokédex. Tap a different tile to compare moves.
+The fast move appears first, followed by the charged move. Each icon shows
+the move’s type. An asterisk marks a move with limited availability.
 
 The rainbow candy in the lower right marks the catch XL booster. A small
 clock on the candy means the boost is projected.
@@ -312,7 +317,8 @@ On a Pokémon’s page, **Movesets & filters** expands the full ratings grid,
 catch details and XL controls. Links ending in `#counters` open this section
 automatically. You can open the grid and change both XL filters without
 recalculating the ranking or losing your selection. Full-size counter sprites load
-only when the section opens.
+only when the section opens. Select the sprite to open its Pokédex entry.
+Hover over a percentage or tap it once to inspect that moveset.
 
 Enamorus (Incarnate), Regidrago, and Regieleki use their later five-star raid
 profile (15,000 HP). Narrow, sourced corrections replace stale Elite tags;
@@ -829,6 +835,7 @@ npm run check:catch-xl
 FORK_URL=http://localhost:8000/ npm run check:transformation-browser
 FORK_URL=http://localhost:8000/ npm run check:data-audit-browser
 FORK_URL=http://localhost:8000/ npm run check:boss-list-browser
+FORK_URL=http://localhost:8000/ npm run check:pokedex
 FORK_URL=http://localhost:8000/ npm run check:raid-leaderboard
 FORK_URL=http://localhost:8000/ npm run check:plus-browser
 FORK_URL=http://localhost:8000/ npm run check:raid-megas-browser

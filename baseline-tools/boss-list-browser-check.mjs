@@ -359,7 +359,7 @@ try {
         }), 'Keep weakness icons smaller than the boss types and inside the preview.');
     }
     async function partySnapshot(card) {
-        await card.locator('.raid-party[aria-busy="false"] button').first().waitFor();
+        await card.locator('.raid-party[aria-busy="false"] a').first().waitFor();
         return card.locator('.party-panel').evaluate(panel => {
             const row = panel.querySelector('.party-weaknesses');
             const box = row.getBoundingClientRect();
@@ -369,13 +369,13 @@ try {
                 throw new Error('Center weaknesses across the full party, directly above the tiles.');
             return {
                 weaknesses:[...row.children].map(tag => tag.dataset.type),
-                counters:[...panel.querySelectorAll('button')].map(button =>
-                    [button.getAttribute('aria-label'), button.parentElement.className]),
+                counters:[...panel.querySelectorAll('.raid-party a')].map(link =>
+                    [link.getAttribute('aria-label'), link.parentElement.className, link.href]),
             };
         });
     }
     async function selectedMoves(card) {
-        const selected = card.locator('.raid-party button[aria-pressed="true"]');
+        const selected = card.locator('.raid-party a.party-selected');
         const status = card.locator('.party-status');
         const text = await status.innerText();
         const [name, ...moves] = text.trim().split(/\n+/);
@@ -387,29 +387,29 @@ try {
         return moves;
     }
     async function checkPartyGrid(card, expectXL = true) {
-        const buttons = card.locator('.raid-party[aria-busy="false"] button');
-        await buttons.first().waitFor();
-        await buttons.locator('.party-xl img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
-        const cells = await buttons.evaluateAll(items => items.map(button => {
-            const {x,y,width,height} = button.getBoundingClientRect();
-            const badge = button.querySelector('.party-xl');
+        const links = card.locator('.raid-party[aria-busy="false"] a');
+        await links.first().waitFor();
+        await links.locator('.party-xl img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
+        const cells = await links.evaluateAll(items => items.map(link => {
+            const {x,y,width,height} = link.getBoundingClientRect();
+            const badge = link.querySelector('.party-xl');
             const candy = badge?.querySelector('img')?.getBoundingClientRect();
             const clock = badge?.querySelector('.xl-clock')?.getBoundingClientRect();
-            const mark = button.querySelector('.strength-mark');
-            const slot = button.parentElement;
+            const mark = link.querySelector('.strength-mark');
+            const slot = link.parentElement;
             const accent = getComputedStyle(slot, '::after');
-            return {x,y,width,height, xl:!!badge?.offsetWidth, mega:!!button.querySelector('.mega-mark')?.offsetWidth,
+            return {x,y,width,height, xl:!!badge?.offsetWidth, mega:!!link.querySelector('.mega-mark')?.offsetWidth,
                 candy:!!candy && candy.width >= 14 && candy.height >= 14 && candy.right <= x + width
                     && candy.bottom <= y + height && candy.left > x + width / 2 && candy.top >= y + height / 2,
-                badge:badge?.textContent, projected:button.ariaLabel.endsWith('XL (' + AuditText('projected') + ')'),
+                badge:badge?.textContent, projected:link.ariaLabel.endsWith('XL (' + AuditText('projected') + ')'),
                 clock:!!clock, clockFits:clock && candy && clock.width >= 11 && clock.height === clock.width
                     && clock.top < candy.top && clock.bottom > candy.top && clock.left < candy.right
                     && clock.left >= candy.left && clock.right <= x + width && clock.top >= y + 16,
-                percent:mark?.offsetWidth && mark.textContent, label:button.getAttribute('aria-label'),
+                percent:mark?.offsetWidth && mark.textContent, label:link.getAttribute('aria-label'),
                 strong:slot.classList.contains('party-strong'),
                 chevrons:accent.content !== 'none',
                 aura:getComputedStyle(slot).backgroundImage !== 'none',
-                regular:mark && getComputedStyle(mark).color === getComputedStyle(button).color};
+                regular:mark && getComputedStyle(mark).color === getComputedStyle(link).color};
         }));
         assert.equal(cells.length,6);
         assert(cells.every(cell => cell.width >= 44 && cell.height >= 44));
@@ -492,7 +492,7 @@ try {
             pending[1]([{id:150,name:'Mewtwo',form:'Normal',cm_type:'Ghost'}]);
             await Promise.resolve();
             return {loading, stale, done:state(), calls:pending.length,
-                icons:[...row.children].map(icon=>icon.dataset.type), count:party.querySelectorAll('button').length};
+                icons:[...row.children].map(icon=>icon.dataset.type), count:party.querySelectorAll('a').length};
         } finally {
             HideBossListPopup();
             GetStrongestVersus = original;
@@ -530,7 +530,7 @@ try {
     await image.waitFor({state:'visible',timeout:25000});
     assert.match(await image.getAttribute('src'),/\/black-white\/animated\/10043\.gif$/);
     assert(await mewtwoX.locator('.boss-sprite').isVisible(),'The preview must leave the static sprite in place.');
-    const hoverParty = popup.locator('#boss-party[aria-busy="false"] button');
+    const hoverParty = popup.locator('#boss-party[aria-busy="false"] a');
     await checkPartyGrid(popup);
     assert(await popup.locator('#boss-current').isChecked());
     assert.deepEqual(await pageState(), beforePreview, 'Hover must not move focus, scroll or history.');
@@ -539,21 +539,21 @@ try {
         'The hover preview must leave its boss visible.');
     const lastSlot = await hoverParty.last().boundingBox();
     await page.mouse.move(lastSlot.x + lastSlot.width/2, lastSlot.y + lastSlot.height/2, {steps:20});
-    await hoverParty.last().click();
+    assert(await hoverParty.last().evaluate(link => link.matches(':hover')));
     await selectedMoves(popup);
-    const released = await hoverParty.evaluateAll(buttons=>buttons.map(button=>button.getAttribute('aria-label')));
+    const released = await hoverParty.evaluateAll(links=>links.map(link=>link.getAttribute('aria-label')));
     await popup.getByRole('radio',{name:/Unreleased/}).click();
     await checkPartyGrid(popup);
     assert(await page.evaluate(()=>GetIncludeUnreleased()));
     assert(new URL(page.url()).searchParams.has('unreleased'));
     assert.equal(await page.evaluate(()=>history.length),beforePreview[2]);
-    assert.equal(await popup.locator('#boss-party [aria-pressed="true"]').count(),0);
+    assert.equal(await popup.locator('#boss-party .party-selected').count(),0);
     await popup.locator('#boss-unreleased').focus();
     await page.keyboard.press('ArrowLeft');
     await checkPartyGrid(popup);
     assert(!await page.evaluate(()=>GetIncludeUnreleased()));
     assert(!new URL(page.url()).searchParams.has('unreleased'));
-    assert.deepEqual(await hoverParty.evaluateAll(buttons=>buttons.map(button=>button.getAttribute('aria-label'))),released);
+    assert.deepEqual(await hoverParty.evaluateAll(links=>links.map(link=>link.getAttribute('aria-label'))),released);
     assert.equal(await title.textContent(),'Mega Mewtwo X');
     await popup.locator('#boss-preview-close').click();
     await popup.waitFor({state:'hidden'});
@@ -1147,7 +1147,7 @@ try {
     assert.equal(await preview.locator('#boss-preview-art img').count(),1);
     await checkBossTypes(preview, ['Psíquico']);
     const raidParty = await partySnapshot(preview);
-    await preview.locator('#boss-party button').first().tap();
+    await preview.locator('#boss-party a').first().tap();
     const raidMoves = await selectedMoves(preview);
     await preview.locator('#boss-view-counters').tap();
     await touch.waitForFunction(()=>document.activeElement.id==='counters',null,{timeout:60000});
@@ -1166,7 +1166,7 @@ try {
     const selectedForm=await touch.locator('#pokedex .img-container').boundingBox();
     assert(selectedForm.y>=64 && selectedForm.y+selectedForm.height<=countersTop && countersTop<300,
         'Show the selected form above the focused counters when arriving from Raid Bosses.');
-    await touch.locator('#dex-party button').first().tap();
+    await touch.locator('#dex-party a').first().tap();
     assert.deepEqual(await selectedMoves(touch.locator('#counters')), raidMoves);
     await touch.locator('#counters-grid .counters-rat-row').first().tap();
     const movesPopup = touch.locator('#counters-popup');
@@ -1181,11 +1181,11 @@ try {
     await previewFits(y);
     assert(await preview.locator('#boss-unreleased').isChecked());
     await preview.locator('#boss-view-dex').tap();
-    await touch.locator('#dex-party button').first().waitFor();
+    await touch.locator('#dex-party a').first().waitFor();
     assert.equal(await touch.locator('#counters-details').evaluate(section => section.open), false,
         'The Pokédex action should open the compact view even for the same form.');
     await touch.locator('#dex-current').tap();
-    await touch.locator('#dex-party[aria-busy="false"] button').first().waitFor();
+    await touch.locator('#dex-party[aria-busy="false"] a').first().waitFor();
     assert(!await touch.evaluate(()=>GetIncludeUnreleased()));
     await touch.locator('#dex-unreleased').tap();
     assert.deepEqual(await partySnapshot(touch.locator('#counters')), raidParty);
@@ -1202,9 +1202,8 @@ try {
     await checkPartyGrid(preview);
     for (let i=0; i<6; i++) {
         await touch.keyboard.press('Tab');
-        assert(await party.locator('button').nth(i).evaluate(el=>document.activeElement===el));
+        assert(await party.locator('a').nth(i).evaluate(el=>document.activeElement===el));
     }
-    await touch.keyboard.press('Enter');
     await selectedMoves(preview);
     await touch.keyboard.press('Tab');
     assert.equal(await touch.evaluate(()=>document.activeElement.id),'boss-current');
@@ -1237,14 +1236,14 @@ try {
     await checkBossShadow(preview, 'Oscuro disponible');
     await checkBossHeading(preview, 'Mewtwo', '');
     const raidURL = touch.url();
-    const dawn = preview.getByRole('button', {name:/Necrozma.*Alas del Alba/});
+    const dawn = preview.getByRole('link', {name:/Necrozma.*Alas del Alba/});
     const tile = await dawn.boundingBox();
     const tapDawn = () => touch.touchscreen.tap(tile.x + tile.width / 2, tile.y + tile.height * .8);
     await tapDawn();
     const dawnMoves = await selectedMoves(preview);
     assert(await preview.evaluate(el => el.scrollHeight <= el.clientHeight),
         'Keep Mewtwo’s counter moves and both actions visible at 320px.');
-    await preview.locator('#boss-party .party-mega button').tap();
+    await preview.locator('#boss-party .party-mega a').tap();
     await selectedMoves(preview);
     await dawn.tap();
     assert.deepEqual(await selectedMoves(preview), dawnMoves);

@@ -316,17 +316,11 @@ function SetMoveTable(sort_info) {
         if (users) {
             //users.sort((a,b)=>b.stats.baseAttack-a.stats.baseAttack);
             for (let i=Math.min(users.length,MAX_USERS)-1; i>=0; i--) {
-                const mon_link = $("<a class='pokemon-icon'></a>");
-                mon_link.attr("href", "?p=" + users[i].id + "&f=" + users[i].form);
-                SetPokemonIcon(mon_link, users[i].id, users[i].form);
-                mon_link.attr("aria-label", [TranslatedSpeciesName(users[i].id, users[i].name),
-                    GetFormText(users[i].id, users[i].form)].filter(Boolean).join(" "));
-                mon_link.on("click", function(e) {
-                    e.preventDefault();
-                    LoadPokedexAndUpdateURL(GetPokeDexMon(users[i].id, users[i].form));
-                });
-
-                td_users.append(mon_link);
+                const user = users[i];
+                const label = [TranslatedSpeciesName(user.id, user.name), GetFormText(user.id, user.form)]
+                    .filter(Boolean).join(' ');
+                const link = BuildPokedexLink(user, {label}).addClass('pokemon-icon').attr('data-name', label);
+                td_users.append(SetPokemonIcon(link, user.id, user.form));
             }
         }
         tr.append(td_users);

@@ -745,13 +745,8 @@ function GetRankingRow(row_i) {
                 ? (((display_grouped) 
                     ? p.grouped_rat : row_i) + 1) : "")
             +"</td>";
-        const td_name = $("<td class='td-poke-name'></td>")
-        const a_name = $(`<a class='a-poke-name' href='?p=${p.id}&f=${p.form}'</a>`);
-        a_name.on("click", function(e) {
-            e.preventDefault();
-            LoadPokedexAndUpdateURL(GetPokeDexMon(p.id, p.form));
-        });
-
+        const td_name = $("<td class='td-poke-name'></td>");
+        const a_name = BuildPokedexLink(p, {level:p.level}).addClass('a-poke-name');
 
         a_name.html(" <span class='strongest-name'>"
             + name

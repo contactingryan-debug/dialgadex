@@ -59,11 +59,18 @@
 #gbl #gbl-refresh-status:not(:empty) { padding:0 var(--gbl-pad) .75rem; }
 #gbl-source { padding:.8rem var(--gbl-pad); border-top:1px solid var(--gbl-edge); }
 #gbl-megas { margin:.65rem 0; display:flex; flex-wrap:wrap; gap:.5rem; }
-#gbl #gbl-megas button {
-    display:grid; align-items:center; grid-template-columns:40px auto; column-gap:.4rem; flex:1 1 14rem;
-    background:var(--col-row-bg); border-radius:.55rem; padding:.5rem; font-size:.82rem;
+.gbl-row { position:relative; }
+#gbl .gbl-row a {
+    position:absolute; inset:0 auto 0 .5rem; width:40px;
+    display:grid; place-items:center; border-radius:.5rem;
 }
-#gbl-megas .pokemon-icon { grid-row:span 2; }
+#gbl .gbl-row a:hover { background:var(--col-widget-back-hover); }
+#gbl #gbl-list a { left:calc(2.5rem + .6rem); }
+#gbl-megas .gbl-row { flex:1 1 14rem; }
+#gbl #gbl-megas button {
+    display:grid; width:100%; padding:.5rem .5rem .5rem calc(40px + .9rem);
+    background:var(--col-row-bg); border-radius:.55rem; font-size:.82rem;
+}
 #gbl-megas small { font-weight:400; color:var(--col-text-midkey); }
 
 .gbl-layout {
@@ -170,12 +177,13 @@
 #gbl #gbl-list button:is([aria-pressed=true],:hover), #gbl #gbl-megas button:hover { background:var(--col-alt-bg); }
 #gbl #gbl-list [aria-pressed=true] { box-shadow:inset 3px 0 var(--col-accent); }
 #gbl-list button span:first-child { color:var(--col-text-lowkey); font-size:.76rem; }
-#gbl-list button span:nth-child(3) { padding:0 .35rem; overflow-wrap:anywhere; }
+#gbl-list button span:nth-child(2) { grid-column:3; padding:0 .35rem; overflow-wrap:anywhere; }
 #gbl-list small { display:block; font-size:.69rem; color:var(--col-text-lowkey); font-weight:400; margin-top:.12rem; }
 #gbl-list [data-mega] small { color:var(--col-accent); }
 #gbl-list span:last-child { font-variant-numeric:tabular-nums; font-weight:400; font-size:.8rem; }
 #gbl #gbl-empty { padding:1rem; }
-.icon-sheet-unavailable #gbl .pokemon-icon { visibility:hidden; }
+.icon-sheet-unavailable #gbl .pokemon-icon { display:none; }
+.icon-sheet-unavailable #gbl .gbl-row a::before { content:"↗"; }
 .gbl-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 
 @media(max-width:790px) {

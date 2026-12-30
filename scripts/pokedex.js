@@ -1,6 +1,38 @@
 let pokedexCounterRequest = 0;
 let pokedexCounterData = null;
 
+function PokedexHref({id, form}, {level, counters} = {}) {
+    const params = new URLSearchParams({p:id, f:form});
+    if (level != null) params.set('lvl', level);
+    if (currentLocale !== 'en') params.set('lang', currentLocale);
+    return '?' + params + (counters ? '#counters' : '');
+}
+
+// Follow the same URL in the app, in a new tab and from a copied link.
+function BuildPokedexLink(pokemon, options = {}) {
+    const link = $('<a></a>').attr('href', PokedexHref(pokemon, options));
+    if (options.label) {
+        const label = FormatTranslation('raid-leaderboard.open-pokemon',
+            {pokemon:options.label}, 'View {pokemon} in the Pokédex');
+        link.attr({'aria-label':label, title:label});
+    }
+    // Some touch browsers send a compatibility mouse click after pointerdown.
+    let pointer;
+    if (options.beforeOpen) link.on('pointerdown', event => { pointer = event.pointerType; });
+    return link.on('click', function(event) {
+        // Saved boards and Great League can display before the Pokédex data is ready.
+        if (!jb_pkm || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (options.beforeOpen) {
+            const source = pointer || event.originalEvent?.pointerType;
+            const touch = event.detail > 0 && (source ? source !== 'mouse' : HasTouchScreen());
+            if (options.beforeOpen(event, touch) === false) return;
+        }
+        history.pushState({}, '', this.getAttribute('href'));
+        CheckURLAndAct();
+    });
+}
+
 /**
  * Loads a Pokémon page.
  */
@@ -188,17 +220,7 @@ async function LoadBestAgainst(pokemon) {
                 if (row.level !== 50) build.append(' · L' + row.level);
                 body.append(build);
             }
-            body.append(BuildRaidMatchupGroups(row, matrix.bosses, result, boss => {
-                const params = new URLSearchParams({p: boss.id, f: boss.form});
-                if (currentLocale !== 'en') params.set('lang', currentLocale);
-                const link = $('<a></a>').attr('href', '?' + params + '#counters');
-                return link.on('click', event => {
-                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
-                    event.preventDefault();
-                    history.pushState({}, '', link.attr('href'));
-                    CheckURLAndAct();
-                });
-            }));
+            body.append(BuildRaidMatchupGroups(row, matrix.bosses, result, {counters:true}));
         }
     } catch (error) {
         if (request !== raidLeaderboardRequest || error.name === 'AbortError') return;
@@ -362,41 +384,36 @@ function ProcessAndSetCountersFromArray(counters,
                 rat_tr.addClass("contrast");
             }
 
-            if (HasTouchScreen()) {
-                rat_tr.click(function() {
-                    ShowCountersPopup(this, true, counter);
-                });
-            } else {
-                rat_tr.mouseenter(function() {
-                    ShowCountersPopup(this, true, counter);
-                });
-                rat_tr.mouseleave(function() {
-                    ShowCountersPopup(this, false);
-                });
-                rat_tr.click(function() {
-                    LoadPokedexAndUpdateURL(GetPokeDexMon(counter.id, counter.form));
-                    window.scrollTo(0, 0);
-                });
-            }
+            rat_tr.data('counter', counter).on('pointerenter', function(event) {
+                if (event.pointerType === 'mouse') ShowCountersPopup(this, true, counter);
+            }).on('pointerleave', function(event) {
+                if (event.pointerType === 'mouse') ShowCountersPopup(this, false);
+            });
             table_ratings.append(rat_tr);
         }
 
         const label = [TranslatedSpeciesName(counter_0.id, counter_0.name),
             GetFormText(counter_0.id, counter_0.form)].filter(Boolean).join(' ');
-        const div = $("<div></div>");
+        const tile = BuildPokedexLink(counter_0, {
+            label, level:counter_0.level,
+            beforeOpen(event, touch) {
+                const rating = event.target.closest('.counters-rat-row');
+                if (touch && rating && !rating.classList.contains('rat-selected')) {
+                    ShowCountersPopup(rating, true, $(rating).data('counter'), true);
+                    return false;
+                }
+            },
+        }).addClass('counter-link');
 
         const div_img_wrapper = $('<div class="counter-art"></div>');
         const loading = $('<img class="loading" src="imgs/loading.gif" alt="">');
-        div_img_wrapper.append(loading, BuildPokemonSprite(counter_0.id, counter_0.form, false, label,
+        div_img_wrapper.append(loading, BuildPokemonSprite(counter_0.id, counter_0.form, false, '',
             () => loading.remove(), () => div_img_wrapper.text(label)));
 
         const div_align_ratings = $("<div class='counter-ratings'></div>");
         div_align_ratings.append(table_ratings);
 
-        // sets table cell and appends it to the row
-        div.append(div_align_ratings);
-        div.append(div_img_wrapper);
-        $("#counters-grid").append(div);
+        $("#counters-grid").append(tile.append(div_align_ratings, div_img_wrapper));
     }
 }
 
@@ -407,12 +424,12 @@ function ProcessAndSetCountersFromArray(counters,
  * Receives the object of the element being hovered, whether it should show or
  * hide the popup, and the counter object.
  */
-function ShowCountersPopup(hover_element, show, counter = null) {
+function ShowCountersPopup(hover_element, show, counter = null, touch = false) {
 
     if (show && counter) {
 
         // sets hover element's border for touch screens
-        if (HasTouchScreen()) {
+        if (touch) {
             $(".counters-rat-row").removeClass("rat-selected");
             $(hover_element).addClass("rat-selected");
         }
@@ -440,14 +457,8 @@ function ShowCountersPopup(hover_element, show, counter = null) {
             .text(XLText('catch-label',{pokemon:RaidCatchEncounterText(counter._catchEncounter)})+' · '+CatchXLMatchText(counter._catchXL)));
 
         // sets popup's click callback for touch devices
-        if (HasTouchScreen()) {
-            $("#counters-popup").unbind("click");
-            $("#counters-popup").click( function() {
-                $("#counters-popup").css("display", "none");
-                LoadPokedexAndUpdateURL(GetPokeDexMon(counter.id, counter.form));
-                window.scrollTo(0, 0);
-            });
-        }
+        $('#counters-popup').off('click');
+        if (touch) $('#counters-popup').on('click', () => hover_element.closest('a').click());
 
         // Measure the translated moves and catch note before choosing a side of the rating.
         const anchor = hover_element.getBoundingClientRect();

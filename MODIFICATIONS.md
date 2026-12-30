@@ -758,3 +758,13 @@ The calculation formulas and upstream data sources are unchanged.
 - Color the glow under each highlighted counter by its charged move type.
   Use rays for regular counters, violet wisps for Shadows and the existing
   blue and pink rings for Megas.
+
+## December 30, 2026 — Pokédex links
+
+- Open the exact form from raid previews, counter tiles, leaderboard sprites,
+  Best Against matchups, Great League sprites and search warnings.
+- Preview party moves on hover or keyboard focus. Click or press Enter to
+  open the profile. On touchscreens, tap for moves and tap again to open.
+- Link the whole tile for nearby species and alternate forms. Keep the
+  shiny toggle on the current profile and preserve links to ranked levels
+  and the selected language.

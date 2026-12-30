@@ -261,11 +261,7 @@ function BuildPokemonAuditDetails(info, context) {
     }
     container.append(sources);
     const actions = $('<div class="audit-actions"></div>');
-    if (info.supported) actions.append($('<a></a>').attr('href', `?p=${info.id}&f=${encodeURIComponent(info.form)}`)
-        .text(AuditText('open-pokemon')).on('click', event => {
-            event.preventDefault();
-            LoadPokedexAndUpdateURL(GetPokeDexMon(info.id, info.form));
-        }));
+    if (info.supported) actions.append(BuildPokedexLink(info).text(AuditText('open-pokemon')));
     const copy = $('<button type="button" class="audit-copy"></button>').text(AuditText('copy'));
     const status = $('<span class="audit-copy-status" role="status" aria-live="polite"></span>');
     copy.on('click', () => CopyPokemonAuditDetails(info, context, copy, status, container));

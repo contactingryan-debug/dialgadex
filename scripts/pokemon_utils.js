@@ -249,28 +249,26 @@ function GetPokemonContainer(pokemon_id, is_selected, form = "Normal", {profile 
     
     const form_text = GetFormText(pokemon_id, form);
 
-    const pokemon_container_div = $("<div>");
     const label = [pokemon_name, form_text].filter(Boolean).join(' ');
-    const sprite = BuildPokemonSpriteButton(pokemon_id, form, label, is_selected);
+    const pokemon_container_div = profile ? $('<div class="pokemon-profile">')
+        : BuildPokedexLink({id:pokemon_id, form}, {label}).addClass('pokemon-tile');
     const details = profile ? $('<div class="profile-details">') : pokemon_container_div;
     if (profile) {
-        pokemon_container_div.addClass('pokemon-profile').append(sprite, details);
+        pokemon_container_div.append(BuildPokemonSpriteButton(pokemon_id, form, label), details);
         if (form_text) details.append($('<div class="profile-form">').text(form_text));
     } else {
+        if (is_selected) details.attr('aria-current', 'page');
         if (form_text) details.append($('<div class="pokemon-form">').append(
             $('<p class="pokefont unselectable small-text">').text(form_text)));
-        details.append(sprite);
+        const art = $('<span class="img-container">').toggleClass('container-selected', is_selected);
+        const loading = $('<img class="loading" src="imgs/loading.gif" alt="">');
+        art.append(loading, BuildPokemonSprite(pokemon_id, form, false, '',
+            () => loading.remove(), () => art.text(label)).addClass('pokemon-img'));
+        details.append(art);
     }
 
     const pokemon_name_p = profile ? $('<h1>').text(pokemon_name) :
-        $('<a class="pokemon-name pokefont unselectable">')
-            .attr('href', `?p=${pokemon_id}&f=${form}`)
-            .text(`#${pokemon_id} ${pokemon_name}`)
-            .on("click", function(e) {
-                e.preventDefault();
-                LoadPokedexAndUpdateURL(GetPokeDexMon(pokemon_id, form));
-            });
-    if (is_selected) pokemon_name_p.attr('aria-current', 'page');
+        $('<span class="pokemon-name pokefont unselectable">').text(`#${pokemon_id} ${pokemon_name}`);
 
     if (profile && poke_obj && form != "Mega" && form != "MegaY" && form != "MegaZ") {
         const shadow_icon = $("<img src='imgs/flame.svg' class='shadow-icon filter-" + (can_be_shadow ? 'shadow' : 'noshadow') + 

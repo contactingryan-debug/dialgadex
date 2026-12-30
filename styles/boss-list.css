@@ -331,6 +331,9 @@
 }
 .boss-preview-hover .raid-party li { height:50px; }
 .boss-preview-info { display:flex; align-items:center; gap:.75rem; }
+#boss-preview-profile { display:flex; align-items:center; flex:1; min-width:0; gap:inherit; border-radius:.6rem; }
+#boss-preview-profile:hover #boss-preview-name { text-decoration:underline; text-underline-offset:.15em; }
+#boss-preview-profile:focus-visible { outline:2px solid var(--col-accent); outline-offset:2px; }
 #boss-preview-art { flex:none; display:grid; place-items:center; width:58px; height:58px; }
 #boss-preview-art .boss-sprite { scale:1.4; }
 #boss-preview-art:has(img:not([hidden])) .boss-sprite { display:none; }
@@ -627,7 +630,7 @@
     mask-image:linear-gradient(transparent,black 26% 64%,transparent 89%);
     z-index:-2;
 }
-.raid-party .party-mega.party-strong button::before,
+.raid-party .party-mega.party-strong a::before,
 .raid-party .party-strong .mega-mark::before {
     content:"";
     position:absolute;
@@ -707,7 +710,7 @@
 @container party-slot (max-width:94px) {
     .raid-party .party-mega .pokemon-icon { translate:4px 2px; scale:.94; }
 }
-.raid-party button {
+.raid-party a {
     position:absolute;
     inset:0;
     display:grid;
@@ -720,7 +723,7 @@
     border-radius:inherit;
     -webkit-tap-highlight-color:transparent;
 }
-.raid-party button:is(:focus-visible,[aria-pressed="true"]) {
+.raid-party a:is(:focus-visible,.party-selected) {
     outline:2px solid var(--col-accent);
     outline-offset:-2px;
 }

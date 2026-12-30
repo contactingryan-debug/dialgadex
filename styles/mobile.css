@@ -324,7 +324,7 @@ dialog.card .card-body {
     }
 
     #containers-father .pokemon-containers { flex: 1 1 0; min-width: 0; }
-    #containers-father .pokemon-containers > div { width: 100%; min-width: 0; }
+    #containers-father .pokemon-tile { width: 100%; min-width: 0; }
     #containers-father .img-container { max-width: 100%; }
     #containers-father .pokemon-name {
         box-sizing: border-box;
@@ -456,11 +456,11 @@ dialog.card .card-body {
     #counters-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-    #counters-grid > div { min-height: 110px; }
+    #counters-grid > * { min-height: 110px; }
     #counters-grid .counter-ratings { font-size: 12px; }
 
     #additional-containers { column-gap: 0; }
-    #additional-containers > div { width: 25%; box-sizing: border-box; padding: 0 3px; }
+    #additional-containers > .pokemon-tile { width: 25%; box-sizing: border-box; padding: 0 3px; }
     #additional-containers .img-container {
         width: 100%;
         height: 96px;

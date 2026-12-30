@@ -651,12 +651,6 @@ dialog.card h3, dialog.card h4 {
 }
 
 .pkm-list {
-    display: grid;
-    grid-template-columns: min-content min-content;
-    grid-auto-rows: min-content;
-    column-gap: 1em;
-    align-items: baseline;
-
     width: 100%;
     height: calc(92px + 1em); /* 3*30px rows + 2px border + 1em pad */
     overflow-y: auto;
@@ -670,6 +664,15 @@ dialog.card h3, dialog.card h4 {
 
     color: var(--col-text);
 }
+.pkm-list > a {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: .5em;
+    min-height: 30px;
+}
+.pkm-list > a:hover { background: var(--col-widget-back-hover); }
+
 .pkm-list .strongest-name {
     font-weight: bold;
 }
@@ -870,7 +873,6 @@ input.plus {
 
 .a-poke-name {
     display: block;
-    width: fit-content;
 }
 
 .pokemon-icon {
@@ -911,7 +913,8 @@ sup.lvl {
     align-items: center;
 }
 
-button.img-container {
+.img-container {
+    box-sizing: border-box;
     position: relative;
     overflow: clip;
     box-shadow: none;
@@ -928,13 +931,13 @@ button.img-container {
     border: 1px hidden var(--col-outline);
 }
 
-button.img-container.container-selected {
+.img-container.container-selected {
     border: 2px solid var(--col-accent);
     border-radius: .65rem;
     background: color-mix(in srgb, var(--col-accent) 8%, transparent);
 }
 
-button.img-container:focus-visible {
+button.img-container:focus-visible, .pokemon-tile:focus-visible, .counter-link:focus-visible {
     outline: 2px solid var(--col-text);
     outline-offset: 2px;
 }
@@ -1118,6 +1121,10 @@ button.img-container:focus-visible {
 }
 
 #pokedex-navigation { margin-top: 1.5rem; }
+.pokemon-tile { border-radius: .65rem; }
+.pokemon-tile:hover .img-container, .counter-link:hover .counter-art {
+    background: radial-gradient(closest-side, var(--col-widget), transparent);
+}
 #pokedex-navigation .img-container { margin-bottom: .4rem; }
 #pokedex-navigation .pokemon-form p { z-index: 1; pointer-events: none; }
 #pokedex, #containers-father {
@@ -1142,7 +1149,7 @@ button.img-container:focus-visible {
     gap: 1rem;
 }
 #additional-containers:not(:empty) { margin-top: 1.5rem; }
-#additional-containers > div { width: 8rem; }
+#additional-containers > .pokemon-tile { width: 8rem; }
 #additional-containers .pokemon-name {
     box-sizing: border-box;
     max-width: 100%;
@@ -1327,7 +1334,7 @@ button.img-container:focus-visible {
     max-width: 100%;
 }
 
-#counters-grid > div {
+#counters-grid > * {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -1357,6 +1364,14 @@ button.img-container:focus-visible {
 
 .counter-art {
     overflow-wrap: anywhere;
+}
+
+#counters-grid .counter-art {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: end;
+    flex: 1;
+    min-height: 44px;
 }
 
 .counter-art .pokemon-sprite {
@@ -1509,6 +1524,15 @@ button.img-container:focus-visible {
     width: 140px; 
     text-align: left;
 }
+.icon-sheet-unavailable #move-data-table a.pokemon-icon {
+    display: block;
+    width: auto;
+    height: auto;
+    font-size: .8rem;
+    overflow-wrap: anywhere;
+    text-decoration: underline;
+}
+.icon-sheet-unavailable #move-data-table a.pokemon-icon::after { content: attr(data-name); }
 #move-data-table td.selected {
     color: var(--col-text);
 }

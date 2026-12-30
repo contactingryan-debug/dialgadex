@@ -75,25 +75,26 @@
 .raid-grid { display:grid; grid-template-columns:var(--raid-tier-width) var(--rank-width) var(--sprite-width) minmax(0,1fr) 84px; gap:var(--row-gap); align-items:center; padding:0 .75rem 0 0; }
 .raid-grid > :nth-child(n+5) { text-align:center; }
 .raid-grid > :nth-child(4) { text-align:left; }
-.raid-entry {
+.raid-row {
     --rank-width:32px; --row-gap:.35rem; --sprite-width:62px; --profile-size:124px;
-    position:relative; background:var(--col-row-bg); scroll-margin-top:calc(var(--header-height) + 2px);
+    position:relative;
 }
-.raid-entry[open] { --sprite-width:var(--profile-size); }
-.raid-entry[open] > summary { min-height:var(--profile-size); }
-.raid-entry[open] > summary .raid-sprite { visibility:hidden; }
+.raid-row:has(> [open]) { --sprite-width:var(--profile-size); --raid-row-height:var(--profile-size); }
+.raid-entry { background:var(--col-row-bg); scroll-margin-top:calc(var(--header-height) + 2px); }
 .raid-entry[open] > summary .raid-name { font-size:clamp(.9rem, 3.2vw, 1.3rem); line-height:1.2; }
 .raid-entry[open] > summary .raid-form { display:block; color:var(--col-accent); margin-top:.2rem; font-size:.8em; }
-/* Keep the link separate from the disclosure button while replacing its icon in place. */
+/* A single link stays over the reserved grid column in both states. */
 .raid-pokemon-link {
     position:absolute; top:0; left:calc(var(--raid-tier-width) + var(--rank-width) + 2 * var(--row-gap));
-    width:var(--profile-size); height:var(--profile-size); display:grid; place-items:center;
+    width:var(--sprite-width); height:var(--raid-row-height); display:grid; place-items:center;
     grid-template:minmax(0,1fr) / minmax(0,1fr);
-    background:radial-gradient(closest-side, var(--col-widget), transparent); border-radius:50%;
+    border-radius:.5rem;
 }
+.raid-row:has(> [open]) .raid-pokemon-link { background:radial-gradient(closest-side, var(--col-widget), transparent); --raid-sprite-scale:1.75; }
+.raid-row:has(> [open]) .raid-pokemon-link:has(img:not([hidden])) .raid-sprite,
+.raid-row:not(:has(> [open])) .raid-pokemon-link img { display:none; }
 .raid-pokemon-link .pokemon-sprite { width:96%; height:96%; object-fit:contain; }
-.raid-pokemon-link .pokemon-icon { transform:scale(1.75); }
-.raid-pokemon-link:hover { background:radial-gradient(closest-side, var(--col-accent), transparent); }
+.raid-row .raid-pokemon-link:hover { background:radial-gradient(closest-side, var(--col-accent), transparent); }
 .raid-pokemon-link:focus-visible { outline:2px solid var(--col-accent); outline-offset:-2px; }
 .raid-entry-even { background:var(--col-alt-bg); }
 .raid-entry > summary { list-style:none; cursor:pointer; min-height:var(--raid-row-height); box-sizing:border-box; font-size:.9rem; }
@@ -105,8 +106,8 @@
 .raid-tier-band { position:absolute; z-index:1; inset:0 auto 0 0; width:var(--raid-tier-width); overflow:hidden; pointer-events:none; font-size:.85rem; font-weight:700; }
 .raid-tier-letter { position:absolute; top:50%; width:100%; text-align:center; transform:translateY(-50%); }
 .raid-rank { font-size:.8rem; color:var(--col-text-midkey); text-align:center; }
-.raid-sprite-slot { display:flex; align-items:center; justify-content:center; min-width:0; }
 .raid-sprite { display:block; flex:none; transform:scale(var(--raid-sprite-scale)); }
+.icon-sheet-unavailable .raid-sprite::before { content:"↗"; display:grid; height:100%; place-items:center; }
 .raid-name { min-width: 0; overflow-wrap: anywhere; }
 .raid-entry > summary .raid-species { font-weight:700; color:var(--col-text); }
 .raid-form { display:inline; color:var(--col-text-midkey); font-size:.85em; font-weight:400; }
@@ -158,8 +159,7 @@
 .raid-matchup .counter-art { display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr); place-items:center; width:100%; height:var(--art-height); }
 .raid-matchup .counter-art .pokemon-sprite { max-height:var(--art-height); }
 .raid-matchup .raid-species { font-weight:600; }
-.raid-matchup:hover { background:var(--col-widget-back-hover); box-shadow:none; }
-.raid-matchup[aria-pressed=true] {
+.raid-matchup:is(:hover,:focus-visible) {
     background:color-mix(in srgb,var(--col-accent) 13%,var(--col-bg));
     border-color:var(--col-accent); box-shadow:inset 0 0 0 1px var(--col-accent);
 }
@@ -209,7 +209,7 @@
 #raid-empty { padding: 1rem; }
 @media (max-width:600px) {
     .raid-card { --raid-tier-width:22px; --raid-sprite-scale:.8; --raid-row-height:40px; --raid-priority-sprite-scale:1.2; --raid-priority-row-height:48px; }
-    .raid-entry { --rank-width:22px; --sprite-width:50px; --row-gap:.2rem; --profile-size:clamp(80px,24vw,104px); }
+    .raid-row { --rank-width:22px; --sprite-width:50px; --row-gap:.2rem; --profile-size:clamp(80px,24vw,104px); }
     .raid-grid { grid-template-columns:var(--raid-tier-width) var(--rank-width) var(--sprite-width) minmax(0,1fr) 68px; padding:0 .35rem 0 0; }
     .raid-entry > summary { font-size:.75rem; }
     .raid-loading { padding:.75rem; }

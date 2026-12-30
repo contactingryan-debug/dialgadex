@@ -21,7 +21,7 @@ const league = t => t.mega ? 'Mega GL #' + t.mega : [
     t.normal && 'Open #' + t.normal, t.shadow && 'Shadow #' + t.shadow,
 ].filter(Boolean).join(' · ');
 const percent = ratio => (ratio * 100).toFixed(1) + '%';
-let init, bundled, current, settings, lastPlan, renderId = 0, renderTimer;
+let init, bundled, current, settings, lastPlan, rosterLocale, renderId = 0, renderTimer;
 let worker, fallback, nextRequest = 0;
 const pending = new Map();
 
@@ -63,15 +63,26 @@ function useFallback() {
     pending.clear();
 }
 
-function icon(t) {
-    const form = t.mega ? (t.id.endsWith('_y') ? 'MegaY' : 'Mega') :
-        ({alolan:'Alola', galarian:'Galarian', hisuian:'Hisuian', defense:'Defense',
-            sunny:'Sunny', large:'Large', super:'Super'})[t.id.split('_').at(-1)] || 'Normal';
-    const image = document.createElement('span');
-    image.className = 'pokemon-icon';
-    image.setAttribute('aria-hidden', 'true');
-    SetPokemonIcon(window.jQuery(image), t.dexes.at(-1), form);
-    return image;
+// PvPoke and the Pokédex use different suffixes for regional and Mega forms.
+function targetRow(t, ...content) {
+    const id = t.dexes.at(-1);
+    const forms = GetPokemonForms(id);
+    const key = t.id.replace(/_alolan$/, '_alola');
+    const form = t.mega ? (key.endsWith('_y') ? 'MegaY' : 'Mega')
+        : forms.find(f => key.endsWith('_' + f.toLowerCase())) || forms[0];
+    const link = BuildPokedexLink({id, form}, {label:name(t)});
+    const image = window.jQuery('<span class="pokemon-icon" aria-hidden="true"></span>');
+    link.append(SetPokemonIcon(image, id, form));
+
+    const row = document.createElement('div');
+    row.className = 'gbl-row';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.value = t.id;
+    button.append(...content);
+    button.onclick = () => choose(t);
+    row.append(link[0], button);
+    return row;
 }
 
 function text(tag, value) {
@@ -91,13 +102,9 @@ function showSource() {
     $('revision').href = 'https://github.com/pvpoke/pvpoke/tree/' + (revision || 'master') + '/src/data';
     $('megas').replaceChildren();
     for (const t of targets.filter(t => t.mega)) {
-        const button = document.createElement('button');
-        button.type = 'button';
         const shared = targets.some(o => !o.mega && o.dexes[0] === t.dexes[0]);
-        button.append(icon(t), text('b', '#' + t.mega + ' ' + name(t)),
-            text('small', shared ? 'Family in Open' : 'Additional family'));
-        button.onclick = () => choose(t);
-        $('megas').append(button);
+        $('megas').append(targetRow(t, text('b', '#' + t.mega + ' ' + name(t)),
+            text('small', shared ? 'Family in Open' : 'Additional family')));
     }
     $('mega-only').hidden = !megaCount;
     if (!megaCount) $('mega-only').setAttribute('aria-pressed','false');
@@ -107,9 +114,9 @@ function filterList() {
     const query = clean($('query').value);
     const mega = $('mega-only').getAttribute('aria-pressed') === 'true';
     let visible = 0;
-    for (const button of $('list').children) {
-        button.hidden = (mega && !button.dataset.mega) || !button.dataset.search.includes(query);
-        if (!button.hidden) visible++;
+    for (const row of $('list').children) {
+        row.hidden = (mega && !row.dataset.mega) || !row.dataset.search.includes(query);
+        if (!row.hidden) visible++;
     }
     $('results').textContent = visible + (visible === 1 ? ' target' : ' targets');
     $('empty').hidden = visible !== 0;
@@ -118,16 +125,12 @@ function filterList() {
 
 function buildList() {
     const items = current.targets.map(t => {
-        const row = document.createElement('button');
-        row.type = 'button';
-        row.value = t.id;
-        if (t.mega) row.dataset.mega = 'true';
-        row.dataset.search = clean([...t.names, ...t.dexes, league(t)].join(' '));
         const title = text('span', name(t));
         const detail = t.mega ? 'Mega Great League' : t.shadow ? league(t) : t.names.slice(0,-1).join(' → ');
         if (detail) title.append(text('small', detail));
-        row.append(text('span', '#' + position(t)), icon(t), title, text('span','…'));
-        row.onclick = () => choose(t);
+        const row = targetRow(t, text('span', '#' + position(t)), title, text('span','…'));
+        if (t.mega) row.dataset.mega = 'true';
+        row.dataset.search = clean([...t.names, ...t.dexes, league(t)].join(' '));
         return row;
     });
     $('list').replaceChildren(...items);
@@ -137,7 +140,7 @@ function buildList() {
 // Keep the same buttons, scroll position and keyboard focus while computing.
 function showRoster(plan) {
     $('best').textContent = 'Best IVs · L' + (settings.cap === 51 ? 51 : 50);
-    for (const [i, button] of Array.from($('list').children).entries()) {
+    for (const [i, button] of $('list').querySelectorAll('button').entries()) {
         const best = plan?.roster[i].best;
         button.setAttribute('aria-pressed', String(button.value === settings.target));
         button.lastChild.textContent = best ? spread(best) : '…';
@@ -364,12 +367,16 @@ async function initPage() {
             digest === await checksum(cached)) current = cached;
     } catch { /* A blocked or invalid local cache cannot replace the bundled roster. */ }
     bind();
-    showSource();
-    buildList();
 }
 
 export async function show() {
     init ??= initPage();
-    await init;
+    // Form links need the current language, even when the raid download is still pending.
+    await Promise.all([init, initialLocaleLoad]);
+    if (rosterLocale !== currentLocale) {
+        showSource();
+        buildList();
+        rosterLocale = currentLocale;
+    }
     if (new URLSearchParams(location.search).has('gbl')) showSettings();
 }
