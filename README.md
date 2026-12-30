@@ -215,10 +215,14 @@ the Pokédex carousel. On desktop, hover over an egg or five-star category to sw
 Each grid follows National Pokédex order with forms together. All rosters use
 the same sprite sizes at a given screen width, with four columns on phones
 and six on wider screens. On phones, a picker appears as you scroll.
-Hover or focus a sprite to preview its name and form. On touch, tap a sprite
-to see its weaknesses and open the Pokédex or jump directly to Raid Counters.
-Tap another sprite to compare forms, or tap the selected sprite again to
-open its Pokémon page. Back returns to the selected form and scroll position.
+Hover over a boss to see its form, weaknesses, suggested counters and catch
+XL booster. Move into the preview to inspect a party member, open the
+Pokédex or jump to Raid Counters. Clicking the sprite opens its Pokémon page.
+With a keyboard, focus a sprite for its name, press Space to explore the
+preview or Enter to follow the link. Escape closes the preview.
+On touch, tap a sprite to open the preview, another to compare forms, or the
+selected sprite again to open its Pokémon page. Back restores the selected
+form and scroll position for a preview opened by touch or Space.
 Links retain accessible names and normal new-tab behavior. The page uses the same
 supported, usable boss pool as the rankings.
 Dimming follows the current raid pool even when Data Preview projects a

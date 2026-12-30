@@ -97,20 +97,37 @@ function GetBossListGroups() {
 }
 
 let bossListPopupTarget = null;
-let bossListTouchTarget = null;
+let bossPreviewTarget = null;
+let bossPreviewHover = false;
+let bossHoverCandidate, bossOpenTimer, bossCloseTimer;
+
+function CancelBossHover() {
+    clearTimeout(bossOpenTimer);
+    bossHoverCandidate = null;
+}
+
+function LeaveBossPreview() {
+    if (!bossPreviewHover) return;
+    // Bridge the gap to the card, including a diagonal path across a neighboring cell.
+    clearTimeout(bossCloseTimer);
+    bossCloseTimer = setTimeout(HideBossListPopup, 180);
+}
 
 function HideBossListPopup() {
+    CancelBossHover();
+    clearTimeout(bossCloseTimer);
     bossListPopupTarget?.removeAttribute('aria-describedby');
-    if (bossListTouchTarget) {
-        bossListTouchTarget.classList.remove('boss-selected');
-        bossListTouchTarget.removeAttribute('aria-controls');
-        $('#boss-preview').prop('hidden', true);
+    if (bossPreviewTarget) {
+        bossPreviewTarget.classList.remove('boss-selected');
+        bossPreviewTarget.removeAttribute('aria-controls');
+        $('#boss-preview').prop('hidden', true).removeClass('boss-preview-hover');
         clearTimeout(bossPartyTimer);
         $('#boss-party').empty();
         $('#boss-preview-art').empty();
-        $('#boss-list').css('padding-bottom', '');
+        if (!bossPreviewHover) $('#boss-list').css('padding-bottom', '');
     }
-    bossListPopupTarget = bossListTouchTarget = null;
+    bossListPopupTarget = bossPreviewTarget = null;
+    bossPreviewHover = false;
     $('#boss-name-popup').prop('hidden', true).empty();
 }
 
@@ -218,18 +235,20 @@ function ShowBossParty(boss) {
     }, 90);
 }
 
-function ShowBossPreview(entry, restoreTop) {
+function ShowBossPreview(entry, {restoreTop, hover = false} = {}) {
     HideBossListPopup();
-    bossListTouchTarget = entry;
+    bossPreviewTarget = entry;
+    bossPreviewHover = hover;
     entry.classList.add('boss-selected');
     entry.setAttribute('aria-controls', 'boss-preview');
     const pokemon = $(entry).data('boss');
     const {id, form, types} = pokemon;
     const name = $(entry).find('.boss-name').text();
     let title = name;
-    if (IsMegaPrimalUltraForm(pokemon))
+    if (IsMegaPrimalUltraForm(pokemon)) {
         title = TranslatedSpeciesName(id, pokemon.name);
-    else if (form === 'Incarnate' || form === 'Altered' || form === 'Hero')
+        if (id === 670 && form === 'Mega') title += ' (' + TranslatedFormName('Eternal_flower') + ')';
+    } else if (form === 'Incarnate' || form === 'Altered' || form === 'Hero')
         title += ' (' + GetFormText(id, form) + ')';
     const weak = [...GetTypesEffectivenessAgainstTypes(types)]
         .filter(([, multiplier]) => multiplier > 1.01)
@@ -245,23 +264,37 @@ function ShowBossPreview(entry, restoreTop) {
     $('#boss-view-dex').attr('href', entry.getAttribute('href'));
     $('#boss-view-counters').attr('href', entry.getAttribute('href') + '#counters');
     ShowBossParty(pokemon);
-    $('#boss-preview').prop('hidden', false);
+    $('#boss-preview').toggleClass('boss-preview-hover', hover).prop('hidden', false).scrollTop(0);
     FitBossPreview(restoreTop);
-    document.getElementById('boss-preview-close').focus({preventScroll:true});
+    if (!hover) document.getElementById('boss-preview-close').focus({preventScroll:true});
 }
 
 function DismissBossPreview() {
-    bossListTouchTarget?.focus({preventScroll:true});
+    if (!bossPreviewHover) bossPreviewTarget?.focus({preventScroll:true});
     HideBossListPopup();
 }
 
 function FitBossPreview(restoreTop) {
-    if (!bossListTouchTarget) return;
-    const card = document.getElementById('boss-preview').getBoundingClientRect();
+    if (!bossPreviewTarget) return;
+    const preview = document.getElementById('boss-preview');
+    if (bossPreviewHover) {
+        // A hover must never move the grid out from under the pointer.
+        const cell = bossPreviewTarget.getBoundingClientRect();
+        const top = Math.max(document.querySelector('header').getBoundingClientRect().bottom,
+            document.getElementById('boss-jump-bar').getBoundingClientRect().bottom);
+        const above = cell.top - top - 12, below = innerHeight - cell.bottom - 12;
+        preview.style.setProperty('--boss-room', Math.max(above, below, 0) + 'px');
+        const {width, height} = preview.getBoundingClientRect();
+        const left = Math.min(cell.left + (cell.width - width) / 2, innerWidth - width - 8);
+        preview.style.setProperty('--boss-left', Math.max(8, left) + 'px');
+        preview.style.setProperty('--boss-top', (below >= height ? cell.bottom + 4 : cell.top - height - 4) + 'px');
+        return;
+    }
+    const card = preview.getBoundingClientRect();
     document.getElementById('boss-list').style.paddingBottom = card.height + 'px';
     if (restoreTop != null) window.scrollTo({top:restoreTop, behavior:'instant'});
     UpdateBossJumpBar();
-    const selected = bossListTouchTarget.getBoundingClientRect();
+    const selected = bossPreviewTarget.getBoundingClientRect();
     const top = Math.max(document.querySelector('header').getBoundingClientRect().bottom,
         document.getElementById('boss-jump-bar').getBoundingClientRect().bottom);
     if (selected.bottom > card.top - 12)
@@ -271,8 +304,13 @@ function FitBossPreview(restoreTop) {
 }
 
 function OpenBossEntry(entry, counters = false) {
-    if (bossListTouchTarget) {
+    if (bossPreviewTarget && !bossPreviewHover) {
         history.replaceState({...history.state, bossView:{key:entry.dataset.key, top:scrollY}}, '');
+        // A smooth scroll into the Pokédex can outlast a quick Back in WebKit.
+        window.scrollTo({top:0, behavior:'instant'});
+    } else if (history.state?.bossView) {
+        // A mouse visit should not revive a previously dismissed touch or keyboard card.
+        history.replaceState({...history.state, bossView:null}, '');
     }
     HideBossListPopup();
     if (counters) {
@@ -379,22 +417,34 @@ function ActivateBossTab(tab, hover = false) {
 function BindBossList() {
     $('#boss-jump').on('change', JumpToBossSection);
     $('#boss-preview-close').on('click', DismissBossPreview);
-    $('#boss-preview').on('click', 'a', function(event) {
+    $('#boss-preview').on('pointerenter', () => {
+        clearTimeout(bossCloseTimer);
+        CancelBossHover();
+    }).on('pointerleave', LeaveBossPreview).on('click', 'a', function(event) {
         if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        OpenBossEntry(bossListTouchTarget, this.id === 'boss-view-counters');
+        OpenBossEntry(bossPreviewTarget, this.id === 'boss-view-counters');
     });
-    // An enter event can also fire when scrolling brings a tab under a stationary mouse.
     const canHover = matchMedia('(any-hover:hover) and (any-pointer:fine)');
-    let hoverTimer;
+    let hoverTimer, lastX, lastY;
+    // WebKit may send another pointermove at the same position after scrolling.
+    // Record it on the parent, after the tab and sprite handlers have run.
+    $('#boss-list').on('pointermove', event => {
+        if (event.pointerType !== 'mouse') return;
+        lastX = event.clientX;
+        lastY = event.clientY;
+    }).on('pointerleave', () => { lastX = lastY = undefined; });
+    const movedMouse = event => event.pointerType === 'mouse' && !event.buttons && canHover.matches
+        && (event.clientX !== lastX || event.clientY !== lastY);
     $('#boss-tier-tabs, #boss-list-groups').on('pointermove', '[role="tab"]', function(event) {
-        if (event.pointerType !== 'mouse' || event.buttons || !canHover.matches) return;
+        if (!movedMouse(event)) return;
+        // WebKit can report zero movementY throughout a diagonal pointer gesture.
+        const movingDown = event.originalEvent.movementY > 0 || event.clientY > lastY;
         if (this.getAttribute('aria-selected') === 'true') return;
         // Moving diagonally down to a category can cross the bottom of another egg.
         // Switch immediately across the strip, but let the pointer pass through that edge.
         const egg = this.dataset.tier && this.getBoundingClientRect();
-        const crossing = egg && event.clientY > egg.top + egg.height / 2
-            && (event.originalEvent.movementY > 0 || hoverTimer);
+        const crossing = egg && event.clientY > egg.top + egg.height / 2 && (movingDown || hoverTimer);
         if (!crossing) {
             ActivateBossTab(this, true);
         } else {
@@ -426,25 +476,52 @@ function BindBossList() {
         tabs[next].click();
         tabs[next].focus();
     });
+    let pressedWith;
     $('#boss-list-groups').off('.bossNames')
-    // Keyboard scrolling can move other sprites under a stationary pointer.
-    .on('pointermove.bossNames focusin.bossNames', '.boss-entry', function(event) {
-        if (event.pointerType === 'touch' || bossListPopupTarget === this || bossListTouchTarget === this) return;
-        if (event.type === 'focusin' && (HasTouchScreen() || !this.matches(':focus-visible'))) return;
-        ShowBossListPopup(this);
+    // Ignore scrolling under a stationary pointer and passing quickly over a sprite.
+    .on('pointermove.bossNames', '.boss-entry', function(event) {
+        if (!movedMouse(event)) return;
+        if (bossPreviewTarget && !bossPreviewHover) return;
+        clearTimeout(bossCloseTimer);
+        if (bossPreviewTarget === this) return;
+        if (bossHoverCandidate?.entry === this && bossHoverCandidate.top === scrollY) return;
+        CancelBossHover();
+        bossHoverCandidate = {entry:this, top:scrollY};
+        bossOpenTimer = setTimeout(() => {
+            const {top} = bossHoverCandidate;
+            bossHoverCandidate = null;
+            if (top === scrollY && this.matches(':hover') && this.offsetWidth)
+                ShowBossPreview(this, {hover:true});
+        }, 100);
     })
-    .on('mouseleave.bossNames', '.boss-entry', function() {
-        if (bossListPopupTarget === this && bossListTouchTarget !== this && !this.matches(':focus-visible'))
-            HideBossListPopup();
+    .on('pointerleave.bossNames', '.boss-entry', () => {
+        CancelBossHover();
+        LeaveBossPreview();
+    })
+    .on('pointerdown.bossNames', '.boss-entry', function(event) {
+        CancelBossHover();
+        // Some browsers report the compatibility click after a tap as a mouse click.
+        pressedWith = event.pointerType;
+    })
+    .on('focusin.bossNames', '.boss-entry', function() {
+        if (!HasTouchScreen() && this.matches(':focus-visible') && bossPreviewTarget !== this)
+            ShowBossListPopup(this);
     })
     .on('focusout.bossNames', '.boss-entry', function() {
         if (bossListPopupTarget === this) HideBossListPopup();
+    })
+    .on('keydown.bossNames', '.boss-entry', function(event) {
+        if (event.key !== ' ' || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        ShowBossPreview(this);
     })
     .on('click.bossNames', '.boss-entry', function(event) {
         // Keep normal link behavior for opening another tab or window.
         if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        if (HasTouchScreen() && bossListTouchTarget !== this) {
+        const pointer = event.detail && (pressedWith || event.originalEvent?.pointerType);
+        const touch = pointer === 'touch' || (pointer !== 'mouse' && (HasTouchScreen() || !canHover.matches));
+        if (touch && (bossPreviewTarget !== this || bossPreviewHover)) {
             ShowBossPreview(this);
             return;
         }
@@ -458,7 +535,8 @@ function BindBossList() {
         if (event.key === 'Escape') DismissBossPreview();
     });
     $(window).off('.bossNames').on('scroll.bossNames resize.bossNames', event => {
-        if (event.type === 'resize' && bossListTouchTarget) FitBossPreview();
+        if (bossPreviewHover) HideBossListPopup();
+        else if (event.type === 'resize' && bossPreviewTarget) FitBossPreview();
         UpdateBossJumpBar();
         if (bossListPopupTarget?.matches(':focus-visible, :hover')) PositionBossListPopup();
         else if (bossListPopupTarget) HideBossListPopup();
@@ -485,8 +563,8 @@ async function LoadBossList() {
         // Fit the card once that step is over and the correct roster is laid out.
         const request = pageRequest;
         await new Promise(requestAnimationFrame);
-        if (request !== pageRequest || !entry.offsetWidth || bossListTouchTarget) return;
-        ShowBossPreview(entry, saved.top);
+        if (request !== pageRequest || !entry.offsetWidth || bossPreviewTarget) return;
+        ShowBossPreview(entry, {restoreTop:saved.top});
     }
 }
 
@@ -568,6 +646,7 @@ function BuildBossRoster(group, emptyMessage) {
         if (currentLocale !== 'en') query.set('lang', currentLocale);
         const link = $('<a class="boss-entry"></a>').attr({
             href: '?' + query,
+            'aria-keyshortcuts': 'Space',
             'data-key': PokemonDataKey(pokemon), 'data-id': pokemon.id, 'data-form': pokemon.form,
             'data-availability': availability,
             'aria-label': status ? name.text() + ', ' + status : name.text(),

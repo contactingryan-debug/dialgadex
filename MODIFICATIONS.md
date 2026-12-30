@@ -538,3 +538,15 @@ The calculation formulas and upstream data sources are unchanged.
   independent of Great League searches.
 - Check the source data and IV tables, simulate search membership for shared
   stages, and exercise copying and refresh recovery at mobile and desktop sizes.
+
+## December 29, 2026 — Raid Bosses previews
+
+- Show the existing party, weaknesses and navigation links beside a hovered
+  boss. Keep focus and the roster in place as the mouse moves between forms.
+- Support Space to open the full preview from a focused boss. Preserve touch
+  previews when the browser reports a mouse click after a tap. Keep the
+  selected row in view after a quick trip into the Pokédex and back.
+- Keep the five-star tier active when crossing an adjacent egg diagonally
+  on the way to a category in WebKit.
+- Use the available roster width to keep the four-column phone layout and
+  six-column desktop layout in sync when resizing the browser.

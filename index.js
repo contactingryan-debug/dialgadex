@@ -389,6 +389,7 @@ function LoadAboutAndUpdateURL() {
 async function LoadPage(pageName) {
     const request = ++pageRequest;
     if (pageName !== 'raid-leaderboard') CancelRaidLeaderboardLoad();
+    if (pageName !== 'boss-list') HideBossListPopup();
     for (const page of pages) $('#' + page.id).css('display', 'none');
     const page = pages.find(page => page.id === pageName);
     if (page) {

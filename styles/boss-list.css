@@ -194,6 +194,17 @@
     box-shadow:0 -4px 18px var(--col-elevation);
     overflow-wrap:anywhere;
 }
+#boss-preview.boss-preview-hover {
+    inset:var(--boss-top) auto auto var(--boss-left);
+    width:min(25rem, 100vw - 16px);
+    max-height:var(--boss-room);
+    overscroll-behavior:contain;
+    padding:.6rem .9rem .9rem;
+    border-bottom:1px solid var(--col-outline);
+    border-radius:1rem;
+    box-shadow:0 .4rem 1.4rem var(--col-elevation);
+}
+.boss-preview-hover #boss-party li { height:50px; }
 .boss-preview-info { display:flex; align-items:center; gap:.75rem; margin-bottom:.5rem; }
 #boss-preview-art { flex:none; display:grid; place-items:center; width:58px; height:58px; }
 #boss-preview-art .boss-sprite { scale:1.4; }
@@ -229,7 +240,10 @@
 }
 #boss-view-counters { background:var(--col-accent); border-color:var(--col-accent); color:var(--col-bg); }
 .boss-preview-actions a:active { opacity:.8; }
-@media (max-width:600px) {
+/* Track the actual roster when a WebKit window crosses the phone breakpoint.
+   At 600px the two site gutters and card borders leave 578px for bosses. */
+#boss-list-groups { container:boss-groups / inline-size; }
+@container boss-groups (max-width:578px) {
     .boss-category-tab { min-width:26%; font-size:.75rem; }
     .boss-tier-rosters { padding:.4rem .5rem; }
     .boss-entry { scroll-margin-top:calc(var(--header-height) + 50px); }

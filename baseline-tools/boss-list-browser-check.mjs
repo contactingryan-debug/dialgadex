@@ -186,19 +186,97 @@ try {
     assert(!await page.locator('.boss-name .raid-species').evaluateAll(names=>names.some(name=>name.textContent.startsWith('Shadow '))),
         'Shadow attacker availability must not rename an ordinary raid boss.');
     await page.evaluate(async()=>{const image=new Image();image.src=ICONS_URL;await image.decode();});
-    const popup=page.locator('#boss-name-popup');
+    const popup=page.locator('#boss-preview');
+    const title=popup.locator('#boss-preview-name');
     const image=popup.locator('.boss-popup-image');
     assert.equal(await image.count(),0,'Previews should load when a boss is selected.');
     assert.equal(await page.locator('.boss-roster img').count(),0,'Only the popup should load individual previews.');
     const mewtwoX=panel('super-mega').locator('.boss-entry[data-key="150/Mega"]');
     await mewtwoX.locator('.boss-sprite').waitFor({state:'visible'});
+    await tab('super-mega').focus();
+    const pageState = () => page.evaluate(() => [document.activeElement.id, location.href,
+        history.length, history.state, scrollY, document.body.scrollHeight]);
+    const beforePreview = await pageState();
+    await page.mouse.down();
     await mewtwoX.hover();
+    await mewtwoX.dispatchEvent('pointermove', {pointerType:'touch'});
+    await page.waitForTimeout(200); // Stay over the boss past the hover delay while dragging.
+    assert.equal(await popup.isVisible(), false);
+    await page.mouse.move(0,0);
+    await page.mouse.up();
+    await tab('super-mega').focus();
+    await mewtwoX.hover();
+    await popup.waitFor({timeout:3000});
+    assert.equal(await title.textContent(),'Mega Mewtwo X');
+    assert.equal(await popup.locator('#boss-weaknesses').innerText(),'Weak to Flying · Ghost · Fairy');
+    assert.equal(await popup.locator('#boss-view-dex').getAttribute('href'),'?p=150&f=Mega');
+    assert.equal(await popup.locator('#boss-view-counters').getAttribute('href'),'?p=150&f=Mega#counters');
     await image.waitFor({state:'visible',timeout:25000});
-    assert.equal(await popup.textContent(),'Mewtwo (X)');
     assert.match(await image.getAttribute('src'),/\/black-white\/animated\/10043\.gif$/);
     assert(await mewtwoX.locator('.boss-sprite').isVisible(),'The preview must leave the static sprite in place.');
-    await page.mouse.move(0,0);
+    const hoverParty = popup.locator('#boss-party[aria-busy="false"] button');
+    await hoverParty.first().waitFor();
+    assert.equal(await hoverParty.count(),6);
+    assert.match(await hoverParty.last().getAttribute('aria-label'),/XL/);
+    assert.deepEqual(await pageState(), beforePreview, 'Hover must not move focus, scroll or history.');
+    const cell = await mewtwoX.boundingBox(), card = await popup.boundingBox();
+    assert(card.y >= cell.y + cell.height || card.y + card.height <= cell.y,
+        'The hover preview must leave its boss visible.');
+    const lastSlot = await hoverParty.last().boundingBox();
+    await page.mouse.move(lastSlot.x + lastSlot.width/2, lastSlot.y + lastSlot.height/2, {steps:20});
+    await hoverParty.last().click();
+    assert.equal(await popup.locator('#boss-party-status').innerText(), await hoverParty.last().getAttribute('aria-label'));
+    assert.equal(await title.textContent(),'Mega Mewtwo X');
+    await popup.locator('#boss-preview-close').click();
     await popup.waitFor({state:'hidden'});
+    const centerX = Math.round(cell.x + cell.width / 2), centerY = Math.round(cell.y + cell.height / 2);
+    await page.mouse.move(centerX,centerY);
+    await popup.waitFor();
+    await page.evaluate(() => scrollBy({top:150,behavior:'instant'}));
+    await popup.waitFor({state:'hidden'});
+    await page.mouse.move(centerX,centerY); // WebKit repeats the same pointer coordinates after a scroll.
+    await page.waitForTimeout(250);
+    assert(!await popup.isVisible(), 'Scrolling a new boss under a stationary mouse must not open a card.');
+    await page.mouse.move(0,0);
+    await page.evaluate(() => scrollTo({top:0,behavior:'instant'}));
+    await mewtwoX.hover();
+    await popup.waitFor();
+    const mewtwoY = panel('super-mega').locator('.boss-entry[data-key="150/MegaY"]');
+    await page.mouse.move(cell.x+cell.width+2,cell.y+cell.height/2);
+    await page.waitForTimeout(115); // Pause between cells while the old card is still closing.
+    await mewtwoY.hover();
+    await page.waitForFunction(() => document.getElementById('boss-preview-name').textContent === 'Mega Mewtwo Y',
+        null,{timeout:3000});
+    assert.equal(await page.locator('.boss-selected').count(),1);
+    await page.keyboard.press('Escape');
+    await popup.waitFor({state:'hidden'});
+    await page.mouse.move(0,0);
+    await mewtwoX.focus();
+    await page.keyboard.press('Space');
+    await popup.waitFor();
+    await mewtwoY.hover();
+    await page.waitForTimeout(200);
+    assert.equal(await title.textContent(),'Mega Mewtwo X','Mouse movement must not replace a keyboard selection.');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'boss-preview-close');
+    await popup.locator('#boss-view-dex').click();
+    await page.locator('#pokedex-page').waitFor();
+    await page.goBack();
+    await popup.waitFor();
+    assert.equal(await title.textContent(),'Mega Mewtwo X');
+    await page.keyboard.press('Escape');
+    assert(await mewtwoX.evaluate(el=>document.activeElement===el));
+    await page.mouse.move(0,0);
+    await mewtwoY.hover();
+    await popup.waitFor();
+    assert.equal(await title.textContent(),'Mega Mewtwo Y');
+    await popup.locator('#boss-view-counters').click();
+    await page.waitForFunction(()=>document.activeElement.id==='counters',null,{timeout:60000});
+    assert.equal(new URL(page.url()).hash,'#counters');
+    assert.equal(new URL(page.url()).searchParams.get('f'),'MegaY');
+    await page.goBack();
+    await selected('super-mega');
+    assert(!await page.evaluate(()=>history.state?.bossView), 'Back must not restore a dismissed keyboard preview.');
+    assert(!await popup.isVisible(), 'Back should not pin an old mouse hover to the screen.');
     // Sweep across the actual egg images, then continue into a category and its grid.
     const egg = key => tab(key).locator('.boss-egg');
     await tab('super-mega').focus();
@@ -253,7 +331,8 @@ try {
     const future = roster().locator('.boss-entry[data-availability="unreleased"]').first();
     await future.hover();
     await popup.waitFor({state:'visible'});
-    assert.equal(await popup.textContent(), await future.locator('.boss-name').textContent());
+    assert.equal(await popup.locator('#boss-view-dex').getAttribute('href'), await future.getAttribute('href'));
+    assert((await title.textContent()).includes(await future.locator('.raid-species').textContent()));
     assert.equal(await future.locator('.boss-sprite').evaluate(el => getComputedStyle(el).opacity), '0.6');
     await tab('legendary-mega').click();
     await selected('legendary-mega');
@@ -377,10 +456,8 @@ try {
     await image.waitFor({state:'visible',timeout:20000});
     assert.match(await image.getAttribute('src'),/\/black-white\/animated\/150\.gif$/);
     const mewtwoImage=await image.boundingBox();
-    const mewtwoName=await popup.locator('.boss-name').boundingBox();
-    const frameCenter=mewtwoImage.x + mewtwoImage.width / 2;
-    const nameCenter=mewtwoName.x + mewtwoName.width / 2;
-    assert(Math.abs(frameCenter-nameCenter)<1,'Mewtwo’s sprite should line up with its name.');
+    const mewtwoName=await title.boundingBox();
+    assert(mewtwoImage.x+mewtwoImage.width <= mewtwoName.x,'The preview should show the form beside its name.');
     await page.mouse.move(0,0);
     await popup.waitFor({state:'hidden'});
 
@@ -390,8 +467,8 @@ try {
     await image.waitFor({state:'visible',timeout:20000});
     assert.match(await image.getAttribute('src'),/\/black-white\/animated\/10034\.gif$/);
     const imageBox=await image.boundingBox();
-    const nameBox=await popup.locator('.boss-name').boundingBox();
-    assert(imageBox.y+imageBox.height<=nameBox.y,'The animation should sit above the name.');
+    const nameBox=await title.boundingBox();
+    assert(imageBox.x+imageBox.width<=nameBox.x,'The animation should sit beside the name.');
     await page.mouse.move(0,0);
     await popup.waitFor({state:'hidden'});
     assert.equal(await image.count(),0);
@@ -464,9 +541,10 @@ try {
         const floette=page.locator('.boss-entry[data-key="670/Mega"]');
         await floette.hover();
         await popup.waitFor({state:'visible'});
-        assert.equal(await popup.textContent(),'Floette (Eternal Flower)');
+        assert.match(await title.textContent(),/Floette \(Eternal Flower\)/);
         const box=await popup.boundingBox();
-        assert(box.x>=0&&box.x+box.width<=width&&box.y>=0&&box.y+box.height<=900,'Name popup must stay inside the viewport.');
+        assert(box.x>=0&&box.x+box.width<=width&&box.y>=0&&box.y+box.height<=900,'Hover preview must stay inside the viewport.');
+        assert(await popup.evaluate(el=>el.scrollWidth<=el.clientWidth), 'The party must fit at '+width+'px.');
         await page.mouse.move(0,0);
         await popup.waitFor({state:'hidden'});
         if (process.env.BOSS_LIST_SCREENSHOT && [1100,390].includes(width))
