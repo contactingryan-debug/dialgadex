@@ -20,6 +20,8 @@ const roster=[
     {...mon(800,'Ultra',['Psychic','Dragon'],false),fm:['Splash'],cm:['Struggle']},
     mon(888,'Hero',['Fairy']),mon(888,'Crowned_sword',['Fairy','Steel']),
     mon(889,'Hero',['Fighting']),mon(889,'Crowned_shield',['Fighting','Steel']),
+    mon(670,'Red',['Fairy']),mon(718,'Fifty_percent',['Dragon','Ground']),
+    mon(718,'Mega',['Dragon','Ground'],false),mon(998,'Mega',['Dragon','Ice'],false),
     mon(670,'Mega',['Fairy'],false),mon(493,'Fire',['Fire'],false),mon(890,'Eternamax',['Poison','Dragon'],false),
 ];
 
@@ -100,13 +102,23 @@ test('fusion and Crowned encounters use their audited catch forms',()=>{
     assert.equal(json('match(282,888,"Crowned_sword").eligible'),true);
 });
 
+test('unreleased Mega raids use projected base types for XL matching',()=>{
+    const {json}=fixture();
+    for(const [id,types,booster] of [[670,['Fairy'],282],[718,['Dragon','Ground'],998]]){
+        const boss=`catchOf(${id},"Mega")`;
+        assert.equal(json(boss).status,'projected');
+        assert.deepEqual(json(boss).types,types);
+        assert.equal(json(`GetCatchXLMatch(boost(${booster}),${boss},4,true).eligible`),true);
+        assert.equal(json(`GetCatchXLMatch(boost(${booster}),${boss},4,false).eligible`),false);
+    }
+    assert.equal(json('match(384,670,"Mega").eligible'),false);
+});
+
 test('normal alternate forms stay intact and missing mappings remain unknown',()=>{
     const {json}=fixture();
     assert.equal(json('catchOf(487,"Origin").form'),'Origin');
     assert.equal(json('catchOf(720,"Unbound").form'),'Unbound');
     assert.equal(json('match(94,720,"Unbound").eligible'),false);
-    assert.equal(json('catchOf(670,"Mega").status'),'unknown');
-    assert.equal(json('GetCatchXLMatch(boost(384),catchOf(670,"Mega"),4,true).eligible'),null);
     assert.equal(json('GetRaidCatchEncounter({id:9,form:"Mega",types:["Water"]},[]).status'),'unknown');
     assert.equal(json('catchOf(890,"Eternamax").status'),'none');
 });

@@ -12,7 +12,7 @@ let jb_names, jb_pkm, jb_max_id, jb_fm, jb_cm, jb_spec, jb_unpatch;
 let jb_source_pkm, jb_source_spec, jb_source_cm, jb_audit_manifest, jb_plus_predictions;
 let jb_catch_profiles;
 let jb_future_moves = [];
-const CATCH_XL_URL = 'data/catch-xl-profiles.json?v=ebb12b28669b';
+const CATCH_XL_URL = 'data/catch-xl-profiles.json?v=049a1a53f754';
 const PLUS_PREDICTIONS_URL = 'data/plus-move-projections.json?v=59fb4189882d';
 const AUDIT_MANIFEST_URL = 'data/audit-overrides.json?v=167a805640b0';
 

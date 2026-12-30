@@ -88,22 +88,6 @@
             "sources": []
         },
         {
-            "id": 670,
-            "form": "Mega",
-            "targetForm": null,
-            "status": "unknown",
-            "note": "The encounter form for a hypothetical Mega Floette raid needs verification.",
-            "sources": []
-        },
-        {
-            "id": 718,
-            "form": "Mega",
-            "targetForm": null,
-            "status": "unknown",
-            "note": "The encounter form for a hypothetical Mega Zygarde raid needs verification.",
-            "sources": []
-        },
-        {
             "id": 898,
             "forms": [
                 "Ice_rider",
