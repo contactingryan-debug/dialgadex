@@ -675,3 +675,15 @@ The calculation formulas and upstream data sources are unchanged.
   and keep mint text and the underline for counters at or above 95%.
 - Show an extra decimal place when rounding would suggest a counter
   reached 95% or tied the leader.
+
+## December 29, 2026 — Pokédex and raid party layout
+
+- Center the ranked weakness icons immediately above the six suggested
+  attackers on both pages. Reveal the icons and party together.
+- Share the party controls, strength highlights and XL markers. Keep the
+  Pokédex’s full ratings, movesets and filters available on demand and
+  through existing `#counters` links.
+- Reuse one ranking for the party, expanded grid and XL filter changes.
+- Keep both moves and the catch note inside the viewport at either end
+  of the ratings grid. Use the raid filter drawer’s keyboard and touch
+  behavior for the expanded list.

@@ -199,7 +199,8 @@
     #boss-list [role="tab"][aria-selected="true"] { outline:3px solid Highlight; outline-offset:-4px; }
     #boss-list [role="tab"][aria-selected="true"]:focus-visible { outline-style:double; }
     #boss-list .boss-icon .boss-category-icon::before,
-    #boss-list #boss-party .party-shadow::after {
+    #boss-list .raid-party .party-shadow::after,
+    #pokedex-page .raid-party .party-shadow::after {
         forced-color-adjust:none;
         background-color:ButtonText;
     }
@@ -323,7 +324,7 @@
     border-radius:1rem;
     box-shadow:0 .4rem 1.4rem var(--col-elevation);
 }
-.boss-preview-hover #boss-party li { height:50px; }
+.boss-preview-hover .raid-party li { height:50px; }
 .boss-preview-info { display:flex; align-items:center; gap:.75rem; }
 #boss-preview-art { flex:none; display:grid; place-items:center; width:58px; height:58px; }
 #boss-preview-art .boss-sprite { scale:1.4; }
@@ -354,19 +355,6 @@
 }
 #boss-preview-types { display:inline-flex; gap:3px; vertical-align:-.14em; }
 #boss-preview-types i { width:18px; height:18px; }
-#boss-weaknesses {
-    display:flex;
-    align-items:center;
-    flex-wrap:wrap;
-    gap:4px;
-    margin:.25rem 0 0;
-    font-size:.77rem;
-    color:var(--col-text-midkey);
-}
-/* Reveal the already ranked row in the same paint as the party, without resizing the card. */
-#boss-preview:has(#boss-party[aria-busy="true"]) #boss-weaknesses { visibility:hidden; }
-#boss-weaknesses .pokemon-type:first-child { margin-left:2px; }
-#boss-weaknesses i { width:14px; height:14px; }
 #boss-preview-close {
     display:grid;
     place-items:center;
@@ -414,21 +402,52 @@
     #boss-preview { padding-inline:.65rem; }
     .boss-preview-info { gap:.45rem; }
     #boss-preview-types i { width:16px; height:16px; }
-    #boss-weaknesses i { width:13px; height:13px; }
     #boss-view-counters svg { display:none; }
     #boss-jump-bar:not([hidden]) { gap:.35rem; padding-inline:.5rem; }
 }
 
-.boss-party-heading {
+/* One centered weakness row and six picks for the Pokédex and raid preview. */
+#dex-party-panel { max-width:440px; margin-inline:auto; }
+.party-weaknesses {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:5px;
+    margin:2px auto 8px;
+    font-size:.77rem;
+    line-height:1.4;
+    color:var(--col-text-midkey);
+}
+.party-weaknesses::before, .party-weaknesses::after {
+    content:"";
+    flex:1;
+    height:1px;
+    margin-inline:4px;
+    background:linear-gradient(to right, transparent, var(--col-outline));
+}
+.party-weaknesses::after { transform:rotate(180deg); }
+.party-weaknesses:empty { display:none; }
+.party-weaknesses .pokemon-type:first-child { margin-left:4px; }
+.party-weaknesses i { width:16px; height:16px; }
+#boss-weaknesses i { width:14px; height:14px; }
+@media (max-width:360px) {
+    .party-weaknesses { font-size:.72rem; gap:4px; }
+    .party-weaknesses i { width:15px; height:15px; }
+    #boss-weaknesses i { width:13px; height:13px; }
+}
+/* Keep the space while sorting, then reveal the icons and their party in one paint. */
+.party-weaknesses:has(+ [aria-busy="true"]) { visibility:hidden; }
+.party-footer {
     display:flex;
     flex-wrap:wrap;
     align-items:center;
-    justify-content:space-between;
+    justify-content:center;
     gap:0 .4rem;
-    margin-bottom:.2rem;
+    margin:.2rem 0;
     overflow-wrap:normal;
 }
-#boss-party-status {
+.party-status:empty { display:none; }
+.party-status {
     flex:1 0 min-content;
     margin:0;
     font-size:.78rem;
@@ -437,21 +456,20 @@
     text-align:left;
     text-wrap:balance;
 }
-#boss-party-status span {
+.party-status span {
     display:block;
     color:var(--col-text-midkey);
     font-variant-numeric:tabular-nums;
 }
-#boss-party-modes {
+.party-modes {
     display:flex;
-    margin-left:auto;
     align-items:center;
     gap:2px;
     font-size:.75rem;
     font-weight:600;
     color:var(--col-text-midkey);
 }
-#boss-party-modes label {
+.party-modes label {
     position:relative;
     isolation:isolate;
     display:flex;
@@ -460,8 +478,8 @@
     min-height:44px;
     padding-inline:.55rem;
 }
-#boss-party-modes img { margin:0; }
-#boss-party-modes input {
+.party-modes img { margin:0; }
+.party-modes input {
     position:absolute;
     inset:0;
     width:100%;
@@ -470,35 +488,36 @@
     opacity:0;
     cursor:pointer;
 }
-#boss-party-modes label::before {
+.party-modes label::before {
     content:"";
     position:absolute;
     inset:7px 0;
     border-radius:999px;
     z-index:-1;
 }
-#boss-party-modes label:hover::before { background:var(--col-widget); }
-#boss-party-modes label:has(:checked) { color:var(--col-bg); }
-#boss-party-modes label:has(:checked)::before { background:var(--col-accent); }
-#boss-party-modes label:has(:focus-visible)::before { outline:2px solid var(--col-text); outline-offset:2px; }
+.party-modes label:hover::before { background:var(--col-widget); }
+.party-modes label:has(:checked) { color:var(--col-bg); }
+.party-modes label:has(:checked)::before { background:var(--col-accent); }
+.party-modes label:has(:focus-visible)::before { outline:2px solid var(--col-text); outline-offset:2px; }
 @media (max-width:380px) {
-    #boss-party-modes { font-size:.69rem; }
-    #boss-party-modes label { gap:3px; padding-inline:.35rem; }
+    .party-modes { font-size:.69rem; }
+    .party-modes label { gap:3px; padding-inline:.35rem; }
 }
 @media (forced-colors:active) {
-    #boss-party-modes label:has(:checked)::before { border:2px solid Highlight; }
+    .party-modes label:has(:checked)::before { border:2px solid Highlight; }
 }
-#boss-party {
+.raid-party {
     --party-mint:#086450;
     --party-stripe:#138369;
     display:grid;
     grid-template-columns:repeat(3,minmax(0,1fr));
     gap:clamp(3px,1.3vw,8px);
-    margin:0 0 .75rem;
+    margin:0;
     padding:0;
     list-style:none;
 }
-#boss-party li {
+.raid-party:empty { display:none; }
+.raid-party li {
     position:relative;
     isolation:isolate;
     container:party-slot / inline-size;
@@ -509,7 +528,7 @@
     background:color-mix(in srgb,var(--col-text) 5%,transparent);
     box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--col-text) 10%,transparent);
 }
-#boss-party li:not(.party-mega)::before {
+.raid-party li:not(.party-mega)::before {
     content:"";
     translate:7px 0;
     width:min(82%,44px);
@@ -521,13 +540,13 @@
         linear-gradient(currentColor 44%,transparent 45% 55%,currentColor 56%);
     mask:radial-gradient(circle,black 11%,transparent 12% 18%,black 19%);
 }
-#boss-party .pokemon-icon { translate:7px 0; scale:1.25; }
-#boss-party .party-strong,
-#boss-party .party-mega { overflow:hidden; }
+.raid-party .pokemon-icon { translate:7px 0; scale:1.25; }
+.raid-party .party-strong,
+.raid-party .party-mega { overflow:hidden; }
 
 /* Damage and Mega status are independent. A Mega can finish above 100% or below 95%. */
-.darkmode #boss-party, #boss-party .party-mega { --party-mint:#8affd2; --party-stripe:#6effc7; }
-#boss-party .party-strong::after {
+.darkmode .raid-party, .raid-party .party-mega { --party-mint:#8affd2; --party-stripe:#6effc7; }
+.raid-party .party-strong::after {
     content:"";
     position:absolute;
     inset:auto 0 0;
@@ -536,33 +555,33 @@
     box-shadow:0 0 6px var(--party-stripe);
     z-index:-1;
 }
-#boss-party .strength-mark {
+.raid-party .strength-mark {
     position:absolute;
     top:5px;
     left:5px;
     font:bold clamp(10px,9.8cqw,12px)/1.15 Arial,sans-serif;
     font-variant-numeric:tabular-nums;
 }
-#boss-party .party-strong .strength-mark {
+.raid-party .party-strong .strength-mark {
     color:var(--party-mint);
     text-shadow:0 0 4px color-mix(in srgb,var(--party-stripe) 45%,transparent);
 }
 /* Keep normal dark text legible over the dark Mega aura in light mode. */
-.lightmode #boss-party .party-mega:not(.party-strong) .strength-mark {
+.lightmode .raid-party .party-mega:not(.party-strong) .strength-mark {
     border-radius:3px;
     background:var(--col-widget-back);
     box-shadow:0 0 0 1.5px var(--col-widget-back);
 }
 
 /* A static blue and pink aura replaces the Poké Ball behind the Mega. */
-#boss-party .party-mega {
+.raid-party .party-mega {
     background:
         radial-gradient(ellipse 34% 8% at 51% 86%,white,#ff98f0a8 25%,#df44df8a 51%,transparent 77%),
         radial-gradient(ellipse 44% 52% at 51% 88%,#ff95ff,#eb43f658 49%,transparent 88%),
         radial-gradient(ellipse 44% 104% at 52% 15%,#2065ab,#375ae251 48%,transparent 72%),#281940;
     box-shadow:inset 0 0 0 1.5px #bd93ff;
 }
-#boss-party .party-mega::before {
+.raid-party .party-mega::before {
     content:"";
     position:absolute;
     inset:0;
@@ -574,8 +593,8 @@
     mask-image:linear-gradient(transparent,black 26% 64%,transparent 89%);
     z-index:-2;
 }
-#boss-party .party-mega button::before,
-#boss-party .mega-mark::before {
+.raid-party .party-mega button::before,
+.raid-party .mega-mark::before {
     content:"";
     position:absolute;
     width:48%;
@@ -591,12 +610,12 @@
     box-shadow:0 -2px 5px #34abffa1, 0 0 3px #fd40ff80, inset 0 1px 2px #fff7;
     z-index:-1;
 }
-#boss-party .mega-mark {
+.raid-party .mega-mark {
     position:absolute;
     inset:0;
     pointer-events:none;
 }
-#boss-party .mega-mark::before {
+.raid-party .mega-mark::before {
     top:55%;
     left:20%;
     width:40%;
@@ -604,7 +623,7 @@
     transform:rotate(20deg);
     box-shadow:0 -1px 4px #e640ff, 0 -1px 2px #fbabfa;
 }
-#boss-party .mega-mark::after {
+.raid-party .mega-mark::after {
     content:"";
     position:absolute;
     left:5px;
@@ -615,10 +634,10 @@
     background:url(../imgs/mega.png) center / contain no-repeat;
     box-shadow:0 0 0 .75px #fff9;
 }
-#boss-party .party-mega .pokemon-icon {
+.raid-party .party-mega .pokemon-icon {
     filter:drop-shadow(0 0 1px white) drop-shadow(0 0 5px #7d78ffba);
 }
-#boss-party .party-xl {
+.raid-party .party-xl {
     pointer-events:none;
     position:absolute;
     bottom:5px;
@@ -632,17 +651,17 @@
     overflow-wrap:normal;
 }
 @container party-slot (max-width:115px) {
-    #boss-party .pokemon-icon { translate:5px 1px; scale:1.16; }
-    #boss-party .strength-mark { top:4px; left:4px; letter-spacing:-.03em; }
-    #boss-party .party-xl { right:3px; width:18px; }
+    .raid-party .pokemon-icon { translate:5px 1px; scale:1.16; }
+    .raid-party .strength-mark { top:4px; left:4px; letter-spacing:-.03em; }
+    .raid-party .party-xl { right:3px; width:18px; }
 }
 @container party-slot (max-width:100px) {
-    #boss-party .party-mega .pokemon-icon { translate:5px 2px; scale:1; }
+    .raid-party .party-mega .pokemon-icon { translate:5px 2px; scale:1; }
 }
 @container party-slot (max-width:94px) {
-    #boss-party .party-mega .pokemon-icon { translate:4px 2px; scale:.94; }
+    .raid-party .party-mega .pokemon-icon { translate:4px 2px; scale:.94; }
 }
-#boss-party button {
+.raid-party button {
     position:absolute;
     inset:0;
     display:grid;
@@ -654,11 +673,11 @@
     border-radius:inherit;
     -webkit-tap-highlight-color:transparent;
 }
-#boss-party button:is(:focus-visible,[aria-pressed="true"]) {
+.raid-party button:is(:focus-visible,[aria-pressed="true"]) {
     outline:2px solid var(--col-accent);
     outline-offset:-2px;
 }
-#boss-party .party-shadow::after {
+.raid-party .party-shadow::after {
     content:"";
     position:absolute;
     left:4px;
@@ -668,19 +687,19 @@
     background:var(--col-shadow);
     mask:url(../imgs/flame.svg) center / contain no-repeat;
 }
-#boss-party .party-name, .icon-sheet-unavailable #boss-party .pokemon-icon { display:none; }
-.icon-sheet-unavailable #boss-party li { height:74px; }
-.icon-sheet-unavailable #boss-party .party-name {
+.raid-party .party-name, .icon-sheet-unavailable .raid-party .pokemon-icon { display:none; }
+.icon-sheet-unavailable .raid-party li { height:74px; }
+.icon-sheet-unavailable .raid-party .party-name {
     display:block;
     padding:0 4px;
     font:600 11px/1.1 system-ui,sans-serif;
     text-wrap:balance;
 }
-.icon-sheet-unavailable #boss-party .party-mega .party-name {
+.icon-sheet-unavailable .raid-party .party-mega .party-name {
     color:white;
     text-shadow:0 1px 3px #190f1d;
 }
 @media (forced-colors:active) {
-    #boss-party .mega-mark, #boss-party .party-shadow::after,
-    #boss-party .party-strong::after { forced-color-adjust:none; }
+    .raid-party .mega-mark, .raid-party .party-shadow::after,
+    .raid-party .party-strong::after { forced-color-adjust:none; }
 }

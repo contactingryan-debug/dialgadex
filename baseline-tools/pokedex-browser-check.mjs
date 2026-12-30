@@ -21,7 +21,9 @@ try {
     assert.equal(await page.locator('#additional-containers .container-selected + a').getAttribute('href'), '?p=398&f=Mega');
     assert.equal(await page.locator('#pokedex-details + #pokedex-navigation #main-container .pokemon-name')
         .getAttribute('href'), '?p=398&f=Normal');
-    assert.deepEqual(await page.locator('#pokedex-details .card-title').allTextContents(), ['Raid Counters', 'Best Against']);
+    assert.deepEqual(await page.locator('#pokedex-details .card-title').allTextContents(), ['Best Against']);
+    assert.equal(await page.locator('#counters-details').evaluate(el => el.open), true,
+        'A direct #counters link also opens movesets and filters.');
     assert.equal(await page.locator('#pokedex-page .footnotes, #pokemon-data-details').count(), 0);
     assert.equal(await page.evaluate(() => GetRaidLeaderboardIncludeMegas()), false);
     async function compare(mega) {
@@ -90,11 +92,31 @@ try {
     await compare(false);
     assert.equal(await page.locator('#main-container .container-selected').count(), 1);
     assert.equal(await page.locator('#pokedex h1').innerText(), 'Mewtwo');
+    await page.locator('#counters-details > summary').click();
+    await page.locator('#counters-grid .counter-ratings').first().waitFor();
     for (const selector of ['#counters-grid', '#additional-containers']) {
         const grid = page.locator(selector).first();
         assert(await grid.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
         const first = grid.locator(':scope > *').first();
         assert(Math.abs((await first.boundingBox()).width / (await grid.boundingBox()).width - .25) < .01);
+    }
+    const filters = page.locator('#counters-filter-drawer > summary');
+    await filters.press('Enter');
+    await page.locator('#counters-filters').waitFor();
+    await filters.press('Escape');
+    assert.equal(await page.locator('#counters-filters').isVisible(), false);
+    const cells = page.locator('#counters-grid > div');
+    for (const index of [0, 3]) {
+        const rating = cells.nth(index).locator('.counters-rat-row').first();
+        await rating.hover();
+        const popup = page.locator('#counters-popup');
+        await popup.waitFor();
+        assert(await popup.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight
+                && el.scrollWidth <= el.clientWidth + 1 && el.querySelectorAll('.counter-types .type-text').length === 2;
+        }), 'Keep both moves and the catch note on screen at either edge of the grid.');
+        await page.mouse.move(1, 1);
     }
     assert.equal(await page.locator('#containers-father .img-container:visible').count(), 3);
     await page.evaluate(() => LoadPokedexAndUpdateURL(GetPokeDexMon(800, 'Dawn_wings')));
@@ -110,8 +132,34 @@ try {
     await page.locator('#move-edit[open]').waitFor({state:'hidden'});
     await page.evaluate(() => LoadPokedexAndUpdateURL(GetPokeDexMon(10, 'Normal')));
     await page.waitForFunction(() => current_pkm_obj.id === 10 && document.querySelector('#best-against').hidden
-        && document.querySelector('.counters-rat-row'));
+        && document.querySelector('#dex-party button'));
     assert.equal(await links.count(), 0);
+    // A late result for the same form must never replace a newer party or its weakness order.
+    const sync = await page.evaluate(async () => {
+        const search = GetStrongestVersus, pending = [];
+        const row = document.getElementById('dex-weaknesses');
+        const party = document.getElementById('dex-party');
+        const state = () => [party.ariaBusy, getComputedStyle(row).visibility, row.offsetHeight,
+            party.querySelectorAll('button').length, [...row.children].map(el => el.dataset.type)];
+        try {
+            GetStrongestVersus = () => new Promise(resolve => pending.push(resolve));
+            const older = LoadPokedexCounters(), newer = LoadPokedexCounters();
+            const loading = state();
+            pending[1]([{id:150, name:'Mewtwo', form:'Normal', rat:10, cm_type:'Rock'}]);
+            await newer;
+            const ready = state();
+            pending[0]([]);
+            await older;
+            return {loading, ready, late:state()};
+        } finally {
+            GetStrongestVersus = search;
+        }
+    });
+    assert(sync.loading[2] > 0);
+    assert.deepEqual(sync.loading.slice(0,4), ['true','hidden',sync.ready[2],0]);
+    assert.deepEqual(sync.ready.slice(0,4), ['false','visible',sync.ready[2],1]);
+    assert.equal(sync.ready[4][0], 'Rock');
+    assert.deepEqual(sync.late, sync.ready);
     assert.deepEqual(errors, []);
     console.log('Pokédex movesets, point groups, counter links, Shadow builds and empty results passed.');
 } finally { await browser.close(); }

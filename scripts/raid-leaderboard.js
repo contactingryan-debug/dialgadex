@@ -369,37 +369,42 @@ function ApplyPendingRaidUpdate(navigating = false) {
     ShowRaidResults();
 }
 
+function BindRaidFilterDrawer(id) {
+    const drawer = $('#' + id);
+    const trigger = drawer.children('summary');
+    // Match Type Rankings on hover while retaining touch and keyboard controls.
+    const hoverFilters = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
+    drawer.on('mouseenter', function() {
+        if (hoverFilters()) this.open = true;
+    }).on('mouseleave', function() {
+        if (hoverFilters()) this.open = false;
+    }).on('click', function(event) {
+        event.stopPropagation();
+        if (hoverFilters() && event.originalEvent?.detail && $(event.target).closest(trigger).length) {
+            event.preventDefault();
+            this.open = true;
+        }
+        $('.drawer-popup').not(drawer.children('.drawer-popup')).css('display', '');
+        $('.drawer-icon-focused').removeClass('drawer-icon-focused');
+    }).on('keydown', function(event) {
+        if (event.key === 'Escape') {
+            this.open = false;
+            trigger.trigger('focus');
+            event.preventDefault();
+        }
+    });
+    $(document).off('click.' + id).on('click.' + id, function(event) {
+        if (!drawer[0].contains(event.target)) drawer.prop('open', false);
+    });
+}
+
 function BindRaidLeaderboard() {
     LoadPokemonIconSheet();
     $(window).off('.raidTierLabels').on('scroll.raidTierLabels resize.raidTierLabels', QueueRaidLeaderboardTierLabels);
     raidLeaderboardTierObserver?.disconnect();
     raidLeaderboardTierObserver = new ResizeObserver(QueueRaidLeaderboardTierLabels);
     raidLeaderboardTierObserver.observe(document.getElementById('raid-list'));
-    // Match Type Rankings on hover while retaining touch and keyboard controls.
-    const hoverFilters = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
-    $('#raid-filter-drawer').on('mouseenter', function() {
-        if (hoverFilters()) this.open = true;
-    }).on('mouseleave', function() {
-        if (hoverFilters()) this.open = false;
-    }).on('click', function(event) {
-        event.stopPropagation();
-        if (hoverFilters() && event.originalEvent?.detail && $(event.target).closest('#raid-filter-trigger').length) {
-            event.preventDefault();
-            this.open = true;
-        }
-        $('.drawer-popup').not('#raid-filters').css('display', '');
-        $('.drawer-icon-focused').removeClass('drawer-icon-focused');
-    }).on('keydown', function(event) {
-        if (event.key === 'Escape') {
-            this.open = false;
-            $('#raid-filter-trigger').trigger('focus');
-            event.preventDefault();
-        }
-    });
-    $(document).off('click.raidSpeciesFilters').on('click.raidSpeciesFilters', function(event) {
-        if (!$(event.target).closest('#raid-filter-drawer').length)
-            $('#raid-filter-drawer').prop('open', false);
-    });
+    BindRaidFilterDrawer('raid-filter-drawer');
     $('#raid-unreleased').on('change', function() {
         SetIncludeUnreleased(this.checked);
         raidLeaderboardState.unreleased = this.checked;

@@ -15,10 +15,10 @@ let raidPreloadPending = false;
 const raidFileSettings = [false, true].map(unreleased => GetRaidLeaderboardSettings(false, unreleased));
 
 const pages = [
-    {id: 'pokedex-page', template_path: 'templates/pokedex.html?v=f0b9e852743f', binder: BindPokeDex},
+    {id: 'pokedex-page', template_path: 'templates/pokedex.html?v=e827a92ebf7f', binder: BindPokeDex},
     {id: 'strongest', template_path: 'templates/rankings.html?v=889850049abc', binder: BindRankings},
     {id: 'raid-leaderboard', template_path: 'templates/raid-leaderboard.html?v=708b6dd3f0c6', binder: BindRaidLeaderboard},
-    {id: 'boss-list', template_path: 'templates/boss-list.html?v=9c59015c8f80', binder: BindBossList},
+    {id: 'boss-list', template_path: 'templates/boss-list.html?v=131ad2f8a4d3', binder: BindBossList},
     {id: 'gbl', template_path: 'templates/gbl.html?v=51020ceaf5e7'},
     {id: 'data-audit', template_path: 'templates/data-audit.html?v=0f94bd0f83b1', binder: BindDataAudit},
     {id: 'move-data', template_path: 'templates/moves.html', binder: BindMoveData},
@@ -630,7 +630,8 @@ function InitializePokemonSearch() {
 function HasTouchScreen() {
     let has_touch_screen = false;
     if ("maxTouchPoints" in navigator) {
-        has_touch_screen = navigator.maxTouchPoints > 0;
+        // Some WebKit touch views report zero touch points but still use a coarse pointer.
+        has_touch_screen = navigator.maxTouchPoints > 0 || matchMedia("(pointer:coarse)").matches;
     } else if ("msMaxTouchPoints" in navigator) {
         has_touch_screen = navigator.msMaxTouchPoints > 0;
     } else {

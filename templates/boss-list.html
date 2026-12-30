@@ -19,32 +19,16 @@
                 <h2 id="boss-preview-name"></h2>
                 <div id="boss-preview-types" role="group"></div>
             </div>
-            <p id="boss-weaknesses"></p>
         </div>
         <button id="boss-preview-close" type="button">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
     </div>
-    <div class="boss-party-heading">
-        <p id="boss-party-status" role="status"></p>
-        <div id="boss-party-modes" role="radiogroup" aria-controls="boss-party">
-            <label>
-                <input type="radio" name="boss-party-mode" id="boss-current" checked>
-                <img src="imgs/mega.png" width="16" height="16" alt="Mega" data-i18n="terms.mega">
-                <span data-i18n="boss-list.level-four-now">Lv. 4 now</span>
-            </label>
-            <label>
-                <input type="radio" name="boss-party-mode" id="boss-unreleased">
-                <span aria-hidden="true">+</span>
-                <span data-i18n="boss-list.unreleased">Unreleased</span>
-            </label>
-        </div>
-    </div>
-    <ol id="boss-party"></ol>
+    <div id="boss-party-panel" class="party-panel"></div>
     <div class="boss-preview-actions">
         <a id="boss-view-dex">Pokédex</a>
         <a id="boss-view-counters">
-            <span data-i18n="boss-list.counters">View counters</span>
+            <span data-i18n="dex.counters.details">Movesets &amp; filters</span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
         </a>
     </div>

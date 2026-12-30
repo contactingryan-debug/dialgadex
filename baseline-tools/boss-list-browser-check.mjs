@@ -328,6 +328,22 @@ try {
             });
         }), 'Keep weakness icons smaller than the boss types and inside the preview.');
     }
+    async function partySnapshot(card) {
+        await card.locator('.raid-party[aria-busy="false"] button').first().waitFor();
+        return card.locator('.party-panel').evaluate(panel => {
+            const row = panel.querySelector('.party-weaknesses');
+            const box = row.getBoundingClientRect();
+            const tiles = panel.querySelector('.raid-party').getBoundingClientRect();
+            if (tiles.top < box.bottom || tiles.top - box.bottom > 12
+                || Math.abs(box.left - tiles.left) > 1 || Math.abs(box.right - tiles.right) > 1)
+                throw new Error('Center weaknesses across the full party, directly above the tiles.');
+            return {
+                weaknesses:[...row.children].map(tag => tag.dataset.type),
+                counters:[...panel.querySelectorAll('button')].map(button =>
+                    [button.getAttribute('aria-label'), button.parentElement.className]),
+            };
+        });
+    }
     async function checkPartyGrid(card, expectXL = true) {
         const buttons = card.locator('#boss-party[aria-busy="false"] button');
         await buttons.first().waitFor();
@@ -1029,23 +1045,44 @@ try {
     assert.match(await preview.locator('h2').innerText(),/Mewtwo Y/);
     assert.equal(await preview.locator('#boss-preview-art img').count(),1);
     await checkBossTypes(preview, ['Psíquico']);
+    const raidParty = await partySnapshot(preview);
     await preview.locator('#boss-view-counters').tap();
     await touch.waitForFunction(()=>document.activeElement.id==='counters',null,{timeout:60000});
     const counterURL=new URL(touch.url());
     assert.equal(counterURL.hash,'#counters');
-    assert(await touch.evaluate(()=>GetIncludeUnreleased()), 'View counters must keep the preview’s Unreleased setting.');
+    assert(await touch.evaluate(()=>GetIncludeUnreleased()), 'Movesets and filters must keep the preview’s Unreleased setting.');
     assert.equal(counterURL.searchParams.get('lang'),'es');
     assert.equal(counterURL.searchParams.get('f'),'MegaY');
     assert.equal(counterURL.searchParams.get('p'),'150');
+    assert.deepEqual(await partySnapshot(touch.locator('#counters')), raidParty,
+        'Keep the same ordered weaknesses, six picks, damage and XL markers in the Pokédex.');
+    assert(await touch.locator('#dex-unreleased').isChecked());
+    assert(await touch.locator('#counters-details').evaluate(section => section.open));
     const countersTop=(await touch.locator('#counters').boundingBox()).y;
     const selectedForm=await touch.locator('#pokedex .img-container').boundingBox();
     assert(selectedForm.y>=64 && selectedForm.y+selectedForm.height<=countersTop && countersTop<300,
         'Show the selected form above the focused counters when arriving from Raid Bosses.');
+    await touch.locator('#counters-grid .counters-rat-row').first().tap();
+    const movesPopup = touch.locator('#counters-popup');
+    await movesPopup.waitFor();
+    assert(await movesPopup.evaluate(el => el.getBoundingClientRect().left >= 0
+        && el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth + 1));
     await touch.goBack();
     await selected('super-mega',touch);
     await preview.waitFor();
     await previewFits(y);
     assert(await preview.locator('#boss-unreleased').isChecked());
+    await preview.locator('#boss-view-dex').tap();
+    await touch.locator('#dex-party button').first().waitFor();
+    assert.equal(await touch.locator('#counters-details').evaluate(section => section.open), false,
+        'The Pokédex action should open the compact view even for the same form.');
+    await touch.locator('#dex-current').tap();
+    await touch.locator('#dex-party[aria-busy="false"] button').first().waitFor();
+    assert(!await touch.evaluate(()=>GetIncludeUnreleased()));
+    await touch.locator('#dex-unreleased').tap();
+    assert.deepEqual(await partySnapshot(touch.locator('#counters')), raidParty);
+    await touch.goBack();
+    await preview.waitFor();
     await preview.locator('#boss-current').tap();
     await checkPartyGrid(preview);
     await touch.keyboard.press('Escape');
@@ -1055,8 +1092,6 @@ try {
     await preview.waitFor();
     const party = preview.locator('#boss-party[aria-busy="false"]');
     await checkPartyGrid(preview);
-    await touch.keyboard.press('Tab');
-    assert.equal(await touch.evaluate(()=>document.activeElement.id),'boss-current');
     for (let i=0; i<6; i++) {
         await touch.keyboard.press('Tab');
         assert(await party.locator('button').nth(i).evaluate(el=>document.activeElement===el));
@@ -1064,6 +1099,8 @@ try {
     await touch.keyboard.press('Enter');
     assert.equal((await preview.locator('#boss-party-status').innerText()).replace('\n',' · '),
         await party.locator('button').last().getAttribute('aria-label'));
+    await touch.keyboard.press('Tab');
+    assert.equal(await touch.evaluate(()=>document.activeElement.id),'boss-current');
     await touch.keyboard.press('Tab');
     assert.equal(await touch.evaluate(()=>document.activeElement.id),'boss-view-dex');
     await touch.keyboard.press('Tab');

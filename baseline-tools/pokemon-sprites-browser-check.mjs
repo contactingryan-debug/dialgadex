@@ -49,6 +49,13 @@ try {
     assert.equal(await selected.locator('.shiny-marker').count(), 1);
     await selected.press('Enter');
     await art('/black-white/animated/10034.gif');
+    const dexParty = page.locator('#dex-party');
+    assert.equal(await dexParty.count(), 1, 'Put a compact party below the Pokédex profile.');
+    await dexParty.locator('button').first().waitFor();
+    assert.equal(await dexParty.locator('button').count(), 6);
+    assert.equal(await page.locator('#counters-details').evaluate(el => el.open), false);
+    assert.equal(await page.locator('#counters-grid .counter-art').count(), 0, 'Defer full-size art until requested.');
+    await page.locator('#counters-details > summary').press('Enter');
     await page.locator('.counter-art .pokemon-sprite').first().waitFor({timeout:120000});
     await page.locator('.counter-art .loading').first().waitFor({state:'detached'});
     assert(await page.locator('#counters-grid > div').evaluateAll(cells => cells.every(cell => {

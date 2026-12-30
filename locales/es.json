@@ -116,6 +116,7 @@
             "2w-tooltip": "Multiplicador de Daño x2.56"
         },
         "counters": {
+            "details": "Movimientos y filtros",
             "best-against": "Mejor contra",
             "loading": "Cargando contrarios…",
             "title": "Contrarios",

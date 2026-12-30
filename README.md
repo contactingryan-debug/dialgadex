@@ -132,14 +132,16 @@ Search, lists and raid grids keep compact, static icons.
 
 Pokédex profiles pair a [Pokémon GO type icon](https://github.com/PokeMiners/pogo_assets/tree/db10df75d6f6f92018d9786af0aecc238fecc4ef/Images/Types)
 with each localized type name in a tinted badge. Raid previews put just the
-icons beside the boss name. The smaller “Weak to” icons appear with the
-counters. Both rows provide localized names on hover and to screen readers.
+icons beside the boss name. In both views, the smaller “Weak to” icons
+appear in a centered row directly above the six suggested attackers.
+Both rows provide localized names on hover and to screen readers.
 Both views use the selected form's battle types. If the images cannot load
 from GitHub or jsDelivr, colored markers keep their place.
 
-The preview uses the full counter list to order weaknesses. For each type,
-it finds the highest-ranked regular or Shadow attacker with a charged move
-of that type. Mega, Primal and Ultra forms do not influence the order.
+Both views reveal weaknesses and attackers together using a single ranking.
+The strongest regular or Shadow attacker with a matching charged move
+determines each weakness’s position. Mega, Primal and Ultra forms do not
+influence the order.
 Weaknesses without a matching counter follow in type-effectiveness order.
 If the calculation fails, all weaknesses appear in type-effectiveness order.
 
@@ -248,7 +250,8 @@ the same sprite sizes at a given screen width, with four columns on phones
 and six on wider screens. On phones, a picker appears as you scroll.
 Hover over a boss to see its form, battle types, weaknesses, suggested counters and catch
 XL booster. Move into the preview to inspect a party member, open the
-Pokédex or jump to Raid Counters. Clicking the sprite opens its Pokémon page.
+Pokédex or choose **Movesets & filters** for the full list. Clicking the
+sprite opens its Pokémon page.
 With a keyboard, focus a sprite for its name, press Space to explore the
 preview or Enter to follow the link. Escape closes the preview.
 On touch, tap a sprite to open the preview, another to compare forms, or the
@@ -261,13 +264,14 @@ future release. Incomplete learnsets and Max Battle-only forms remain excluded.
 The roster includes both release states independently of the leaderboard's
 Unreleased toggle.
 
-The preview shows six counters in two rows of three, strongest first.
+Both the raid preview and Pokédex show six counters in two rows of three,
+strongest first.
 **Lv. 4 now** includes one Mega with Level 4 released if its Candy XL boost
 matches the Pokémon you catch. The best matching Mega takes its place in
 damage order. Without a confirmed match, the sixth slot goes to another
 ordinary or Shadow counter. **+ Unreleased** includes future counters and
 assumes all Megas eventually unlock Level 4. It shares the Unreleased
-setting with Raid Counters. The link `?bosses&unreleased` opens this mode.
+setting with the Pokédex. The link `?bosses&unreleased` opens this mode.
 
 A glow and Mega symbol identify the XL booster. **XL (P)** means the
 boost is projected. All six counters show their damage as a percentage of
@@ -275,6 +279,12 @@ the best non-Mega rating, including Shadows in the reference pool. A Mega
 can exceed 100%. Counters at 95% or higher get a mint percentage and an
 underline. Lower percentages use the regular text color. The cutoff uses
 the unrounded rating. Select any counter to see its name and percentage.
+
+On a Pokémon’s page, **Movesets & filters** expands the full ratings grid,
+catch details and XL controls. Links ending in `#counters` open this section
+automatically. You can open the grid and change both XL filters without
+recalculating the ranking or losing your selection. Full-size counter sprites load
+only when the section opens.
 
 Enamorus (Incarnate), Regidrago, and Regieleki use their later five-star raid
 profile (15,000 HP). Narrow, sourced corrections replace stale Elite tags;

@@ -116,6 +116,7 @@
             "2w-tooltip": "Multiplicateur de dégâts x2.56"
         },
         "counters": {
+            "details": "Capacités et filtres",
             "best-against": "Efficace contre",
             "loading": "Chargement des contres…",
             "title": "Meilleurs Contres",

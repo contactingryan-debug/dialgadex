@@ -18,11 +18,11 @@
     <link rel="stylesheet" href="styles/togglebutton.css?v=7898a2862d65">
     <link rel="stylesheet" href="styles/tooltips.css">
     <link rel="stylesheet" href="styles/autocomplete.css?v=90c2b7c182c5">
-    <link rel="stylesheet" href="styles/style.css?v=109cb8bf7c94">
+    <link rel="stylesheet" href="styles/style.css?v=bd92b00fd503">
     <link rel="stylesheet" href="styles/mobile.css?v=f800f7a6aaf9" media="screen and (max-width:900px)">
     <link rel="stylesheet" href="styles/raid-leaderboard.css?v=eaf2d80be7c6">
     <link rel="stylesheet" href="styles/data-audit.css?v=3e8d06ca41a1">
-    <link rel="stylesheet" href="styles/boss-list.css?v=dfaa5cf30ee2">
+    <link rel="stylesheet" href="styles/boss-list.css?v=ec979f6225a5">
     <link rel="stylesheet" href="styles/gbl.css?v=9f0aa8c5f375">
 
     <link rel="preload" href="locales/en.json?v=bc0f4d0aa293" as="fetch" crossorigin />
@@ -33,7 +33,7 @@
     <script src="lib/jenks.js"></script>
     
     <script src="scripts/dataload.js?v=0877c27b3ce1"></script>
-    <script src="scripts/translation.js?v=402911876ab3"></script>
+    <script src="scripts/translation.js?v=a64db20ad99f"></script>
     <script src="scripts/settings.js?v=63f6908f18cb"></script>
     <script src="scripts/pokemon_enums.js?v=8fe935c402ff"></script>
     <script src="scripts/pokemon-sprites.js?v=0f499a155693"></script>
@@ -44,13 +44,13 @@
     <script src="scripts/dialogs.js?v=5c0cc2bbd30e"></script>
     <script src="scripts/calc.js?v=82d416bf7549"></script>
     <script src="scripts/rankings.js?v=5b6d314af940"></script>
-    <script src="scripts/pokedex.js?v=6695e38eff53"></script>
+    <script src="scripts/pokedex.js?v=466286fd524f"></script>
     <script src="scripts/moves.js?v=72b2ea3f464d"></script>
     <script src="scripts/raid-points.js?v=a69282e065ef"></script>
     <script src="scripts/data-audit.js?v=0ca45ce5a8a0"></script>
-    <script src="scripts/raid-leaderboard.js?v=55f1147d3bc5"></script>
-    <script src="scripts/boss-list.js?v=a2b987ca140d"></script>
-    <script src="index.js?v=5b022c775094"></script>
+    <script src="scripts/raid-leaderboard.js?v=879ec06f574c"></script>
+    <script src="scripts/boss-list.js?v=fb8180356a94"></script>
+    <script src="index.js?v=e6d7f248a52e"></script>
     
     <script src="components/type-selector.js?v=9ea0ae6e6f65"></script>
 </head>
@@ -555,6 +555,26 @@
     <div id=type-matrix class="page"></div>
     <div id=about class="page"></div>
     <div id=faq class="page"></div>
+
+    <template id="raid-party-template">
+        <p class="party-weaknesses" aria-live="polite"></p>
+        <ol class="raid-party"></ol>
+        <div class="party-footer">
+            <p class="party-status" role="status"></p>
+            <div class="party-modes" role="radiogroup">
+                <label>
+                    <input type="radio" value="current" checked>
+                    <img src="imgs/mega.png" width="16" height="16" alt="Mega" data-i18n="terms.mega">
+                    <span data-i18n="boss-list.level-four-now">Lv. 4 now</span>
+                </label>
+                <label>
+                    <input type="radio" value="unreleased">
+                    <span aria-hidden="true">+</span>
+                    <span data-i18n="boss-list.unreleased">Unreleased</span>
+                </label>
+            </div>
+        </div>
+    </template>
 
     <!-- footer -->
     <div id=footer>

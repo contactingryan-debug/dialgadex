@@ -78,6 +78,9 @@ try {
     // Mewtwo has both strong and weak compatible Megas. Capture the full native
     // result so XL-only percentages can be checked against the unfiltered pool.
     await page.evaluate(()=>{
+        const search=GetStrongestVersus;
+        window.counterSearches=0;
+        GetStrongestVersus=(...args)=>{ window.counterSearches++; return search(...args); };
         const render=ProcessAndSetCountersFromArray;
         window.counterRenders=0;
         ProcessAndSetCountersFromArray=function(counters,...args){
@@ -87,6 +90,8 @@ try {
         SetXLStrongThreshold(100);
         LoadPokedexAndUpdateURL(GetPokeDexMon(150,'Normal'));
     });
+    await page.locator('#dex-party button').first().click();
+    await page.locator('#counters-details > summary').click();
     await page.waitForFunction(()=>window.counterRenders>0&&!document.querySelector('#counters-loading'),null,{timeout:120000});
     assert.equal(await page.locator('#counters-xl-threshold').count(),0);
     assert.match(await page.locator('.counters-xl-controls').innerText(),/XL boosting options only/);
@@ -138,6 +143,9 @@ try {
     const bothFilters=await checkXLCounters();
     await setCounterFilter('#counters-hide-non-xl',false);
     assert.deepEqual(await checkXLCounters(),bothFilters,'XL-only must take precedence when both filters are selected.');
+    assert.equal(await page.evaluate(()=>window.counterSearches),1,
+        'Opening details and filtering XL options should reuse the original party ranking.');
+    assert.equal(await page.locator('#dex-party [aria-pressed="true"]').count(),1);
     // The leaderboard threshold has no effect here, and DPS remains the selected metric.
     const beforeDPS=await page.evaluate(()=>{const n=window.counterRenders;SetMetric('DPS');return n;});
     await page.waitForFunction(n=>window.counterRenders>n&&!document.querySelector('#counters-loading'),beforeDPS,{timeout:120000});

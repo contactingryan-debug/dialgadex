@@ -116,6 +116,7 @@
             "2w-tooltip": "Damage Multiplier x2.56"
         },
         "counters": {
+            "details": "Movesets & filters",
             "best-against": "Best Against",
             "loading": "Loading counters…",
             "title": "Raid Counters",

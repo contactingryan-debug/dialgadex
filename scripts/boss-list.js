@@ -263,35 +263,53 @@ function OrderBossWeaknesses(types, counters) {
     return [...ordered, ...remaining];
 }
 
-let bossPartyTimer;
-function ShowBossParty(boss) {
-    clearTimeout(bossPartyTimer);
-    $(GetIncludeUnreleased() ? '#boss-unreleased' : '#boss-current').prop('checked', true);
-    const row = $('#boss-party').empty().attr('aria-busy', 'true');
-    const status = $('#boss-party-status').text(GetTranslation('dex.counters.loading', 'Loading counters…'));
-    const slots = Array.from({length:6}, () => $('<li></li>').appendTo(row));
+// Each page owns its controls. The template, party selection and rendering are shared.
+function BindRaidParty(prefix) {
+    const panel = $('#' + prefix + '-party-panel');
+    panel.append(document.getElementById('raid-party-template').content.cloneNode(true));
+    panel.find('.party-weaknesses').attr('id', prefix + '-weaknesses');
+    panel.find('.raid-party').attr('id', prefix + '-party');
+    panel.find('.party-status').attr('id', prefix + '-party-status');
+    panel.find('.party-modes').attr({id:prefix + '-party-modes', 'aria-controls':prefix + '-party'});
+    panel.find('input').each(function() {
+        this.id = prefix + '-' + this.value;
+        this.name = prefix + '-party-mode';
+    });
+    TranslateElement(panel);
+}
 
-    // Reserve the space and start the icon downloads during the existing delay.
+// Reserve the final layout and start loading all icons before the ranking finishes.
+function PrepareRaidParty(prefix, boss, onResize) {
+    const label = GetTranslation('strongest.counters', 'Counters');
+    const modes = $('#' + prefix + '-party-modes').attr({'aria-label':label, title:BossListText('party-help')});
+    modes.find(GetIncludeUnreleased() ? '[value=unreleased]' : '[value=current]').prop('checked', true);
+    const row = $('#' + prefix + '-party').empty().attr({'aria-busy':'true', 'aria-label':label,
+        'aria-description':BossListText('strength-help'), title:BossListText('strength-help')});
+    const status = $('#' + prefix + '-party-status').empty();
+    const slots = Array.from({length:6}, () => $('<li></li>').appendTo(row));
+    LoadPokemonIconSheet();
     const weak = [...GetTypesEffectivenessAgainstTypes(boss.types)]
         .filter(([, multiplier]) => multiplier > 1.01)
         .sort((a, b) => b[1] - a[1])
         .map(([type]) => type);
-    const weaknesses = $('#boss-weaknesses').text(weak.length ? BossListText('weak', {types:''}).trim() : '');
+    const weaknesses = $('#' + prefix + '-weaknesses').text(weak.length ? BossListText('weak', {types:''}).trim() : '');
     const icons = new Map(weak.map(type => [type, BuildPokemonTypeBadge(type, {iconOnly:true})[0]]));
     weaknesses.append(...icons.values());
 
-    // A fresh set of slots also distinguishes reopening the very same boss.
-    bossPartyTimer = setTimeout(async () => {
+    // A detached slot means a later selection replaced this request, even for the same form.
+    return function show(counters, roster, unreleased) {
+        if (!slots[0][0].isConnected) return;
         try {
-            const search = {...GetSearchParms('Any', false), real_damage:true, mega:true};
-            const counters = await GetStrongestVersus(GetEnemyParams(boss), search);
-            if (!slots[0][0].isConnected) return;
+            if (!counters?.length) {
+                row.empty();
+                status.text(BossListText('party-error'));
+                return;
+            }
             const order = OrderBossWeaknesses(weak, counters);
             weaknesses.append(...order.map(type => icons.get(type)));
-            const roster = GetCalculationPokemon(search.unreleased);
-            const party = SelectBossParty(counters, roster, boss, settings_supermega_level, search.unreleased);
-            status.text(party.some(IsMegaPrimalUltraForm) ? GetTranslation('strongest.counters', 'Counters')
-                : GetRaidCatchEncounter(boss, roster).status === 'unknown' ? XLText('unknown') : BossListText('no-xl'));
+            const party = SelectBossParty(counters, roster, boss, settings_supermega_level, unreleased);
+            if (!party.some(IsMegaPrimalUltraForm))
+                status.text(GetRaidCatchEncounter(boss, roster).status === 'unknown' ? XLText('unknown') : BossListText('no-xl'));
             party.forEach((counter, i) => {
                 const xl = IsMegaPrimalUltraForm(counter);
                 const badge = counter.projected ? 'XL (P)' : 'XL';
@@ -313,17 +331,28 @@ function ShowBossParty(boss) {
                     button.attr('aria-pressed', 'true');
                     status.text(name);
                     if (detail) status.append($('<span></span>').text(detail));
-                    FitBossPreview();
+                    onResize?.();
                 });
             });
-        } catch (error) {
-            if (slots[0][0].isConnected) status.text(BossListText('party-error'));
-            console.error(error);
         } finally {
-            if (slots[0][0].isConnected) {
-                row.attr('aria-busy', 'false');
-                FitBossPreview();
-            }
+            row.attr('aria-busy', 'false');
+            onResize?.();
+        }
+    };
+}
+
+let bossPartyTimer;
+function ShowBossParty(boss) {
+    clearTimeout(bossPartyTimer);
+    const show = PrepareRaidParty('boss', boss, FitBossPreview);
+    bossPartyTimer = setTimeout(async () => {
+        try {
+            const search = {...GetSearchParms('Any', false), real_damage:true, mega:true};
+            const counters = await GetStrongestVersus(GetEnemyParams(boss), search);
+            show(counters, GetCalculationPokemon(search.unreleased), search.unreleased);
+        } catch (error) {
+            show(null);
+            console.error(error);
         }
     }, 90);
 }
@@ -549,6 +578,7 @@ function SwitchBossTab(tab) {
 }
 
 function BindBossList() {
+    BindRaidParty('boss');
     $('#boss-jump').on('change', JumpToBossSection);
     $('#boss-preview-close').on('click', DismissBossPreview);
     $('#boss-party-modes input').on('change', function() {
@@ -743,10 +773,6 @@ function SelectBossListTier() {
 
 function RenderBossList() {
     bossHoverOrigin = null;
-    const counters = GetTranslation('strongest.counters', 'Counters');
-    $('#boss-party-modes').attr({'aria-label':counters, title:BossListText('party-help')});
-    $('#boss-party').attr({'aria-label':counters, 'aria-description':BossListText('strength-help'),
-        title:BossListText('strength-help')});
     const tabs = $('#boss-tier-tabs').empty().attr('aria-label', BossListText('raid-tiers'));
     const container = $('#boss-list-groups').empty();
     const groups = GetBossListGroups();

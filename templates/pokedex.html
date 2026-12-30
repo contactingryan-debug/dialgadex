@@ -3,25 +3,32 @@
 <div id=pokedex-details>
     <div id=not-released class="center" data-i18n="dex.unreleased">Not found in the <b>Pokémon GO</b> files yet</div>
     <div id=released>
-        <div class="card" id="counters">
-            <div class="card-header">
-                <div class="card-title" data-i18n="dex.counters.title">Raid Counters</div>
-                <div class="drawer absolute-right v-middle">
-                    <img class="drawer-icon" src="imgs/filter.svg" alt="Funnel button to open filter and display options" />
-                    <div id=counters-filters class="drawer-popup"></div>
-                </div> 
-            </div>
-            <div class="card-body">
-                <div class=center id=counters-popup></div>
-                <div class="counters-xl-controls">
-                    <label><input id="counters-xl-only" type="checkbox"><span data-i18n="catch-xl.counter-only">XL boosting options only</span></label>
-                    <label><input id="counters-hide-non-xl" type="checkbox" checked><span data-i18n="catch-xl.counter-hide-non-xl">Hide non-XL Megas / Primals / Ultras</span></label>
+        <section id="counters">
+            <div id="dex-party-panel" class="party-panel"></div>
+            <details id="counters-details">
+                <summary><span data-i18n="dex.counters.details">Movesets &amp; filters</span></summary>
+                <div class="card">
+                    <div class="card-header">
+                        <p id="counters-catch-note"></p>
+                        <details id="counters-filter-drawer" class="drawer absolute-right v-middle">
+                            <summary aria-controls="counters-filters">
+                                <img class="drawer-icon" src="imgs/filter.svg" alt="Filters" data-i18n="filters.species.title">
+                            </summary>
+                            <div id="counters-filters" class="drawer-popup"></div>
+                        </details>
+                    </div>
+                    <div class="card-body">
+                        <div class="center" id="counters-popup"></div>
+                        <div class="counters-xl-controls">
+                            <label><input id="counters-xl-only" type="checkbox"><span data-i18n="catch-xl.counter-only">XL boosting options only</span></label>
+                            <label><input id="counters-hide-non-xl" type="checkbox" checked><span data-i18n="catch-xl.counter-hide-non-xl">Hide non-XL Megas / Primals / Ultras</span></label>
+                        </div>
+                        <p id="counters-xl-empty" hidden></p>
+                        <div id="counters-table"><div id="counters-grid"></div></div>
+                    </div>
                 </div>
-                <p id="counters-catch-note"></p>
-                <p id="counters-xl-empty" hidden></p>
-                <div id=counters-table><div id=counters-grid></div></div>
-            </div>
-        </div>
+            </details>
+        </section>
         <div class="card" id="best-against" hidden>
             <div class="card-header">
                 <div class="card-title" data-i18n="dex.counters.best-against">Best Against</div>
