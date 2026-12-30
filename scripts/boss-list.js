@@ -47,6 +47,10 @@ function BossListText(key, params = {}) {
     return FormatTranslation('boss-list.' + key, params);
 }
 
+function BossTierLabel(key) {
+    return BossListText(key === 'five-star' ? 'five-star-short' : key);
+}
+
 function BossListPokemonName(pokemon) {
     // Source shadow flags describe attacker availability, not a Shadow raid form.
     const name = RaidLeaderboardName({...pokemon, shadow:false}, true).addClass('boss-name');
@@ -326,7 +330,7 @@ function BuildBossJumpMenu(tier) {
     const label = BossListText(key);
     const bar = $('#boss-jump-bar').prop('hidden', true);
     bar.children('img').attr('src', $('#boss-tab-' + key + ' img').attr('src'));
-    bar.children('strong').text(BossListText(key === 'five-star' ? 'five-star-short' : key));
+    bar.children('strong').text(BossTierLabel(key));
     const menu = document.getElementById('boss-jump');
     menu.setAttribute('aria-label', BossListText('jump'));
     const tiers = document.createElement('optgroup');
@@ -602,7 +606,8 @@ function RenderBossList() {
         tabs.append($('<button type="button" class="boss-egg-tab" role="tab"></button>').attr({
             id: tabID, 'data-tier': tier.key, 'aria-controls': panelID, 'aria-label': tierName, title: tierName,
         }).append(
-            $('<img class="boss-egg" width="56" height="56" alt="">').attr('src', 'imgs/raids/' + tier.egg)));
+            $('<img class="boss-egg" width="28" height="28" alt="">').attr('src', 'imgs/raids/' + tier.egg),
+            $('<span class="boss-egg-label" aria-hidden="true"></span>').text(BossTierLabel(tier.key))));
         const section = $('<section class="boss-tier-group" role="tabpanel"></section>').attr({
             id: panelID, 'data-hp': tier.hp, 'data-category': tier.key, 'aria-labelledby': tabID,
         });

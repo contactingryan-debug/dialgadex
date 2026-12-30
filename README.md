@@ -201,8 +201,10 @@ defining a fixed performance or investment threshold.
 Calculation notes appear below the list. The species funnel opens and closes
 on hover, matching Type Rankings, and retains touch and keyboard controls.
 **Raid Bosses** opens Super Mega raids at `?bosses`. Select an egg for Super
-Mega, Legendary Mega, five-star or Mega raids. Each tier and five-star category
-can be bookmarked, for example at `?bosses&tier=five-star&category=mythical`.
+Mega, Legendary Mega, five-star or Mega raids. The selected egg shows the
+tier name beside it, and its background color extends across the roster.
+Each tier and five-star category can be bookmarked, for example at
+`?bosses&tier=five-star&category=mythical`.
 The five-star tier follows [Serebii’s special Pokémon categories](https://www.serebii.net/pokemon/specialpokemon.shtml)
 with tabs for Legendary, Sub-Legendary, Mythical, Ultra Beasts and Paradox Pokémon.
 One category is visible at a time. Empty categories remain selectable.

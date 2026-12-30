@@ -550,3 +550,11 @@ The calculation formulas and upstream data sources are unchanged.
   on the way to a category in WebKit.
 - Use the available roster width to keep the four-column phone layout and
   six-column desktop layout in sync when resizing the browser.
+
+## December 29, 2026 — Compact raid tiers
+
+- Show the selected tier name beside its egg in a 46 px row. Keep every
+  tab at least 44 px tall and reuse the mobile picker's short labels.
+- Extend the selected tab color across the roster in both themes.
+- Enlarge boss sprites by up to 10% while preserving the grid spacing,
+  preview controls and dimming for bosses that have yet to debut.

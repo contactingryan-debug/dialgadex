@@ -25,6 +25,8 @@ try {
         assert.equal(await categories.getByRole('tab', {selected:true}).count(), 1);
         assert.equal(await active.getAttribute('aria-selected'), 'true');
         assert.equal(await active.getAttribute('tabindex'), '0');
+        assert(await active.evaluate(el => getComputedStyle(el).backgroundColor
+            === getComputedStyle(el.closest('.boss-tier-group')).backgroundColor));
         assert.equal(await categories.locator('[role="tab"][tabindex="0"]').count(), 1);
         const visible = tier.locator('.boss-tier-rosters[role="tabpanel"]:visible');
         assert.equal(await visible.count(), 1);
@@ -40,16 +42,19 @@ try {
         assert.equal(await tab(key, target).getAttribute('aria-selected'),'true');
         assert.equal(await tab(key, target).getAttribute('tabindex'),'0');
         assert.equal(await target.locator('.boss-egg-tab[tabindex="-1"]').count(),3);
+        const labels = target.locator('#boss-tier-tabs .boss-egg-label:visible');
+        assert.equal(await labels.count(), 1, 'Only the selected egg should display its tier name.');
+        assert.equal(await labels.textContent(), await target.locator('#boss-jump-bar strong').textContent());
         assert(await tab(key, target).evaluate(tab => {
             const tier = document.getElementById(tab.getAttribute('aria-controls'));
             const strip = getComputedStyle(tier);
             const selected = getComputedStyle(tab);
             const fill = strip.borderTopColor;
             return Math.abs(tab.getBoundingClientRect().bottom - tier.getBoundingClientRect().top) < 1
-                && selected.backgroundColor === fill && strip.borderTopWidth !== '0px'
+                && selected.backgroundColor === fill && strip.backgroundColor === fill && strip.borderTopWidth !== '0px'
                 && (selected.borderBottomWidth === '0px' || selected.borderBottomColor === 'rgba(0, 0, 0, 0)')
                 && [...tab.parentElement.children].every(other => other === tab || getComputedStyle(other).backgroundColor !== fill);
-        }), 'Only the selected egg tab should join the matching tier strip.');
+        }), 'The selected egg should join a roster filled with the same color.');
     }
     const start = new URL(base); start.search = '?bosses';
     await page.goto(start.toString(), {waitUntil:'domcontentloaded'});
@@ -58,6 +63,9 @@ try {
     assert.equal((await page.locator('#footer').innerText()).trim(),
         'PalkiaDex is not affiliated with The Pokémon Company, Niantic, Scopely, Pokémon Go, or any other such entities.');
     await selected('super-mega');
+    await page.evaluate(() => SetTheme('lightmode'));
+    await selected('super-mega');
+    await page.evaluate(() => SetTheme('darkmode'));
     assert.equal(await page.locator('#boss-list .boss-status').count(), 0);
     assert.equal(await page.locator('.boss-release-tabs, .boss-release-panel, .boss-release-only').count(), 0);
     assert.equal(await page.title(), 'Raid Bosses - PalkiaDex');
@@ -68,10 +76,10 @@ try {
         Number(document.getElementById(tab.getAttribute('aria-controls')).dataset.hp),
         tab.querySelector('.boss-egg').getAttribute('src'),
     ])), [
-        ['Super Mega','',25000,'imgs/raids/super-mega-egg.png'],
-        ['Legendary Mega','',22500,'imgs/raids/legendary-mega-egg.png'],
-        ['Five-Star Raids','',15000,'imgs/raids/legendary-egg.png'],
-        ['Mega','',9000,'imgs/raids/mega-egg.png'],
+        ['Super Mega','Super Mega',25000,'imgs/raids/super-mega-egg.png'],
+        ['Legendary Mega','Legendary Mega',22500,'imgs/raids/legendary-mega-egg.png'],
+        ['Five-Star Raids','Five-Star',15000,'imgs/raids/legendary-egg.png'],
+        ['Mega','Mega',9000,'imgs/raids/mega-egg.png'],
     ]);
     await page.locator('.boss-egg').evaluateAll(images => Promise.all(images.map(image => image.decode())));
     const report = await page.evaluate(() => {
@@ -497,7 +505,10 @@ try {
     }
 
     await tab('super-mega').click();
-    for (const width of [1100,900,800,601,600,390,375,320]) {
+    for (const [width, spriteWidth] of [
+        [1100,132], [900,132], [834,131], [800,126], [601,88],
+        [600,110], [390,88], [375,84], [320,66],
+    ]) {
         await page.setViewportSize({width,height:900});
         const layout = await page.evaluate(() => ({overflow:document.documentElement.scrollWidth > innerWidth + 1,
             tabsFit:[...document.querySelectorAll('.boss-egg-tab')].map(tab=>tab.getBoundingClientRect())
@@ -513,8 +524,20 @@ try {
         assert(layout.namesHidden&&layout.accessible,`Names should be hidden visually and remain accessible at ${width}px.`);
         const columns = width <= 600 ? 4 : 6;
         const reference = await superMegaRow(columns);
+        assert.equal(Math.round(reference[0].spriteWidth), spriteWidth, `Sprite at ${width}px.`);
         for (const key of ['legendary-mega','five-star','mega','super-mega']) {
             await tab(key).click();
+            await selected(key, page);
+            const compact = await tab(key).evaluate(tab => {
+                const label = tab.querySelector('.boss-egg-label');
+                const text = label.getBoundingClientRect();
+                const bounds = tab.getBoundingClientRect();
+                const egg = tab.querySelector('.boss-egg').getBoundingClientRect();
+                return bounds.height === 46 && egg.width === (innerWidth <= 600 ? 26 : 28)
+                    && egg.left >= bounds.left && text.left > egg.right && text.right <= bounds.right
+                    && label.scrollWidth <= label.clientWidth && text.height <= bounds.height;
+            });
+            assert(compact, `The ${key} label should fit beside its egg in a compact row at ${width}px.`);
             assert.doesNotMatch(await panel(key).innerText(), /\bHP\b|\btotal\b|\bReleased \d/);
             const aligned = await panel(key).evaluate((tier, reference) => {
                 return [...tier.querySelectorAll('.boss-tier-rosters:not([hidden]) .boss-roster')].every(roster => {
@@ -527,12 +550,16 @@ try {
                         const col = i % reference.length;
                         const expected = reference[col];
                         const previous = entries[i-1]?.getBoundingClientRect();
+                        const priorIcon = col && entries[i-1].querySelector('.boss-sprite').getBoundingClientRect();
                         return (!previous || (col ? cell.top === previous.top : cell.top >= previous.bottom))
                             && cell.left === expected.left && style.filter === 'none'
                             && !entry.innerText.trim()
                             && cell.left >= bounds.left - 1 && cell.right <= bounds.right + 1
-                            && !entry.querySelector('img') && icon.width === expected.spriteWidth
-                            && icon.width <= cell.width + 1 && icon.height <= cell.height + 1;
+                            && !entry.querySelector('img') && Math.abs(icon.width - expected.spriteWidth) < .1
+                            && Math.abs(icon.left + icon.width / 2 - cell.left - cell.width / 2) < .1
+                            && (!priorIcon || icon.left > priorIcon.right)
+                            && icon.left >= bounds.left - 2.5 && icon.right <= bounds.right + 2.5
+                            && icon.top >= cell.top - .5 && icon.bottom <= cell.bottom + .5;
                     });
                 });
             },reference);
