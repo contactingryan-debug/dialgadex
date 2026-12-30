@@ -312,6 +312,8 @@
     font-size:.77rem;
     color:var(--col-text-midkey);
 }
+/* Reveal the already ranked row in the same paint as the party, without resizing the card. */
+#boss-preview:has(#boss-party[aria-busy="true"]) #boss-weaknesses { visibility:hidden; }
 #boss-weaknesses .pokemon-type:first-child { margin-left:2px; }
 #boss-weaknesses i { width:14px; height:14px; }
 #boss-preview-close {

@@ -228,17 +228,44 @@ function SelectBossParty(counters, roster, boss, level, unreleased) {
     return party;
 }
 
+// GetStrongestVersus returns ascending ratings. The first charged move of each
+// weakness in the full attacker list determines its place, even past slot five.
+function OrderBossWeaknesses(types, counters) {
+    const remaining = new Set(types);
+    const ordered = [];
+    for (let i = counters.length - 1; i >= 0 && remaining.size; --i) {
+        const counter = counters[i];
+        if (remaining.has(counter.cm_type) && !IsMegaPrimalUltraForm(counter)) {
+            ordered.push(counter.cm_type);
+            remaining.delete(counter.cm_type);
+        }
+    }
+    return [...ordered, ...remaining];
+}
+
 let bossPartyTimer;
 function ShowBossParty(boss) {
     const row = $('#boss-party').empty().attr('aria-busy', 'true');
     const status = $('#boss-party-status').text(GetTranslation('dex.counters.loading', 'Loading counters…'));
     const slots = Array.from({length:6}, () => $('<li></li>').appendTo(row));
+
+    // Reserve the final space and start the icon downloads during the existing delay.
+    const weak = [...GetTypesEffectivenessAgainstTypes(boss.types)]
+        .filter(([, multiplier]) => multiplier > 1.01)
+        .sort((a, b) => b[1] - a[1])
+        .map(([type]) => type);
+    const weaknesses = $('#boss-weaknesses').text(weak.length ? BossListText('weak', {types:''}).trim() : '');
+    const icons = new Map(weak.map(type => [type, BuildPokemonTypeBadge(type, {iconOnly:true})[0]]));
+    weaknesses.append(...icons.values());
+
     // A fresh set of slots also distinguishes reopening the very same boss.
     bossPartyTimer = setTimeout(async () => {
         try {
             const search = {...GetSearchParms('Any', false), real_damage:true, mega:true};
             const counters = await GetStrongestVersus(GetEnemyParams(boss), search);
             if (!slots[0][0].isConnected) return;
+            const order = OrderBossWeaknesses(weak, counters);
+            weaknesses.append(...order.map(type => icons.get(type)));
             const party = SelectBossParty(counters, GetCalculationPokemon(search.unreleased),
                 boss, settings_supermega_level, search.unreleased);
             status.text(party[5] ? GetTranslation('strongest.counters', 'Counters') : BossListText('no-xl'));
@@ -287,10 +314,6 @@ function ShowBossPreview(entry, {restoreTop, hover = false} = {}) {
         formLabel = id === 670 && form === 'Mega' ? '(' + TranslatedFormName('Eternal_flower') + ')' : '';
     } else if (form === 'Incarnate' || form === 'Altered' || form === 'Hero')
         formLabel = '(' + GetFormText(id, form) + ')';
-    const weak = [...GetTypesEffectivenessAgainstTypes(types)]
-        .filter(([, multiplier]) => multiplier > 1.01)
-        .sort((a, b) => b[1] - a[1])
-        .map(([type]) => type);
     // Keep the flame directly beside the species even when the form name is long.
     const heading = $('#boss-preview-name').text(shadow || !formLabel ? title : title + ' ' + formLabel);
     if (shadow)
@@ -299,8 +322,6 @@ function ShowBossPreview(entry, {restoreTop, hover = false} = {}) {
     $('#boss-preview-form').text(shadow ? formLabel : '');
     const badges = $('#boss-preview-types').attr('aria-label', GetTranslation('terms.type')).empty();
     for (const type of types) badges.append(BuildPokemonTypeBadge(type, {iconOnly:true}));
-    const weaknesses = $('#boss-weaknesses').text(weak.length ? BossListText('weak', {types:''}).trim() : '');
-    for (const type of weak) weaknesses.append(BuildPokemonTypeBadge(type, {iconOnly:true}));
     $('#boss-preview-close').attr('aria-label', BossListText('close'));
     const art = $('#boss-preview-art').empty();
     // Reserve the image space while the exact form loads, including on slow connections.

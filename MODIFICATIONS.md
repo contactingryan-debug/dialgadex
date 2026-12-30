@@ -607,3 +607,9 @@ The calculation formulas and upstream data sources are unchanged.
 
 - Use smaller GO icons for weaknesses below the boss’s own type icons.
   Keep localized type names available on hover and to screen readers.
+
+## December 29, 2026 — Raid weakness order
+
+- Show weakness icons with the counters, ordered by the best matching
+  charged moves in the existing results. Reserve the row while loading
+  so the raid card stays in place.

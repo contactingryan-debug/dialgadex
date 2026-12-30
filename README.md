@@ -132,11 +132,16 @@ Search, lists and raid grids keep compact, static icons.
 
 Pokédex profiles pair a [Pokémon GO type icon](https://github.com/PokeMiners/pogo_assets/tree/db10df75d6f6f92018d9786af0aecc238fecc4ef/Images/Types)
 with each localized type name in a tinted badge. Raid previews put just the
-icons beside the boss name. Smaller icons on the “Weak to” line show
-weaknesses immediately, with double weaknesses first. Both rows provide
-localized names on hover and to screen readers. Both views use the selected
-form's battle types. If the images cannot load from GitHub or jsDelivr,
-colored markers keep their place.
+icons beside the boss name. The smaller “Weak to” icons appear with the
+counters. Both rows provide localized names on hover and to screen readers.
+Both views use the selected form's battle types. If the images cannot load
+from GitHub or jsDelivr, colored markers keep their place.
+
+The preview uses the full counter list to order weaknesses. For each type,
+it finds the highest-ranked regular or Shadow attacker with a charged move
+of that type. Mega, Primal and Ultra forms do not influence the order.
+Weaknesses without a matching counter follow in type-effectiveness order.
+If the calculation fails, all weaknesses appear in type-effectiveness order.
 
 The [form map](scripts/pokemon-sprites.js) uses the same species and form keys
 as the battle data. It covers 1,388 forms with 1,381 distinct animations.

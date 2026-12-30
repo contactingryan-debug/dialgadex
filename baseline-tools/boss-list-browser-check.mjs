@@ -242,10 +242,12 @@ try {
         }), 'Keep the icons beside the name and clear of the close button.');
     }
     async function checkWeaknesses(card, prefix, labels) {
+        await card.locator('#boss-party[aria-busy="false"]').waitFor();
         const row = card.locator('#boss-weaknesses');
+        assert(await row.isVisible());
         assert.equal((await row.innerText()).trim(), prefix);
         assert.deepEqual(await row.getByRole('img').evaluateAll(icons =>
-            icons.map(icon => [icon.getAttribute('aria-label'), icon.title])), labels.map(name => [name, name]));
+            icons.map(icon => [icon.getAttribute('aria-label'), icon.title]).sort()), labels.map(name => [name, name]).sort());
         assert(await row.evaluate(group => {
             const size = document.querySelector('#boss-preview-types i').getBoundingClientRect().width;
             return group.scrollWidth <= group.clientWidth && [...group.querySelectorAll('.pokemon-type')].every(tag => {
@@ -257,6 +259,43 @@ try {
     const image=popup.locator('.boss-popup-image');
     assert.equal(await image.count(),0,'Previews should load when a boss is selected.');
     assert.equal(await page.locator('.boss-roster img').count(),0,'Only the popup should load individual previews.');
+    // Hold two requests for the same form. Only the current preview may reveal its weaknesses.
+    const sync = await page.evaluate(async () => {
+        const original = GetStrongestVersus, pending = [];
+        const boss = document.querySelector('.boss-entry[data-key="150/Mega"]');
+        const row = document.getElementById('boss-weaknesses');
+        const party = document.getElementById('boss-party');
+        const show = async () => {
+            let started;
+            const ready = new Promise(resolve => { started = resolve; });
+            GetStrongestVersus = () => new Promise(resolve => { pending.push(resolve); started(); });
+            ShowBossPreview(boss);
+            await ready;
+        };
+        const state = () => [party.ariaBusy, getComputedStyle(row).visibility, row.offsetHeight];
+        try {
+            await show();
+            await show();
+            const loading = state();
+            pending[0]([]);
+            await Promise.resolve();
+            const stale = state();
+            pending[1]([{id:150,name:'Mewtwo',form:'Normal',cm_type:'Ghost'}]);
+            await Promise.resolve();
+            return {loading, stale, done:state(), calls:pending.length,
+                icons:[...row.children].map(icon=>icon.dataset.type), count:party.querySelectorAll('button').length};
+        } finally {
+            HideBossListPopup();
+            GetStrongestVersus = original;
+        }
+    });
+    assert.equal(sync.calls,2);
+    assert(sync.loading[2] > 0);
+    assert.deepEqual(sync.loading,['true','hidden',sync.done[2]]);
+    assert.deepEqual(sync.stale,sync.loading);
+    assert.deepEqual(sync.done.slice(0,2),['false','visible']);
+    assert.equal(sync.count,1);
+    assert.deepEqual(sync.icons,['Ghost','Flying','Fairy']);
     const mewtwoX=panel('super-mega').locator('.boss-entry[data-key="150/Mega"]');
     await mewtwoX.locator('.boss-sprite').waitFor({state:'visible'});
     await tab('super-mega').focus();

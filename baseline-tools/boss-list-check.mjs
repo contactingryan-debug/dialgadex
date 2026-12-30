@@ -174,3 +174,22 @@ test('party ranks unique forms and reserves slot six for the best eligible catch
     assert.equal(evaluate('partyAt(4)[5].id'),229);
     assert.equal(evaluate('SelectBossParty(ranked,roster,boss,4,true)[5].projected'),true);
 });
+
+test('weaknesses follow the first matching charged move in the full attacker list', () => {
+    const {evaluate,json} = fixture(false);
+    evaluate(`
+        const types = ['Bug','Ghost','Dark','Fairy','Steel'];
+        // Ascending counter order. Only the charged move of an ordinary or Shadow attacker counts.
+        const counters = [
+            {cm_type:'Bug'}, {cm_type:'Dark'}, {cm_type:'Dark'}, {cm_type:'Dark'},
+            {cm_type:'Dark'}, {cm_type:'Dark'}, {cm_type:'Ghost',shadow:true,fm_type:'Bug'},
+            {cm_type:'Water'}, {cm_type:'Steel',form:'Ultra'}, {cm_type:'Bug',form:'Primal'},
+            {cm_type:'Fairy',form:'Mega'}
+        ];
+    `);
+    const before = json('[types,counters]');
+    assert.deepEqual(json('OrderBossWeaknesses(types,counters)'), ['Ghost','Dark','Bug','Fairy','Steel']);
+    assert.deepEqual(json('OrderBossWeaknesses(types,[])'), before[0]);
+    assert.deepEqual(json('OrderBossWeaknesses([],counters)'), []);
+    assert.deepEqual(json('[types,counters]'), before);
+});
