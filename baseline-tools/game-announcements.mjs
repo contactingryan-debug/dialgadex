@@ -70,6 +70,7 @@ function attacks(heading, lines, add) {
     const mega = /Super Max/.test(heading);
     const featured = /^Featured Attack/.test(heading);
     if (lines.some(s => /temporar|boost|global challenge|event.only power|increased power|power bonus/i.test(s))) return;
+    if (mega && lines.some(s => /only during|during (?:this|the) event|for the duration|event.only|limited.time/i.test(s))) return;
     for (const [i, line] of lines.entries()) {
         if (ignored.test(line) || !/(?:Charged|Fast) Attack/.test(line)) continue;
         const matches = featured && /^Evolve /.test(line)

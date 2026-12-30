@@ -1,6 +1,6 @@
 // Release decisions are scoped to an exact form, move or raid tier. This
 // module never infers a live release from the clock, the GM or a calendar.
-import {feeds} from './freshness-model.mjs';
+import {feeds, rules} from './freshness-model.mjs';
 import {newsCards, newsURL} from './freshness-news.mjs';
 import {announcementCandidates} from './game-announcements.mjs';
 import {corroborate} from './game-release-proof.mjs';
@@ -114,8 +114,16 @@ function discover({pages, delays}, forms, previous, releases, superMegaRaids) {
                     if (event.status === 'held') row.hold = 'Super Mega announcement changed';
                 } else row.reason = 'Super Mega raid requires an exact Raid Day match';
             }
-            if (p && !row.superRaid && !prior.some(r => same(row,r)) && alreadyKnown(row,before.find(a => keyOf(a) === row.key)))
-                continue; // Repeat availability must never withdraw an existing release.
+            const earlier = prior.find(r => same(row,r));
+            if (earlier?.powerOnly) row.powerOnly = true;
+            if (p && !row.superRaid && !earlier && alreadyKnown(row,before.find(a => keyOf(a) === row.key))) {
+                // A late article can confirm a power already on the roster.
+                // Keep it out of every availability decision.
+                if (row.kind !== 'mega' || prior.some(r => unit(r) === unit(row)) ||
+                    rules['plus-move-projections.json'].assignments.some(r => keyOf(r) === row.key && r.publishedPower))
+                    continue;
+                row.powerOnly = true;
+            }
             if (!p) row.reason = 'Missing or ambiguous form';
             // An alternate post cannot unlock a separately reviewed event.
             if (rows.some(r => r.reviewed && unit(row) === unit(r))) continue;
@@ -159,10 +167,11 @@ function discover({pages, delays}, forms, previous, releases, superMegaRaids) {
     return rows;
 }
 
-function gameMatch(r, p, gm, data) {
+function gameMatch(r, p, gm, data, old) {
     if (!p) return false;
     const entries = gm.pokemon.get(r.key.toUpperCase());
-    if (!matchesForm(p, entries) || !p.fm?.length || !p.cm?.length) return false;
+    const learnset = !!(p.fm?.length && p.cm?.length);
+    if (!matchesForm(p, entries) || (!learnset && r.kind !== 'mega')) return false;
     if (r.kind === 'raid' || r.kind === 'form') return true;
     if (r.kind === 'mega') {
         const special = gm.specials.get(r.key.toUpperCase());
@@ -172,8 +181,25 @@ function gameMatch(r, p, gm, data) {
         if (!parent || ![parent.name, parent.name.replace(' ' + parent.type,'')].includes(r.move.slice(0,-1))) return false;
         r.baseMove = parent.name;
         r.type = parent.type;
+        const valid = special.energyDelta < 0 && special.durationMs > 0 && special.power > 0;
+        // Record the matched GM inputs before launch, even when the roster
+        // still has preview stats. A later event boost cannot replace a
+        // verified observation or serve as first confirmation of a power.
+        const prior = old?.name === r.name && old.baseMove === r.baseMove && old.type === r.type
+            ? old.powerInputs : undefined;
+        // A carried-forward row can still have the previous launch check's
+        // reason during a news outage. Preserve its verified inputs only.
+        if (valid && !r.reviewed && !r.hold && r.since && !r.fast && (prior || !r.reason)) {
+            const attack = entries[0].stats.baseAttack;
+            const durationMs = gm.moves.get(parent.id).durationMs;
+            if (prior && special.power >= r.power) r.powerInputs = prior;
+            else if (special.power === r.power && Number.isSafeInteger(attack) && attack > 0 && attack < 2000 &&
+                Number.isSafeInteger(durationMs) && durationMs > 0 && durationMs <= 60000)
+                r.powerInputs = {attack,durationMs};
+        }
         if (!r.reviewed && special.power !== r.power) r.reason = 'Conflicting permanent Mega power';
-        return special.energyDelta < 0 && special.durationMs > 0 && special.power > 0;
+        if (r.powerInputs && !learnset && !r.reason) r.reason = 'Awaiting form learnset';
+        return valid && learnset;
     }
     const match = one([...gm.moves].filter(([id, move]) => (!r.moveId || id === r.moveId)
         && normal(move.code.replace(/_FAST$/,'')) === normal(r.move)));
@@ -206,11 +232,12 @@ export async function reviewAnnouncements({get, now, previous, records, data, re
     for (const r of reviews) {
         const p = forms.get(r.key);
         const old = prior.find(a => same(a,r) && a.since === r.since && a.power === r.power && a.raidTier === r.raidTier);
-        const match = gameMatch(r,p,gm,data);
+        delete r.powerInputs;
+        const match = gameMatch(r,p,gm,data,old);
         delete r.awaitingProof;
         r.status = 'Announced';
         if (r.reason || r.hold || !r.since || !r.key) r.status = 'Needs review';
-        else if (match) {
+        else if (match && !r.powerOnly) {
             r.status = 'Scheduled';
             if (Date.parse(r.since) > now) continue;
             if (old?.status === 'Live' && old.evidence && Date.parse(old.observedAt) >= Date.parse(r.since) && Date.parse(old.observedAt) <= now) {
@@ -221,7 +248,7 @@ export async function reviewAnnouncements({get, now, previous, records, data, re
                 r.status = 'Needs review';
                 r.reason = 'Official news incomplete';
             } else due.push(r);
-        } else if (Date.parse(r.since) <= now) {
+        } else if (!match && Date.parse(r.since) <= now) {
             r.status = 'Needs review';
             r.reason = 'Waiting for a matching Game Master record';
         }

@@ -781,3 +781,11 @@ The calculation formulas and upstream data sources are unchanged.
   Ultra forms. Keep the checks separate from battle and release decisions.
 - Schedule the freshness report for Fridays at 8:15 PM Pacific. Keep raid
   leaderboard refreshes, release checks and on-demand runs unchanged.
+
+## December 30, 2026 — Automatic +move calibration
+
+- Refit unknown powers on each battle data refresh using distinct verified
+  permanent raid powers. Include confirmed pre-release moves and keep the
+  existing checks for current availability.
+- Preserve the original fit inputs during temporary boosts and show the
+  number of verified powers alongside estimates.

@@ -265,3 +265,70 @@ test('the 96 game IDs identify forms independently of internal forecast IDs', ()
     }
     assert.deepEqual(rows.filter(r=>[6,150,359].includes(r.id)).map(r=>r.gameMoveId),[499,500,495,496,539,540]);
 });
+
+test('a confirmed pre-release power refits other forecasts once without granting a release', () => {
+    const {evaluate,json} = fixture();
+    evaluate(`
+        const review = {kind:'mega',key:'780/Mega',name:'Mega Drampa',slug:'test-raid-day',
+            since:'2027-01-09T00:00:00Z',move:'Twister+',type:'Dragon',baseMove:'Twister',
+            power:130,status:'Scheduled',powerInputs:{attack:278,durationMs:3000}};
+        const preview = {id:780,form:'Mega',name:'Mega Drampa',released:false,stats:{baseAttack:278}};
+        const rebuild = (releaseReviews, kind='master') => {
+            jb_plus_predictions=BuildPlusMovePredictions(projections,{kind,releaseReviews},
+                inputs.pokemon,[preview]);
+            return jb_plus_predictions;
+        };
+        const initial = rebuild([]);
+        const scheduled = rebuild([review]);
+        const check = () => [jb_plus_predictions.calibrationCount,
+            PredictPlusMovePower(359,3500),GetPlusMoveRule(preview).publishedPower];
+    `);
+    assert.equal(json('initial.calibrationCount'),23);
+    assert.deepEqual(json('check()'),[24,155,130]);
+    assert.equal(json('PredictPlusMovePower(359,3500,initial.model)'),160);
+    assert.ok(Math.abs(evaluate('scheduled.model.intercept')-145.6015887506266)<1e-10);
+    assert.ok(Math.abs(evaluate('scheduled.model.attackCoefficient')+0.10155626431007608)<1e-10);
+    assert.ok(Math.abs(evaluate('scheduled.model.durationCoefficient')-13.5470531808611)<1e-10);
+    assert.equal(json('preview.released'),false);
+    assert.equal(json('GetPlusMoveRule(preview).gameMoveId'),580);
+    assert.equal(json('GetPlusMoveRule(preview).publishedPower'),130);
+    assert.equal(json('GetPlusMoveRule(preview).referencePrediction'),160);
+    assert.equal(json('projections.assignments.find(r=>r.id===780).publishedPower'),null);
+    // Older snapshots can supply a published power but lack verified training inputs.
+    assert.deepEqual(json('rebuild([{...review,powerInputs:undefined}]).model'),json('initial.model'));
+    assert.equal(json('GetPlusMoveRule(preview).publishedPower'),130);
+    assert.deepEqual(json('rebuild([review,review]).model'),json('scheduled.model'));
+    assert.deepEqual(json(`rebuild([{...review,status:'Needs review',awaitingProof:true,
+        reason:'Awaiting post-start confirmation'}]).model`),json('scheduled.model'));
+    assert.deepEqual(json(`rebuild([{...review,status:'Live'}]).model`),json('scheduled.model'));
+    assert.deepEqual(json('rebuild([]).model'),json('initial.model'));
+    assert.equal(json('GetPlusMoveRule(preview).publishedPower'),null);
+    for (const change of [{hold:'Changed announcement'},{status:'Announced'},{status:'Needs review'},
+        {status:'Needs review',reason:'Conflicting permanent Mega power',awaitingProof:true,powerInputs:null},
+        {status:'Needs review',reason:'Announcement withdrawn',powerInputs:{attack:278,durationMs:3000}},
+        {kind:'move'},{power:0},{power:NaN},{key:'780/Normal'},{type:'Fire'},{baseMove:'Other'},
+        {name:'Mega Other'},{fast:true}]) {
+        evaluate(`rebuild([{...review,...${JSON.stringify(change)}}])`);
+        assert.deepEqual(json('jb_plus_predictions.model'),json('initial.model'));
+    }
+    assert.deepEqual(json('rebuild([review,{...review,power:200}]).model'),json('initial.model'));
+    assert.equal(json("rebuild([review],'fallback').calibrationCount"),23);
+    assert.equal(json("rebuild([{...review,key:'478/Mega',name:'Mega Froslass',move:'Weather Ball+',baseMove:'Weather Ball Ice',type:'Ice',power:250}]).assignments.find(r=>r.id===478).publishedPower"),125);
+});
+
+test('calibration uses unique verified raw inputs and fails safely for a singular fit', () => {
+    const {evaluate,json} = fixture();
+    evaluate(`
+        const verified = projections.assignments.filter(r=>r.publishedPower);
+        const fit = entries => FitPlusMoveModel(entries);
+        const model = fit(verified);
+    `);
+    assert.equal(json('model.count'),23);
+    assert.deepEqual(json('fit([...verified,...verified]).model'),json('model.model'));
+    assert.deepEqual(json(`fit([...verified,{...verified[0],form:'MegaY',gameMoveId:999}]).model`),json('model.model'));
+    assert.equal(evaluate('fit(verified.slice(0,2))'),null);
+    assert.equal(evaluate('fit(verified.map(r=>({...r,referenceAttack:250})))'),null);
+    assert.deepEqual(json('fit([...verified,{...verified[0],move:"Other+",id:1234,hypothesis:true}]).model'),json('model.model'));
+    assert.equal(json('fit(verified.filter(r=>r.id!==478)).count'),22);
+    assert.notDeepEqual(json('fit(verified.filter(r=>r.id!==478)).model'),json('model.model'));
+});

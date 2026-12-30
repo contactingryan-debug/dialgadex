@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {feeds} from './freshness-model.mjs';
+import {feeds, model, rules} from './freshness-model.mjs';
 import {newsURL} from './freshness-news.mjs';
 import {reviewAnnouncements} from './game-release-review.mjs';
 import {mapGameMaster} from './game-master-map.mjs';
-import {finalizeReviews} from './game-release-apply.mjs';
+import {finalizeReviews, prepareDebuts} from './game-release-apply.mjs';
 
 const [roster, preview, fast, charged] = feeds;
 const start = Date.parse('2027-01-09T00:00:00Z');
@@ -207,4 +207,88 @@ test('a preloaded Mega needs a post-start Plus change and still needs separate r
     assert.deepEqual(await check(start+2*hour,[]),[]);
     assert.deepEqual(await check(start+2*hour,[{...flag,move:undefined}]),['form']);
     assert.deepEqual(await check(start+2*hour,[flag]),['form','mega']);
+});
+
+test('verified raid power before debut refits forecasts without letting event boosts into training', async () => {
+    const {records,data} = inputs();
+    const key = '780/Mega', slug = 'example-raid-day';
+    const specialMove = 'TEMP_EVOLUTION_MEGA_V0780_POKEMON_DRAMPA';
+    // Synthetic announcement. The preview has a stale Attack stat and the
+    // special has different timing from its parent, to catch input leakage.
+    const stats = {baseAttack:278,baseDefense:210,baseStamina:186};
+    const special = {movementId:specialMove,power:130,durationMs:3500,energyDelta:-100,
+        pokemonType:'POKEMON_TYPE_DRAGON',vfxName:'twister'};
+    data[preview].push({...data[roster][0],id:780,name:'Mega Drampa',form:'Mega',released:false,types:['Dragon']});
+    data[charged].push({...data[charged][0],id:49,name:'Twister',type:'Dragon',duration:3000});
+    records.push({data:{templateId:'V0780_POKEMON_DRAMPA',pokemonSettings:{pokemonId:'DRAMPA',
+        tempEvoOverrides:[{tempEvoId:'TEMP_EVOLUTION_MEGA',stats,specialMove,typeOverride1:'POKEMON_TYPE_DRAGON'}]}}},
+        {data:{templateId:'V0049_MOVE_TWISTER',moveSettings:{...special,movementId:'TWISTER',durationMs:3000,power:45,energyDelta:-33}}},
+        {data:{templateId:'VM_MOVE_'+specialMove,moveSettings:special}});
+    const announcement = `<article><h2>Event</h2>
+        <p>Saturday, January 9, 2027, from 2:00 p.m. to 5:00 p.m. local time</p>
+        <h2>New Mega Level: Super Max</h2><p>Increase Mega Drampa’s Mega Level to Super Max!</p>
+        <p>Drampa will now be able to use an additional Charged Attack, Twister+, when it's Mega Evolved.</p>
+        <li>Trainer Battles: 55 power</li><li>Raid Battles: 130 power</li>
+        <h2>Global Challenge</h2><li>Raid Battles: 260 power</li></article>`;
+    async function scan(previous, page = announcement, now = start-hour) {
+        const get = async url => url === newsURL ? card(slug,start-48*hour) : page;
+        const reviews = await reviewAnnouncements({get,now,records,data,previous,releases:{},
+            proof:async()=>[],species:async()=>[]});
+        const row = reviews.find(r=>r.key===key);
+        return {data,releaseReviews:[row],row};
+    }
+    // A separate estimate must respond through the site's real loader.
+    data[preview].push({...data[roster][0],id:448,name:'Mega Lucario Z',form:'MegaZ',
+        stats:{...stats,baseAttack:359},released:false,types:['Fighting']});
+    data[charged].push({...data[charged][0],id:247,name:'Focus Blast',type:'Fighting',duration:3500});
+    async function powers(snapshot) {
+        const {forms} = await model(data,rules,snapshot);
+        const owner = forms.get(key);
+        assert.ok(!owner.current?.plus);
+        return [owner.preview.plus.power,forms.get('448/MegaZ').preview.plus.power];
+    }
+    const temporary = announcement.replace("when it's Mega Evolved","with this power only during this event");
+    assert.ok(!(await scan(undefined,temporary)).row?.powerInputs);
+    const before = await scan();
+    assert.equal(before.row.status,'Scheduled');
+    assert.deepEqual(before.row.powerInputs,{attack:278,durationMs:3000});
+    assert.deepEqual(await powers(before),[130,155]);
+    const drampa = data[preview].find(p=>p.id===780);
+    // The feed may already have assigned the attack before an article
+    // is read. That evidence may train but can never undo a release.
+    const known = {...drampa,released:true,temp_cm:['Twister+'],super_max_released:true};
+    const previous = {[roster]:[known],[preview]:[],[charged]:[]};
+    const repeat = await scan({data:previous});
+    assert.ok(repeat.row?.powerOnly);
+    assert.deepEqual(await powers(repeat),[130,155]);
+    const current = structuredClone(previous);
+    prepareDebuts(current,previous,repeat.releaseReviews);
+    assert.deepEqual(current,previous);
+    assert.deepEqual(await powers(await scan(repeat)),[130,155]);
+    drampa.fm = [];
+    const pending = await scan();
+    assert.equal(pending.row.status,'Needs review');
+    assert.deepEqual(await powers(pending),[130,155]);
+    drampa.fm = ['Hidden Power'];
+    stats.baseAttack = 278.5;
+    assert.deepEqual(await powers(await scan()),[130,160]);
+    stats.baseAttack = 278;
+    const wait = await scan(before,announcement,start+hour);
+    assert.equal(wait.row.awaitingProof,true);
+    assert.deepEqual(wait.row.powerInputs,before.row.powerInputs);
+    assert.deepEqual(await powers(await scan(wait,null,start+2*hour)),[130,155]);
+    special.power = 260;
+    assert.equal((await scan()).row.powerInputs,undefined);
+    const bonus = await scan(wait,announcement,start+2*hour);
+    assert.equal(bonus.row.status,'Needs review');
+    assert.equal(bonus.row.power,130);
+    assert.deepEqual(bonus.row.powerInputs,before.row.powerInputs);
+    assert.deepEqual(await powers(bonus),[130,155]);
+    const outage = await scan(bonus,null,start+3*hour);
+    assert.deepEqual(await powers(outage),[130,155]);
+    special.power = 130;
+    assert.deepEqual(await powers(await scan(before,announcement.replace('Event','Postponed'))),
+        await powers({releaseReviews:[]}));
+    for (const page of [announcement.replace('130 power','190 power'),announcement.replace('Event','Postponed')])
+        assert.equal((await scan(before,page)).row.powerInputs,undefined);
 });

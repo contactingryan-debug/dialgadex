@@ -651,6 +651,7 @@
     "plus-moves": {
         "projected": "Attaque + projetée",
         "summary": "Attaque + projetée pour {pokemon} : puissance de base {power} ({kind}), énergie {energy}, durée {seconds}s. Le niveau Méga est appliqué séparément ; la disponibilité est une projection.",
+        "calibration": "Estimation fondée sur {count} puissances vérifiées en raid.",
         "inputs": "Données du modèle : Attaque de base {attack}, durée de l’attaque originale {seconds}s ; arrondi au multiple de 5 le plus proche.",
         "hypothesis": "L’attribution de cette attaque est une hypothèse non vérifiée.",
         "power-source": "de la source",

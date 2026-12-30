@@ -204,7 +204,11 @@ test('PvPoke evidence is scoped to the Mega and its announced Plus attack', () =
         source:'https://github.com/pvpoke/pvpoke/commit/'+'a'.repeat(40)};
     const packet = change => pack({...sample(),releaseReviews:[{...live,...change}]});
     assert.deepEqual(unpack(packet({})).releaseReviews,[live]);
-    for (const change of [{kind:'raid',raidTier:8},{key:'362/Normal'},{move:'Ice Beam'},
+    const powerInputs = {attack:252,durationMs:3500};
+    assert.deepEqual(unpack(packet({powerInputs})).releaseReviews[0].powerInputs,powerInputs);
+    for (const change of [{powerInputs:{}},{powerInputs:{...powerInputs,attack:0}},
+        {powerInputs:{...powerInputs,durationMs:-1}},{powerInputs,hold:'Cancelled'},
+        {kind:'raid',raidTier:8},{key:'362/Normal'},{move:'Ice Beam'},
         {baseMove:'Other'},{type:''},{source:live.source.slice(0,-1)}])
         assert.throws(()=>packet(change),/Invalid battle snapshot/);
 });

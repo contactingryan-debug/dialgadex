@@ -13,7 +13,7 @@ let jb_source_pkm, jb_source_spec, jb_source_cm, jb_audit_manifest, jb_plus_pred
 let jb_catch_profiles;
 let jb_future_moves = [];
 const CATCH_XL_URL = 'data/catch-xl-profiles.json?v=ebb12b28669b';
-const PLUS_PREDICTIONS_URL = 'data/plus-move-projections.json?v=9608d29d3c9b';
+const PLUS_PREDICTIONS_URL = 'data/plus-move-projections.json?v=59fb4189882d';
 const AUDIT_MANIFEST_URL = 'data/audit-overrides.json?v=167a805640b0';
 
 // The refresh job publishes one complete, checked battle dataset beside both boards.
@@ -137,7 +137,12 @@ function ValidReleaseReview(row) {
     if (row.status === 'Discovered') return row.kind === 'move' && Number.isSafeInteger(row.moveId);
     if (typeof row.slug !== 'string' || !/^[a-z0-9_-]{1,128}$/.test(row.slug) ||
             (row.field && !['fm','cm','elite_fm','elite_cm'].includes(row.field))) return false;
-    if (row.status === 'Needs review' && !row.awaitingProof) return true;
+    if (row.powerInputs !== undefined) {
+        const {attack,durationMs} = row.powerInputs || {};
+        if (row.kind !== 'mega' || row.hold || !Number.isSafeInteger(attack) || attack <= 0 || attack >= 2000 ||
+            !Number.isSafeInteger(durationMs) || durationMs <= 0 || durationMs > 60000) return false;
+    }
+    if (row.status === 'Needs review' && !row.awaitingProof && !row.powerInputs) return true;
     if (typeof row.key !== 'string' || !/^\d+\/[A-Za-z0-9_]+$/.test(row.key) ||
             typeof row.name !== 'string' || !row.name || !Number.isFinite(Date.parse(row.since))) return false;
     if (row.kind === 'raid' && ![1,3,4,5,6,8,9].includes(row.raidTier)) return false;
@@ -334,26 +339,12 @@ async function LoadJSONData() {
 
 // Keep local rules pristine. A later review can supersede or withdraw an assignment.
 function ApplyBattleData(battle) {
-    const {audit} = battleRules;
-    const predictions = structuredClone(battleRules.predictions);
+    const {audit, predictions} = battleRules;
     jb_unpatch = undefined;
     projectedPlusMoveCache = new Map();
-    jb_plus_predictions = predictions;
-    // An exact official and GM match replaces an estimate for this form only.
-    for (const review of battle.origin.releaseReviews || []) {
-        if (review.kind !== 'mega' || review.reviewed || !review.baseMove ||
-                !['Live','Scheduled'].includes(review.status) && !review.awaitingProof) continue;
-        const [id,form] = review.key.split('/');
-        const prior = predictions.assignments.find(r => r.id === +id && r.form === form);
-        const rule = {id:+id, form, pokemon:review.name, move:review.move, publishedPower:review.power,
-            type:review.type, baseMove:review.baseMove, hypothesis:false,
-            registryRow:prior?.registryRow ?? 10000 + predictions.assignments.length,
-            sources:['https://www.pokemongo.com/en/news/' + review.slug]};
-        if (prior) Object.assign(prior,rule);
-        else predictions.assignments.push(rule);
-    }
     jb_data_origin = battle.origin;
     const [roster, announced, fast, charged] = BATTLE_FILES.map(file => battle.data[file]);
+    jb_plus_predictions = BuildPlusMovePredictions(predictions, battle.origin, roster, announced);
     jb_audit_manifest = ConfirmScheduledRaids(audit, battle.origin, roster);
     jb_source_pkm = structuredClone(roster);
     jb_source_spec = structuredClone(announced);

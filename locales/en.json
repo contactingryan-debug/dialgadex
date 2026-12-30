@@ -651,6 +651,7 @@
     "plus-moves": {
         "projected": "Projected +move",
         "summary": "Projected +move for {pokemon}: {kind} base power {power}, energy {energy}, duration {seconds}s. Mega level scaling applies separately; availability is projected.",
+        "calibration": "Based on {count} verified raid powers.",
         "inputs": "Power model inputs: base Attack {attack}, parent duration {seconds}s; rounded to the nearest 5.",
         "hypothesis": "This move assignment is an unverified hypothesis.",
         "power-source": "source",

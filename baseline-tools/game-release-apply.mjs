@@ -6,7 +6,7 @@ const [roster,preview,fast,charged] = feeds;
 const key = p => p.id + '/' + p.form;
 const find = (list,r) => list?.find(p => key(p) === r.key);
 const live = r => r.status === 'Live';
-const active = r => r.key && !r.reviewed;
+const active = r => r.key && !r.reviewed && !r.powerOnly;
 const clean = (p, fields, name) => {
     for (const field of fields) if (p?.[field]) p[field] = p[field].filter(n => n !== name);
 };

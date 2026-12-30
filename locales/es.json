@@ -651,6 +651,7 @@
     "plus-moves": {
         "projected": "Movimiento + proyectado",
         "summary": "Movimiento + proyectado para {pokemon}: potencia base {power} ({kind}), energía {energy}, duración {seconds}s. El nivel Mega se aplica por separado; la disponibilidad es una proyección.",
+        "calibration": "Estimación basada en {count} potencias de incursión verificadas.",
         "inputs": "Datos del modelo: Ataque base {attack}, duración del movimiento original {seconds}s; redondeado al múltiplo de 5 más cercano.",
         "hypothesis": "La asignación de este movimiento es una hipótesis sin verificar.",
         "power-source": "de la fuente",

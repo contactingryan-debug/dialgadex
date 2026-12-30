@@ -10,7 +10,7 @@
         "roundTo": 5
     },
     "energy": 100,
-    "assumptions": "Use source and published powers first. Estimate missing base power from Mega base GO Attack and ordinary move duration using a least-squares fit to 23 verified raid powers, rounded to the nearest five. Assume 100 energy and parent timing for missing definitions. Apply Mega level scaling separately in the native calculator.",
+    "assumptions": "Use source and published powers first. Estimate missing base power from Mega base GO Attack and ordinary move duration using a least-squares fit to verified permanent raid powers (23 in the saved baseline, refitted on each verified update), rounded to the nearest five. Assume 100 energy and parent timing for missing definitions. Apply Mega level scaling separately in the native calculator.",
     "assignments": [
         {
             "id": 3,
