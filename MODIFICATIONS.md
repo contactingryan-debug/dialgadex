@@ -765,6 +765,8 @@ The calculation formulas and upstream data sources are unchanged.
   Best Against matchups, Great League sprites and search warnings.
 - Preview party moves on hover or keyboard focus. Click or press Enter to
   open the profile. On touchscreens, tap for moves and tap again to open.
+- In short desktop windows, place the preview beside the boss when it
+  fits there. Keep the tiles in place as counter names wrap.
 - Link the whole tile for nearby species and alternate forms. Keep the
   shiny toggle on the current profile and preserve links to ranked levels
   and the selected language.

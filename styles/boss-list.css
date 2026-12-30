@@ -320,8 +320,9 @@
     overflow-wrap:anywhere;
 }
 #boss-preview.boss-preview-hover {
+    container:boss-preview / inline-size;
     inset:var(--boss-top) auto auto var(--boss-left);
-    width:min(25rem, 100vw - 16px);
+    width:min(25rem, 100vw - 16px, var(--boss-side-width, 25rem));
     max-height:var(--boss-room);
     overscroll-behavior:contain;
     padding:.6rem .9rem .9rem;
@@ -469,6 +470,11 @@
     margin:0;
     text-align:left;
     text-wrap:balance;
+}
+/* Reserve the switch row before a long name can move a counter under the pointer. */
+@container boss-preview (max-width:320px) {
+    .party-footer { min-height:calc(4lh + 44px); }
+    .party-status { flex-basis:100%; }
 }
 .party-move {
     display:flex;

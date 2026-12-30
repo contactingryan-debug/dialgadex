@@ -820,6 +820,7 @@ try {
     await selected('super-mega');
     await tab('five-star').click();
     await selected('five-star');
+    await page.setViewportSize({width:1024,height:600});
     await page.locator('.boss-entry[data-key="150/Normal"]').hover();
     await image.waitFor({state:'visible',timeout:20000});
     assert.match(await image.getAttribute('src'),/\/black-white\/animated\/150\.gif$/);
@@ -828,8 +829,39 @@ try {
     const mewtwoImage=await image.boundingBox();
     const mewtwoName=await title.boundingBox();
     assert(mewtwoImage.x+mewtwoImage.width <= mewtwoName.x,'The preview should show the form beside its name.');
+    const counter = popup.locator('#boss-party[aria-busy="false"] li').filter({hasText:'Dawn Wings'});
+    await counter.hover();
+    assert.deepEqual(await popup.locator('.party-move').allTextContents(), ['Shadow Claw','Moongeist Beam*']);
+    assert(await popup.evaluate(el => {
+        const card = el.getBoundingClientRect();
+        const moves = el.querySelector('.party-status').getBoundingClientRect();
+        const boss = document.querySelector('.boss-entry.boss-selected').getBoundingClientRect();
+        return card.top >= 0 && card.bottom <= innerHeight && card.left >= 0 && card.right <= innerWidth
+            && (card.right <= boss.left || card.left >= boss.right || card.top >= boss.bottom || card.bottom <= boss.top)
+            && moves.top >= card.top && moves.bottom <= card.bottom && el.scrollTop === 0;
+    }), 'Show both moves on hover without covering Mewtwo or scrolling the preview in short windows.');
+    await counter.click();
+    await page.locator('#pokedex-page').waitFor();
+    const profile = new URL(page.url()).searchParams;
+    assert.deepEqual([profile.get('p'),profile.get('f')], ['800','Dawn_wings']);
+    await page.mouse.move(0,0);
+    await page.goBack();
+    await selected('five-star');
+    await popup.waitFor({state:'hidden'});
+
+    // Beside a middle column in a split window, the switch needs its own row.
+    await page.setViewportSize({width:660,height:550});
+    await page.locator('.boss-entry[data-key="249/Normal"]').hover();
+    const narrowTile = popup.locator('#boss-party[aria-busy="false"] li').first();
+    await narrowTile.waitFor();
+    const beforeMoves = await narrowTile.boundingBox();
+    await narrowTile.hover();
+    await selectedMoves(popup);
+    assert.deepEqual(await narrowTile.boundingBox(), beforeMoves, 'A wrapping name must not move the hovered tile.');
+    assert(await popup.evaluate(el => el.scrollHeight <= el.clientHeight));
     await page.mouse.move(0,0);
     await popup.waitFor({state:'hidden'});
+    await page.setViewportSize({width:1100,height:900});
 
     await tab('mega').click();
     await selected('mega');

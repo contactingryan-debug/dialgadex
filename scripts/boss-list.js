@@ -435,11 +435,26 @@ function FitBossPreview(restoreTop) {
         const top = Math.max(document.querySelector('header').getBoundingClientRect().bottom,
             document.getElementById('boss-jump-bar').getBoundingClientRect().bottom);
         const above = cell.top - top - 12, below = innerHeight - cell.bottom - 12;
+        const viewportWidth = document.documentElement.clientWidth;
+        const right = viewportWidth - cell.right;
+        const sideRoom = Math.max(cell.left, right) - 12;
         preview.style.setProperty('--boss-room', Math.max(above, below, 0) + 'px');
+        preview.style.removeProperty('--boss-side-width');
+        // Use the side of the boss if the moves would be clipped. Leave room for three tiles.
+        const beside = sideRoom >= 280 && preview.scrollHeight > preview.clientHeight;
+        if (beside) {
+            preview.style.setProperty('--boss-room', Math.max(innerHeight - top - 16, 0) + 'px');
+            preview.style.setProperty('--boss-side-width', sideRoom + 'px');
+        }
         const {width, height} = preview.getBoundingClientRect();
-        const left = Math.min(cell.left + (cell.width - width) / 2, innerWidth - width - 8);
-        preview.style.setProperty('--boss-left', Math.max(8, left) + 'px');
-        preview.style.setProperty('--boss-top', (below >= height ? cell.bottom + 4 : cell.top - height - 4) + 'px');
+        let left = cell.left + (cell.width - width) / 2;
+        let y = below >= height ? cell.bottom + 4 : cell.top - height - 4;
+        if (beside) {
+            left = right >= cell.left ? cell.right + 4 : cell.left - width - 4;
+            y = Math.max(top + 8, Math.min(cell.top + (cell.height - height) / 2, innerHeight - height - 8));
+        }
+        preview.style.setProperty('--boss-left', Math.max(8, Math.min(left, viewportWidth - width - 8)) + 'px');
+        preview.style.setProperty('--boss-top', y + 'px');
         return;
     }
     const card = preview.getBoundingClientRect();
