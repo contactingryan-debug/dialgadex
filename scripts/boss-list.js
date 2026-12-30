@@ -463,17 +463,16 @@ function ActivateBossTab(tab, hover = false) {
         bossHoverOrigin = null;
         UpdateURL(params);
     }
-    if (same) return;
-    if (category) SwitchBossCategory(tab);
-    else SelectBossListTier();
+    if (!same) SwitchBossTab(tab);
 }
 
-function SwitchBossCategory(tab) {
+function SwitchBossTab(tab) {
     const row = tab.parentElement;
-    const pill = row.querySelector('[aria-selected="true"] .boss-category-pill');
-    if (!pill || !tab.animate || !row.getAnimations
-        || matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches)
-        return SelectBossListTier();
+    const eggs = !!tab.dataset.tier;
+    const marker = eggs ? '.boss-egg-highlight' : '.boss-category-pill';
+    const current = row.querySelector('[aria-selected="true"] ' + marker);
+    const animate = current && tab.animate && row.getAnimations
+        && !matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches;
 
     // A shorter roster can change scrollY. Keep the motion relative to the row.
     const positions = parts => {
@@ -484,13 +483,15 @@ function SwitchBossCategory(tab) {
         });
     };
     // Start at the painted positions, even if another tap interrupts a slide.
-    const icons = [...row.querySelectorAll('.boss-category-icon')];
-    const from = positions([pill, ...icons]);
+    const pieces = [...row.querySelectorAll(eggs ? '.boss-egg, .boss-egg-base' : '.boss-category-icon')];
+    const from = animate && positions([current, ...pieces]);
+    for (const animation of row.getAnimations?.({subtree:true}) || []) animation.cancel();
     SelectBossListTier();
+    if (!from) return;
 
     // Let flex lay out the new name first. Only the artwork moves, never the hit targets.
-    const nextPill = tab.querySelector('.boss-category-pill');
-    const parts = [nextPill, ...icons];
+    const next = tab.querySelector(marker);
+    const parts = [next, ...pieces];
     const to = positions(parts);
     parts.forEach((el, i) => {
         if (!from[i].width || !to[i].width) return;
@@ -499,14 +500,16 @@ function SwitchBossCategory(tab) {
         const scale = from[i].width / to[i].width;
         if (!dx && !dy && scale === 1) return;
         const transform = `translate(${dx}px, ${dy}px) scaleX(${scale})`;
-        const timing = el === nextPill
+        const timing = el === next
             ? {duration:230, easing:'cubic-bezier(.3,.3,.22,1)'}
             : {duration:160, easing:'cubic-bezier(.22,.75,.25,1)'};
-        el.animate([{transform}, {transform:'none'}], timing);
+        // A moving egg can cross another button. Keep that button tappable.
+        el.animate([{transform, pointerEvents:'none'}, {transform:'none', pointerEvents:'none'}], timing);
     });
-    // Let the incoming icon clear the first letters before revealing the name.
-    tab.querySelector('.boss-category-label').animate([{opacity:0}, {opacity:1}],
-        {delay:105, duration:115, easing:'ease-out', fill:'backwards'});
+    // Give the wider egg tabs time to slide underneath longer tier names.
+    const fade = eggs ? {delay:135, duration:95} : {delay:105, duration:115};
+    tab.querySelector(eggs ? '.boss-egg-label' : '.boss-category-label').animate([{opacity:0}, {opacity:1}],
+        {...fade, easing:'ease-out', fill:'backwards'});
 }
 
 function BindBossList() {
@@ -674,12 +677,14 @@ function SelectBossTab(tabs, active) {
 
 function SelectBossListTier() {
     HideBossListPopup();
-    // Changing eggs mid-slide must not leave an animation running in a hidden row.
-    const row = document.querySelector('.boss-tier-group:not([hidden]) .boss-categories');
-    for (const animation of row?.getAnimations?.({subtree:true}) || []) animation.cancel();
     const params = new URLSearchParams(location.search);
     const tabs = [...document.querySelectorAll('.boss-egg-tab')];
     const active = tabs.find(tab => tab.dataset.tier === params.get('tier')) || tabs[0];
+    // Changing eggs mid-slide must not leave an animation running in a hidden row.
+    if (active.getAttribute('aria-selected') === 'false') {
+        const row = document.querySelector('.boss-tier-group:not([hidden]) .boss-categories');
+        for (const animation of row?.getAnimations?.({subtree:true}) || []) animation.cancel();
+    }
     SelectBossTab(tabs, active);
     const tier = document.getElementById(active.getAttribute('aria-controls'));
     const categories = [...tier.querySelectorAll('.boss-category-tab')];
@@ -700,6 +705,8 @@ function RenderBossList() {
         tabs.append($('<button type="button" class="boss-egg-tab" role="tab"></button>').attr({
             id: tabID, 'data-tier': tier.key, 'aria-controls': panelID, 'aria-label': tierName, title: tierName,
         }).append(
+            $('<span class="boss-egg-base" aria-hidden="true"></span>'),
+            $('<span class="boss-egg-highlight" aria-hidden="true"></span>'),
             $('<img class="boss-egg" width="28" height="28" alt="">').attr('src', 'imgs/raids/' + tier.egg),
             $('<span class="boss-egg-label" aria-hidden="true"></span>').text(BossTierLabel(tier.key))));
         const section = $('<section class="boss-tier-group" role="tabpanel"></section>').attr({

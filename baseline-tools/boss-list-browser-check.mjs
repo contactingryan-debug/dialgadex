@@ -56,6 +56,45 @@ try {
         assert.equal(await visible.getAttribute('aria-labelledby'), await active.getAttribute('id'));
         assert.equal(await visible.getAttribute('data-category'), key);
     }
+    async function checkTabSlide(strip, marker, destination, redirect, restore, checkRedirect) {
+        // Seek the real motion synchronously so this check is independent of frame rate.
+        await page.emulateMedia({reducedMotion:'no-preference'});
+        const slide = await strip.evaluate((row, {destination, redirect, marker}) => {
+            for (const animation of row.getAnimations({subtree:true})) animation.finish();
+            const center = el => {
+                const box = el.getBoundingClientRect();
+                return box.left + box.width / 2;
+            };
+            const selected = () => row.querySelector('[aria-selected="true"]');
+            const from = center(selected());
+            row.querySelector(destination).click();
+            const highlight = selected().querySelector(marker);
+            if (!highlight?.getAnimations().length) return null;
+            const animations = row.getAnimations({subtree:true});
+            const duration = Math.max(...animations.map(a => a.effect.getComputedTiming().endTime));
+            const seek = fraction => {
+                for (const animation of animations) animation.currentTime = duration * fraction;
+                return center(highlight);
+            };
+            const start = seek(0);
+            const middle = seek(.35);
+            const to = center(selected());
+            row.querySelector(redirect).click();
+            const next = selected().querySelector(marker);
+            const resumed = center(next);
+            for (const animation of row.getAnimations({subtree:true})) animation.finish();
+            return {from, start, middle, to, resumed, end:center(next), target:center(selected())};
+        }, {destination, redirect, marker});
+        assert(slide, 'The highlight should slide to ' + destination);
+        assert(Math.abs(slide.start - slide.from) < 1 && slide.start < slide.middle && slide.middle < slide.to);
+        assert(Math.abs(slide.resumed - slide.middle) < 1 && Math.abs(slide.end - slide.target) < 1,
+            'Another selection should continue from the current position and settle on the new tab.');
+        await checkRedirect();
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await strip.locator(restore).evaluate(tab => tab.click());
+        assert.equal(await strip.evaluate(row => row.getAnimations({subtree:true}).length), 0);
+        await page.emulateMedia({reducedMotion:'no-preference'});
+    }
     const roster = (target = page) => target.locator('.boss-tier-rosters:visible');
     async function selected(key, target = page) {
         await panel(key, target).waitFor({timeout:120000});
@@ -70,12 +109,13 @@ try {
         assert(await tab(key, target).evaluate(tab => {
             const tier = document.getElementById(tab.getAttribute('aria-controls'));
             const strip = getComputedStyle(tier);
-            const selected = getComputedStyle(tab);
+            const highlight = tab.querySelector('.boss-egg-highlight');
+            const selected = getComputedStyle(highlight);
             const fill = strip.borderTopColor;
-            return Math.abs(tab.getBoundingClientRect().bottom - tier.getBoundingClientRect().top) < 1
+            return Math.abs(highlight.getBoundingClientRect().bottom - tier.getBoundingClientRect().top) < 1
                 && selected.backgroundColor === fill && strip.backgroundColor === fill && strip.borderTopWidth !== '0px'
                 && (selected.borderBottomWidth === '0px' || selected.borderBottomColor === 'rgba(0, 0, 0, 0)')
-                && [...tab.parentElement.children].every(other => other === tab || getComputedStyle(other).backgroundColor !== fill);
+                && [...tab.parentElement.querySelectorAll('.boss-egg-highlight')].filter(el => el.offsetWidth).length === 1;
         }), 'The selected egg should join a roster filled with the same color.');
     }
     const start = new URL(base); start.search = '?bosses';
@@ -462,6 +502,9 @@ try {
     await selected('super-mega');
     assert.equal(await page.evaluate(() => scrollY), 50, 'Hovering a shorter tier must keep the strip still.');
     await page.mouse.move(0,0);
+    await checkTabSlide(page.locator('#boss-tier-tabs'), '.boss-egg-highlight',
+        '#boss-tab-mega', '#boss-tab-legendary-mega', '#boss-tab-super-mega', () => selected('legendary-mega'));
+    await selected('super-mega');
     // Old release-filter bookmarks must now open the full tier.
     const legacy = new URL('?bosses&tier=super-mega&release=unreleased', base);
     await page.goto(legacy.href, {waitUntil:'domcontentloaded'});
@@ -549,44 +592,10 @@ try {
     await page.goto(invalid.toString(), {waitUntil:'domcontentloaded'});
     await selected('five-star');
     await selectedCategory('legendary');
-    // Seek the real motion synchronously so this check is independent of frame rate.
-    await page.emulateMedia({reducedMotion:'no-preference'});
-    const strip = panel('five-star').locator('.boss-categories');
-    const slide = await strip.evaluate(row => {
-        const center = el => {
-            const box = el.getBoundingClientRect();
-            return box.left + box.width / 2;
-        };
-        const selected = () => row.querySelector('[aria-selected="true"]');
-        const from = center(selected());
-        row.querySelector('#boss-category-ultra-beasts').click();
-        const pill = selected().querySelector('.boss-category-pill');
-        if (!pill?.getAnimations().length) return null;
-        const animations = row.getAnimations({subtree:true});
-        const duration = Math.max(...animations.map(a => a.effect.getComputedTiming().endTime));
-        const seek = fraction => {
-            for (const animation of animations) animation.currentTime = duration * fraction;
-            return center(pill);
-        };
-        const start = seek(0);
-        const middle = seek(.35);
-        const to = center(selected());
-        row.querySelector('#boss-category-sub-legendary').click();
-        const next = selected().querySelector('.boss-category-pill');
-        const resumed = center(next);
-        for (const animation of row.getAnimations({subtree:true})) animation.finish();
-        return {from, start, middle, to, resumed, end:center(next), target:center(selected())};
-    });
-    assert(slide, 'Changing Special categories should slide the highlight.');
-    assert(Math.abs(slide.start - slide.from) < 1 && slide.start < slide.middle && slide.middle < slide.to);
-    assert(Math.abs(slide.resumed - slide.middle) < 1 && Math.abs(slide.end - slide.target) < 1,
-        'Another selection should continue from the current position and settle on the new tab.');
-    await selectedCategory('sub-legendary');
-    await page.emulateMedia({reducedMotion:'reduce'});
-    await category('legendary').evaluate(tab => tab.click());
-    assert.equal(await strip.evaluate(row => row.getAnimations({subtree:true}).length), 0);
+    await checkTabSlide(panel('five-star').locator('.boss-categories'), '.boss-category-pill',
+        '#boss-category-ultra-beasts', '#boss-category-sub-legendary', '#boss-category-legendary',
+        () => selectedCategory('sub-legendary'));
     await selectedCategory('legendary');
-    await page.emulateMedia({reducedMotion:'no-preference'});
     invalid.search = '?bosses&tier=five-star&category=paradox';
     await page.goto(invalid.toString(), {waitUntil:'domcontentloaded'});
     await selectedCategory(hasParadox ? 'paradox' : 'legendary');
@@ -728,6 +737,7 @@ try {
             await tab(key).click();
             await selected(key, page);
             const compact = await tab(key).evaluate(tab => {
+                for (const animation of tab.parentElement.getAnimations({subtree:true})) animation.finish();
                 const label = tab.querySelector('.boss-egg-label');
                 const text = label.getBoundingClientRect();
                 const bounds = tab.getBoundingClientRect();
@@ -768,6 +778,17 @@ try {
                 });
             },reference);
             assert(aligned,`${key} should match the ${columns}-column static sprite grid at ${width}px.`);
+        }
+        if (width === 320) {
+            assert(await page.locator('#boss-tier-tabs').evaluate(row => {
+                const [first, second] = row.children;
+                second.click();
+                for (const animation of row.getAnimations({subtree:true})) animation.finish();
+                first.click();
+                const box = first.getBoundingClientRect();
+                const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+                return hit?.closest('[role="tab"]') === first;
+            }), 'An egg moving past another tab must not intercept its tap.');
         }
         const floette=page.locator('.boss-entry[data-key="670/Mega"]');
         await floette.hover();

@@ -11,10 +11,24 @@
 /* Let the tab outlines form the top of the card, sharing each adjoining edge. */
 #boss-tier-tabs {
     display:flex;
+    position:relative;
+    isolation:isolate;
+    overflow:clip;
     margin:-1px -1px 0;
     background:var(--col-bg);
 }
+/* Keep the curved joins inside the card's outside edges during a slide. */
+#boss-tier-tabs::after {
+    content:"";
+    position:absolute;
+    inset:auto 0 0;
+    height:12px;
+    border-inline:1px solid var(--col-outline);
+    pointer-events:none;
+}
 .boss-egg-tab {
+    position:relative;
+    overflow:visible;
     display:flex;
     flex:1 1 0;
     align-items:center;
@@ -24,23 +38,38 @@
     min-height:44px;
     margin-top:2px;
     padding:2px;
+    background:transparent;
+    border-color:transparent;
     border-radius:12px 12px 0 0;
     box-shadow:none;
     -webkit-tap-highlight-color:transparent;
 }
 .boss-egg-tab + .boss-egg-tab { margin-inline-start:-1px; }
-.boss-egg-tab:hover { box-shadow:none; }
+.boss-egg-tab:hover { background:transparent; box-shadow:none; }
 .boss-egg-tab[aria-selected="true"] {
-    position:relative;
     flex-grow:1.2;
-    z-index:1;
     margin-top:0;
+}
+/* The raised tab slides above the outlines and below all four eggs. */
+.boss-egg-base, .boss-egg-highlight {
+    position:absolute;
+    inset:-1px;
+    z-index:-2;
+    pointer-events:none;
+    border:1px solid var(--col-outline);
+    border-radius:inherit;
+    background:var(--col-widget-back);
+}
+.boss-egg-tab:hover .boss-egg-base { background:var(--col-widget-back-hover); }
+.boss-egg-tab[aria-selected="true"] .boss-egg-base { top:1px; }
+.boss-egg-tab[aria-selected="false"] .boss-egg-highlight { display:none; }
+.boss-egg-highlight {
+    z-index:-1;
     background:var(--col-widget);
     border-bottom-color:transparent;
 }
-/* Curve the shared border out into the tier strip, only where a tab has a neighbor. */
-.boss-egg-tab[aria-selected="true"]:not(:first-child)::before,
-.boss-egg-tab[aria-selected="true"]:not(:last-child)::after {
+/* Clip the curved joins at the outer edges of the row. */
+.boss-egg-highlight::before, .boss-egg-highlight::after {
     content:"";
     position:absolute;
     bottom:-1px;
@@ -50,8 +79,8 @@
     background:radial-gradient(circle at var(--corner) top,
         transparent 10.5px, var(--col-outline) 11px 11.5px, var(--col-widget) 12px);
 }
-.boss-egg-tab::before { right:100%; --corner:left; }
-.boss-egg-tab::after { left:100%; --corner:right; }
+.boss-egg-highlight::before { right:100%; --corner:left; }
+.boss-egg-highlight::after { left:100%; --corner:right; }
 .boss-egg-tab:focus:not(:focus-visible) { outline:none; }
 .boss-egg-tab:focus-visible { outline:2px solid var(--col-text); outline-offset:-4px; }
 .boss-egg { flex:none; margin:0; object-fit:contain; }

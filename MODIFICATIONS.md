@@ -647,3 +647,9 @@ The calculation formulas and upstream data sources are unchanged.
 - Slide and resize the highlight as the selection changes. A second tap
   redirects the slide from its current position. Keep the switch instant
   with reduced motion or forced colors.
+
+## December 29, 2026 — Raid tier transitions
+
+- Slide the raised tab between raid eggs as the new roster appears.
+  Keep the eggs tappable during the slide and switch instantly with
+  reduced motion or forced colors.

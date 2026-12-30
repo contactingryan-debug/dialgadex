@@ -221,9 +221,10 @@ Each tier and five-star category can be bookmarked, for example at
 Special follows [Serebii’s Pokémon categories](https://www.serebii.net/pokemon/specialpokemon.shtml).
 The icons represent Legendary, Sub-Legendary, Mythical and Ultra Beasts.
 The selected icon and name share a rounded highlight on the roster background.
-The other categories show just their icons. The highlight slides between
-categories while the roster updates immediately. Reduced motion and forced
-colors switch the highlight instantly. The Walking Wake tab appears
+The other categories show just their icons. The raised tab slides between
+eggs, and the rounded highlight slides between Special categories. The roster
+updates immediately. Both rows switch instantly with reduced motion or
+forced colors. The Walking Wake tab appears
 when at least one Paradox form qualifies for the roster. An old link to an
 empty Paradox category opens Legendary. Koraidon and Miraidon appear once
 under Legendary. See the [icon sources](imgs/raids/README.md#category-icons).
