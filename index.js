@@ -15,7 +15,7 @@ let raidPreloadPending = false;
 const raidFileSettings = [false, true].map(unreleased => GetRaidLeaderboardSettings(false, unreleased));
 
 const pages = [
-    {id: 'pokedex-page', template_path: 'templates/pokedex.html?v=5e1464a1885f', binder: BindPokeDex},
+    {id: 'pokedex-page', template_path: 'templates/pokedex.html?v=7da8b81fb940', binder: BindPokeDex},
     {id: 'strongest', template_path: 'templates/rankings.html?v=889850049abc', binder: BindRankings},
     {id: 'raid-leaderboard', template_path: 'templates/raid-leaderboard.html?v=708b6dd3f0c6', binder: BindRaidLeaderboard},
     {id: 'boss-list', template_path: 'templates/boss-list.html?v=d8ce799ccf5d', binder: BindBossList},

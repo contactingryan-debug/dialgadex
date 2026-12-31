@@ -801,3 +801,5 @@ The calculation formulas and upstream data sources are unchanged.
   separately. Use the short raid form names in profiles and counter links.
 - Preserve the expanded list and counter position on Back, including
   matchups where a Pokémon counters itself.
+- Add a compact Pokédex link option with unframed sprites, corner badges
+  and fitted move labels. Show counter names on inspection.

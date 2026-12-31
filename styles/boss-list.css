@@ -956,3 +956,125 @@
 @media (forced-colors:active) {
     .counter-modes button[aria-pressed="true"]::before { border:2px solid Highlight; }
 }
+
+/* Compact Pokédex links. Use the artwork for the score and status markers. */
+#dex-party.compact {
+    max-width:450px;
+    margin-inline:auto;
+    row-gap:2px;
+    padding-bottom:.55rem;
+    font-size:clamp(.65rem,2.8vw,.76rem);
+}
+#dex-party.compact li, #dex-party.compact .counter-link {
+    grid-row:span 3;
+    grid-template-columns:minmax(0,1fr);
+}
+#dex-party.compact li { padding-bottom:0; }
+#dex-party.compact li:nth-child(n+4) { padding-top:.65rem; }
+#dex-party.compact .party-art {
+    height:clamp(74px,21vw,98px);
+    overflow:visible;
+    background:none;
+    box-shadow:none;
+    outline:none;
+}
+#dex-party.compact .party-face { padding:9px 12px 3px; }
+#dex-party.compact .party-art:not(.party-strong)::before { content:none; }
+#dex-party.compact .party-strong {
+    --light:var(--move-color);
+    background:radial-gradient(ellipse 32% 6% at 50% 90%,var(--spark),transparent),
+        radial-gradient(ellipse 48% 52% at 50% 58%,color-mix(in srgb,var(--light) 48%,transparent),transparent);
+}
+#dex-party.compact .party-strong::before {
+    mask-image:radial-gradient(ellipse 50% 52% at 50% 54%,black 24%,transparent 96%);
+}
+#dex-party.compact .party-strong:has(.party-shadow) { --light:#b340ed; }
+#dex-party.compact .party-strong:has(.party-shadow)::before { mask:none; }
+#dex-party.compact .party-mega.party-strong { --light:#9979ff; }
+#dex-party.compact .strength-mark { top:1px; left:2px; font-size:clamp(.75rem,10cqw,.9rem); }
+.lightmode #dex-party.compact .party-strong .strength-mark { color:#06624e; text-shadow:0 0 3px white; }
+#dex-party.compact .party-shadow::after { width:16px; height:18px; left:2px; bottom:3px; }
+#dex-party.compact .mega-mark::after { width:16px; left:2px; bottom:3px; }
+#dex-party.compact .party-xl { width:18px; right:2px; bottom:3px; }
+
+/* Keep the two symbols on one vertical axis. The longer move centers the pair. */
+#dex-party.compact .counter-moves {
+    display:grid;
+    grid-row:span 2;
+    grid-template-rows:subgrid;
+    grid-template-columns:minmax(0,1fr);
+    min-width:0;
+    justify-self:center;
+    width:max-content;
+    max-width:100%;
+}
+#dex-party.compact .party-move {
+    justify-self:start;
+    justify-content:start;
+    align-self:center;
+    width:fit-content;
+    max-width:100%;
+    min-width:0;
+    box-sizing:border-box;
+    overflow:hidden;
+    /* The symbol has its own inset. Center it in the rounded end. */
+    gap:.13em;
+    padding:.13em var(--end-pad,.48em) .13em .17em;
+    text-align:left;
+    font-stretch:90%;
+    border-radius:2em;
+    font-weight:700;
+    letter-spacing:-.025em;
+    line-height:1.12;
+    color:white;
+    background:var(--fill, #60566a);
+    text-shadow:0 1px 1px #1b0e2090,0 0 2px #1708256b;
+}
+#dex-party.compact .party-move i { width:1.43em; height:1.43em; background:none; }
+#dex-party.compact .party-move img { filter:url(#dex-move-symbol); transform:scale(1.35); }
+@media (max-width:370px) {
+    #dex-party.compact .party-move { font-stretch:condensed; }
+}
+@media (max-width:345px) {
+    #dex-party.compact .party-move { font-stretch:55%; }
+}
+/* The GO type colors fill each label. The narrow water and electric
+   symbols need a little more space at the opposite end for balance. */
+.counter-moves > [data-type="Normal"] { --fill:#9099a1; }
+.counter-moves > [data-type="Fire"] { --fill:#ff9c54; }
+.counter-moves > [data-type="Water"] { --fill:#4e90d6; --end-pad:.63em; }
+.counter-moves > [data-type="Grass"] { --fill:#60b953; }
+.counter-moves > [data-type="Electric"] { --fill:#f4d23d; --end-pad:.6em; }
+.counter-moves > [data-type="Ice"] { --fill:#73cec0; }
+.counter-moves > [data-type="Fighting"] { --fill:#ce406a; }
+.counter-moves > [data-type="Poison"] { --fill:#a566c7; }
+.counter-moves > [data-type="Ground"] { --fill:#d97745; }
+.counter-moves > [data-type="Flying"] { --fill:#8fa8dd; }
+.counter-moves > [data-type="Psychic"] { --fill:#f86d74; }
+.counter-moves > [data-type="Bug"] { --fill:#90c12d; }
+.counter-moves > [data-type="Rock"] { --fill:#c7b78b; }
+.counter-moves > [data-type="Ghost"] { --fill:#5369ac; }
+.counter-moves > [data-type="Dragon"] { --fill:#0969c1; }
+.counter-moves > [data-type="Dark"] { --fill:#5a5366; }
+.counter-moves > [data-type="Steel"] { --fill:#53879c; }
+.counter-moves > [data-type="Fairy"] { --fill:#ed92e4; }
+
+#dex-party.compact .counter-metric {
+    inset:50% auto auto 50%;
+    transform:translate(-50%,-50%);
+    width:max-content;
+    max-width:100%;
+    box-sizing:border-box;
+    text-align:center;
+    padding:.35rem;
+    line-height:1.25;
+    font-size:.68rem;
+    background:var(--col-drawer-bg);
+    box-shadow:0 2px 9px var(--col-elevation);
+}
+#dex-party.compact .party-name { font-size:.75rem; padding:0 0 2px; color:var(--col-accent); }
+#dex-party.compact a.party-selected:not(:focus-visible) { outline:none; }
+.icon-sheet-unavailable #dex-party.compact .party-face:has(.pokemon-icon) .counter-metric { display:block; }
+@media (forced-colors:active) {
+    #dex-party.compact .party-move { border:1px solid ButtonText; text-shadow:none; }
+}

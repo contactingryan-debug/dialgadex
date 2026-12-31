@@ -81,6 +81,52 @@ try {
         assert.equal(await page.locator('#pokedex h1').innerText(), id === 646 ? 'Kyurem' : name);
         if (id === 646) assert.equal(await page.locator('.profile-form').innerText(), 'White');
     }
+    // The compact URL leaves the standard view alone and keeps the same builds.
+    await visit('?p=36&f=Mega');
+    const scores = () => grid.locator('a').evaluateAll(items => items.map(a =>
+        [a.ariaLabel, a.getAttribute('aria-description'), a.querySelector('.strength-mark').textContent]));
+    const ordinary = await scores();
+    const fullHeight = (await grid.boundingBox()).height;
+    assert.equal(await grid.locator('.party-name:visible').count(), 6);
+    await visit('?p=36&f=Mega&compact');
+    assert.deepEqual(await scores(), ordinary);
+    assert.equal(await grid.locator('.party-name:visible').count(), 0, 'Keep names off the compact lineup until inspection.');
+    assert((await grid.boundingBox()).height < fullHeight * .8, 'Fit both rows into less vertical space.');
+    for (const width of [320,390,1200]) {
+        await page.setViewportSize({width,height:844});
+        const layout = await grid.locator('a').evaluateAll(items => items.map(a => {
+            const box = el => el.getBoundingClientRect();
+            const moves = [...a.querySelectorAll('.party-move')];
+            const icons = moves.map(m => box(m.querySelector('.pokemon-type')));
+            const art = a.querySelector('.party-art'), mark = box(a.querySelector('.strength-mark'));
+            return {
+                top:box(art).top, framed:getComputedStyle(art).boxShadow !== 'none',
+                scoreInCorner:mark.left - box(art).left < 10 && mark.top - box(art).top < 10,
+                aligned:Math.abs(icons[0].x - icons[1].x) < 1,
+                fits:moves.every(m => m.scrollWidth <= m.clientWidth + 1 && box(m).width <= box(a).width + 1),
+                colored:moves.every(m => getComputedStyle(m).backgroundColor !== 'rgba(0, 0, 0, 0)'),
+                fitted:box(moves[0]).width < box(a).width - 4,
+            };
+        }));
+        assert.equal(new Set(layout.map(x => x.top)).size, 2);
+        assert(layout.every(x => !x.framed && x.scoreInCorner && x.aligned && x.fits && x.colored));
+        assert(layout.some(x => x.fitted), 'Short moves should hug their contents.');
+    }
+    await page.setViewportSize({width:390,height:844});
+    const white = grid.locator('a[href*="p=646&f=White"]');
+    await white.tap();
+    assert(await white.locator('.party-name').isVisible());
+    assert(await white.locator('.counter-metric').isVisible());
+    await white.tap();
+    await page.waitForURL(url => url.searchParams.get('p') === '646' && url.searchParams.has('compact'));
+    await grid.locator('a').first().waitFor();
+    await page.goBack();
+    await white.waitFor();
+    await white.tap();
+    await page.locator('#dex-all').tap();
+    assert.equal(await grid.locator('.party-move').count(), 24);
+    assert.equal(await grid.locator('.counter-metric:visible').count(), 0, 'A changed list should start with the artwork unobstructed.');
+
     await visit('?p=898&f=Normal');
     const checkWeaknesses = async () => {
         await grid.locator('a').first().waitFor();

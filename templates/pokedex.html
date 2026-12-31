@@ -32,6 +32,12 @@
                     </div>
                     <p id="dex-mode-help"></p>
                 </div>
+                <!-- Keep the white type symbol and let the move label supply its solid background. -->
+                <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+                    <filter id="dex-move-symbol" color-interpolation-filters="sRGB">
+                        <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2.6 2.6 2.6 1 -7.8"/>
+                    </filter>
+                </svg>
                 <ol id="dex-party" class="raid-party"></ol>
                 <p id="dex-party-status" role="status"></p>
                 <button type="button" id="dex-more" aria-controls="dex-party" hidden></button>

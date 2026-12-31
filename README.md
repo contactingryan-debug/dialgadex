@@ -328,6 +328,13 @@ to see the numeric rating. Click or press Enter to open the matching form.
 On touchscreens, tap once to inspect a card and again to open it. Back
 returns to the card in the list. Reduced motion uses still sprites.
 
+Add `&compact` to a Pokédex link such as `?p=36&f=Mega&compact` for the
+compact layout. The percentage sits at the upper left of each sprite.
+The Shadow or Mega badge and matching XL candy occupy the lower corners.
+Both moves appear in short, type-colored labels. Tap once, hover or focus
+to see the name and rating. The layout follows links to other Pokédex
+entries. Opening a regular link restores the standard view.
+
 Choose **All** for the full ranking, starting with 12 cards. **Show 12
 more** adds the next four rows. Several Megas can appear, including ones
 that do not boost this catch. **Filters** includes Unreleased, Shadow,
