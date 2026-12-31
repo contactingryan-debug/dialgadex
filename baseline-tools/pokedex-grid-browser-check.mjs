@@ -81,17 +81,16 @@ try {
         assert.equal(await page.locator('#pokedex h1').innerText(), id === 646 ? 'Kyurem' : name);
         if (id === 646) assert.equal(await page.locator('.profile-form').innerText(), 'White');
     }
-    // The compact URL leaves the standard view alone and keeps the same builds.
-    await visit('?p=36&f=Mega');
+    // Existing preview bookmarks and ordinary Pokédex links now show the same compact grid.
     const scores = () => grid.locator('a').evaluateAll(items => items.map(a =>
         [a.ariaLabel, a.getAttribute('aria-description'), a.querySelector('.strength-mark').textContent]));
-    const ordinary = await scores();
-    const fullHeight = (await grid.boundingBox()).height;
-    assert.equal(await grid.locator('.party-name:visible').count(), 6);
     await visit('?p=36&f=Mega&compact');
-    assert.deepEqual(await scores(), ordinary);
-    assert.equal(await grid.locator('.party-name:visible').count(), 0, 'Keep names off the compact lineup until inspection.');
-    assert((await grid.boundingBox()).height < fullHeight * .8, 'Fit both rows into less vertical space.');
+    const preview = await scores();
+    assert.equal(await grid.locator('a[href*="compact"]').count(), 0, 'New links should use ordinary Pokédex URLs.');
+    await visit('?p=36&f=Mega');
+    assert.deepEqual(await scores(), preview);
+    assert.equal(await grid.locator('.party-name:visible').count(), 0, 'Keep names off the lineup until inspection.');
+    assert((await grid.boundingBox()).height < 300, 'Keep both rows compact on a 390px phone.');
     for (const width of [320,390,1200]) {
         await page.setViewportSize({width,height:844});
         const layout = await grid.locator('a').evaluateAll(items => items.map(a => {
@@ -118,8 +117,9 @@ try {
     assert(await white.locator('.party-name').isVisible());
     assert(await white.locator('.counter-metric').isVisible());
     await white.tap();
-    await page.waitForURL(url => url.searchParams.get('p') === '646' && url.searchParams.has('compact'));
+    await page.waitForURL(url => url.searchParams.get('p') === '646' && !url.searchParams.has('compact'));
     await grid.locator('a').first().waitFor();
+    assert.equal(await grid.locator('.party-name:visible').count(), 0, 'Use the compact layout after navigating.');
     await page.goBack();
     await white.waitFor();
     await white.tap();

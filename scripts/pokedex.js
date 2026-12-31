@@ -1,16 +1,11 @@
 let pokedexCounterRequest = 0;
 let pokedexCounterData = null;
 
-// Keep the compact layout scoped to the link, including form changes and Back.
-function UseCompactCounters() {
-    return new URLSearchParams(location.search).has('compact');
-}
-
 function PokedexHref({id, form}, {level, counters} = {}) {
     const params = new URLSearchParams({p:id, f:form});
     if (level != null) params.set('lvl', level);
     if (currentLocale !== 'en') params.set('lang', currentLocale);
-    return '?' + params + (UseCompactCounters() ? '&compact' : '') + (counters ? '#counters' : '');
+    return '?' + params + (counters ? '#counters' : '');
 }
 
 // Follow the same URL in the app, in a new tab and from a copied link.
@@ -146,7 +141,6 @@ function UpdatePokedexURL(pokedex_mon) {
             + String(pokedex_mon.ivs.hp).padStart(2, "0");
     }
 
-    if (UseCompactCounters()) url += '&compact';
     UpdateURL(url);
 }
 
@@ -328,7 +322,7 @@ async function LoadPokedexCounters(limit) {
     }
 }
 
-function BuildPokedexCounter(counter, compact) {
+function BuildPokedexCounter(counter) {
     const name = PartyCounterName(counter);
     const link = BuildPokedexLink(counter, {
         level:counter.level,
@@ -350,18 +344,13 @@ function BuildPokedexCounter(counter, compact) {
     }));
     const summary = DecoratePartyArt(art, face, counter, name);
     const metric = settings_metric + ' ' + FormatDecimal(counter.rat,1,2,2);
-    const rating = $('<span class="counter-metric"></span>').text(metric).appendTo(face);
-    const fast = BuildPartyMove(counter.fm_id, counter.fm_type, counter.fm, counter.fm_is_elite);
-    const charged = BuildPartyMove(counter.cm_id, counter.cm_type, counter.cm, counter.cm_is_elite);
     const label = $('<span class="party-name"></span>').text(name);
-    if (compact) {
-        rating.prepend(label);
-        fast.attr('data-type', counter.fm_type);
-        charged.attr('data-type', counter.cm_type);
-        link.append($('<span class="counter-moves"></span>').append(fast, charged));
-    } else {
-        link.append(label, fast, charged);
-    }
+    face.append($('<span class="counter-metric"></span>').text(metric).prepend(label));
+    const fast = BuildPartyMove(counter.fm_id, counter.fm_type, counter.fm, counter.fm_is_elite)
+        .attr('data-type', counter.fm_type);
+    const charged = BuildPartyMove(counter.cm_id, counter.cm_type, counter.cm, counter.cm_is_elite)
+        .attr('data-type', counter.cm_type);
+    link.append($('<span class="counter-moves"></span>').append(fast, charged));
     const moveDescription = move => [move.text(), move.children('.pokemon-type').attr('aria-label')].filter(Boolean).join(' ');
     link.attr({'aria-label':summary, 'aria-description':[moveDescription(fast), moveDescription(charged), metric].join(' · ')});
     return $('<li></li>').append(link);
@@ -381,17 +370,13 @@ function RenderPokedexCounters(limit = DEX_BATCH_SIZE, append = false) {
         if (superMax && !c.unlocked) return false;
         return xlOnly ? c.xl : mega && (!hideNonXL || c.xl);
     }) : party;
-    const compact = UseCompactCounters();
-    const row = $('#dex-party').toggleClass('compact', compact);
-    // A compact name sits over the sprite. Clear it before the list changes.
-    if (compact) row.find('.party-selected').removeClass('party-selected');
-    const selected = row.find('.party-selected').attr('href');
-    if (!append) row.empty();
+    const row = $('#dex-party');
+    if (append) row.find('.party-selected').removeClass('party-selected');
+    else row.empty();
     const start = row.children().length;
     const end = Math.min(entries.length, Math.max(DEX_BATCH_SIZE, limit));
     orderWeaknesses(entries.slice(0, end));
-    row.append(entries.slice(start, end).map(c => BuildPokedexCounter(c, compact)[0])).attr('aria-busy','false');
-    if (selected && !append) row.find('a').filter((_, a) => a.getAttribute('href') === selected).addClass('party-selected');
+    row.append(entries.slice(start, end).map(c => BuildPokedexCounter(c)[0])).attr('aria-busy','false');
     const status = $('#dex-party-status').empty();
     if (!entries.length) status.text(all && xlOnly ? XLText('counter-empty') : BossListText('party-error'));
     else if (!all && !party.some(c => c.xl) && encounter.types.length) status.text(BossListText('no-xl'));

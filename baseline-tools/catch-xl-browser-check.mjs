@@ -146,12 +146,14 @@ try {
     await setCounterFilter('#counters-hide-non-xl',true);
     await setCounterFilter('#counters-xl-only',true);
     await page.locator('#dex-party a').first().tap();
+    assert.equal(await page.locator('#dex-party .party-selected .counter-metric:visible').count(),1);
     const bothFilters=await checkXLCounters();
     await setCounterFilter('#counters-hide-non-xl',false);
     assert.deepEqual(await checkXLCounters(),bothFilters,'XL-only must take precedence when both filters are selected.');
     assert.equal(await page.evaluate(()=>window.counterSearches),1,
         'Opening details and filtering XL options should reuse the original party ranking.');
-    assert.equal(await page.locator('#dex-party .party-selected').count(),1);
+    assert.equal(await page.locator('#dex-party .party-selected').count(),0,
+        'Clear the name and rating over the sprite when changing a filter.');
     // The leaderboard threshold has no effect here, and DPS remains the selected metric.
     const beforeDPS=await page.evaluate(()=>{const n=window.counterRenders;SetMetric('DPS');return n;});
     await page.waitForFunction(n=>window.counterRenders>n&&!document.querySelector('#counters-loading'),beforeDPS,{timeout:120000});

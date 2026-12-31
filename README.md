@@ -322,20 +322,17 @@ Megas get blue and pink rings. The flame, Mega symbol and qualifying XL
 candy stay visible at any rating.
 
 In a raid preview, hover over a counter or focus it to see the moves.
-In the Pokédex, each animated card shows the fast move and charged move
-with type icons. An asterisk marks limited availability. Hover or focus
-to see the numeric rating. Click or press Enter to open the matching form.
-On touchscreens, tap once to inspect a card and again to open it. Back
-returns to the card in the list. Reduced motion uses still sprites.
+The Pokédex shows three animated sprites per row. The percentage sits at
+the upper left of each sprite. The Shadow or Mega badge and matching XL
+candy occupy the lower corners. Type-colored labels show the fast move
+and charged move. An asterisk marks limited availability.
 
-Add `&compact` to a Pokédex link such as `?p=36&f=Mega&compact` for the
-compact layout. The percentage sits at the upper left of each sprite.
-The Shadow or Mega badge and matching XL candy occupy the lower corners.
-Both moves appear in short, type-colored labels. Tap once, hover or focus
-to see the name and rating. The layout follows links to other Pokédex
-entries. Opening a regular link restores the standard view.
+Hover or focus to see the counter's name and numeric rating. Click or
+press Enter to open the matching form. On touchscreens, tap once to see
+the details and again to open the form. Back returns to the same spot
+in the list. Reduced motion uses still sprites.
 
-Choose **All** for the full ranking, starting with 12 cards. **Show 12
+Choose **All** for the full ranking, starting with 12 counters. **Show 12
 more** adds the next four rows. Several Megas can appear, including ones
 that do not boost this catch. **Filters** includes Unreleased, Shadow,
 Legendary, Elite Moves and Mixed Types. In All, the Mega, Super Max and

@@ -114,7 +114,10 @@ try {
                 const box = el.getBoundingClientRect();
                 const metric = el.querySelector('.counter-metric').getBoundingClientRect();
                 const percent = el.querySelector('.strength-mark').getBoundingClientRect();
-                return box.left >= 0 && box.right <= innerWidth && metric.left >= percent.right
+                const art = el.querySelector('.counter-art').getBoundingClientRect();
+                return box.left >= 0 && box.right <= innerWidth
+                    && metric.left >= art.left && metric.right <= art.right && metric.bottom <= art.bottom
+                    && metric.top >= percent.bottom && el.querySelector('.party-name').offsetHeight > 0
                     && el.scrollWidth <= el.clientWidth + 1 && el.querySelectorAll('.party-move').length === 2;
             }), 'Keep the two moves and the raw metric in bounds without covering the percentage.');
         }
