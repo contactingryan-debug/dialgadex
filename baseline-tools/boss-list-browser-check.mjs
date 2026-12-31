@@ -363,14 +363,19 @@ try {
         return card.locator('.party-panel').evaluate(panel => {
             const row = panel.querySelector('.party-weaknesses');
             const box = row.getBoundingClientRect();
-            const tiles = panel.querySelector('.raid-party').getBoundingClientRect();
-            if (tiles.top < box.bottom || tiles.top - box.bottom > 12
+            const party = panel.querySelector('.raid-party');
+            const tiles = party.getBoundingClientRect();
+            if (tiles.top < box.bottom || (party.id === 'boss-party' && tiles.top - box.bottom > 12)
                 || Math.abs(box.left - tiles.left) > 1 || Math.abs(box.right - tiles.right) > 1)
                 throw new Error('Center weaknesses across the full party, directly above the tiles.');
             return {
                 weaknesses:[...row.children].map(tag => tag.dataset.type),
-                counters:[...panel.querySelectorAll('.raid-party a')].map(link =>
-                    [link.getAttribute('aria-label'), link.parentElement.className, link.href]),
+                counters:[...panel.querySelectorAll('.raid-party a')].map(link => {
+                    const art = link.querySelector('.party-art') || link.parentElement;
+                    return [link.getAttribute('aria-label'), art.classList.contains('party-strong'),
+                        art.classList.contains('party-mega'), !!art.querySelector('.party-shadow'),
+                        !!art.querySelector('.party-xl'), link.href];
+                }),
             };
         });
     }
@@ -391,12 +396,12 @@ try {
         await links.first().waitFor();
         await links.locator('.party-xl img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
         const cells = await links.evaluateAll(items => items.map(link => {
-            const {x,y,width,height} = link.getBoundingClientRect();
+            const {x,y,width,height} = (link.querySelector('.counter-art') || link).getBoundingClientRect();
             const badge = link.querySelector('.party-xl');
             const candy = badge?.querySelector('img')?.getBoundingClientRect();
             const clock = badge?.querySelector('.xl-clock')?.getBoundingClientRect();
             const mark = link.querySelector('.strength-mark');
-            const slot = link.parentElement;
+            const slot = link.querySelector('.counter-art') || link.parentElement;
             const accent = getComputedStyle(slot, '::after');
             return {x,y,width,height, xl:!!badge?.offsetWidth, mega:!!link.querySelector('.mega-mark')?.offsetWidth,
                 candy:!!candy && candy.width >= 14 && candy.height >= 14 && candy.right <= x + width
@@ -984,8 +989,8 @@ try {
         if (width === 390) {
             assert.equal(await page.evaluate(()=>GetIncludeUnreleased()), false);
             await checkPartyGrid(popup);
-            assert.equal(await popup.locator('.party-xl .xl-clock').count(), 1,
-                'A current booster for a projected Floette catch retains the projection indicator.');
+            assert.equal(await popup.locator('.party-xl .xl-clock').count(), 0,
+                'A projected Floette encounter must not put a clock on a current booster.');
         }
         const box=await popup.boundingBox();
         assert(box.x>=0&&box.x+box.width<=width&&box.y>=0&&box.y+box.height<=900,'Hover preview must stay inside the viewport.');
@@ -1198,19 +1203,17 @@ try {
         'Keep the same ordered weaknesses, six picks, damage and XL markers in the Pokédex.');
     await checkPartyGrid(touch.locator('#counters'));
     assert(await touch.locator('#dex-unreleased').isChecked());
-    assert(await touch.locator('#counters-details').evaluate(section => section.open));
+    assert(await touch.locator('#counters-filters').isVisible());
     const countersTop=(await touch.locator('#counters').boundingBox()).y;
     const selectedForm=await touch.locator('#pokedex .img-container').boundingBox();
     assert(selectedForm.y>=64 && selectedForm.y+selectedForm.height<=countersTop && countersTop<300,
         'Show the selected form above the focused counters when arriving from Raid Bosses.');
     await touch.locator('#dex-party a').first().tap();
-    assert.deepEqual(await selectedMoves(touch.locator('#counters')), raidMoves);
-    await touch.locator('#counters-grid .counters-rat-row').first().tap();
-    const movesPopup = touch.locator('#counters-popup');
-    await movesPopup.waitFor();
-    assert.deepEqual(raidMoves, await movesPopup.locator('.counter-types span').allTextContents(),
-        'Use the same localized moves and limited-move markers as the full counter ranking.');
-    assert(await movesPopup.evaluate(el => el.getBoundingClientRect().left >= 0
+    const dexSelection = touch.locator('#dex-party .party-selected');
+    assert.deepEqual(await dexSelection.locator('.party-move').allTextContents(), raidMoves,
+        'Keep both localized moves and their limited-move markers in the expanded grid.');
+    assert(await dexSelection.locator('.counter-metric').isVisible());
+    assert(await dexSelection.evaluate(el => el.getBoundingClientRect().left >= 0
         && el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth + 1));
     await touch.goBack();
     await selected('super-mega',touch);
@@ -1219,9 +1222,10 @@ try {
     assert(await preview.locator('#boss-unreleased').isChecked());
     await preview.locator('#boss-view-dex').tap();
     await touch.locator('#dex-party a').first().waitFor();
-    assert.equal(await touch.locator('#counters-details').evaluate(section => section.open), false,
+    assert.equal(await touch.locator('#counters-filters').isVisible(), false,
         'The Pokédex action should open the compact view even for the same form.');
-    await touch.locator('#dex-current').tap();
+    await touch.locator('#dex-filters').tap();
+    await touch.locator('#dex-unreleased').uncheck();
     await touch.locator('#dex-party[aria-busy="false"] a').first().waitFor();
     assert(!await touch.evaluate(()=>GetIncludeUnreleased()));
     await touch.locator('#dex-unreleased').tap();
@@ -1290,7 +1294,7 @@ try {
     const destination = new URL(touch.url());
     assert.deepEqual(['p','f','lang'].map(key => destination.searchParams.get(key)), ['800','Dawn_wings','es']);
     await touch.locator('#pokedex-page').waitFor();
-    assert.equal(await touch.locator('#counters-details').evaluate(el => el.open), false);
+    assert.equal(await touch.locator('#counters-filters').isVisible(), false);
     await touch.goBack();
     await preview.waitFor();
     assert.equal(touch.url(), raidURL);

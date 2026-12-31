@@ -80,19 +80,10 @@ function XLText(key,params={}) { return FormatTranslation('catch-xl.'+key,params
 function CatchXLTypeText(types) { return (types || []).map(type=>TranslatedTypeName(type)).join(' / '); }
 function RaidCatchEncounterText(encounter) {
     if (!encounter?.types?.length) return XLText(encounter?.status === 'none' ? 'no-encounter' : 'unknown');
-    const form = GetFormText(encounter.id,encounter.form);
-    return TranslatedSpeciesName(encounter.id,encounter.name) + (form ? ' · '+form : '')
-        + ' ('+CatchXLTypeText(encounter.types)+')' + (encounter.status === 'projected' ? ' (P)' : '');
+    return PokemonDisplayName(encounter) + ' (' + CatchXLTypeText(encounter.types) + ')'
+        + (encounter.status === 'projected' ? ' · ' + AuditText('projected') : '');
 }
 function CatchXLMatchText(match) {
     const text=XLText(match?.reason || 'unknown-profile', {types:CatchXLTypeText(match?.matchedTypes),minLevel:match?.minLevel || 2});
     return text+(match?.projected && !['projected','projection-off'].includes(match.reason) ? ' (P)' : '');
-}
-function GetCatchXLBadge(match,compact=false) {
-    if (!match || match.reason === 'no-profile' || match.reason === 'no-match') return null;
-    const text = compact ? match.eligible ? match.projected ? 'XL P' : 'XL'
-        : match.reason === 'level-required' ? 'XL L2+' : match.reason === 'projection-off' ? 'XL P' : 'XL ?'
-        : CatchXLMatchText(match);
-    return $('<span class="xl-badge"></span>').toggleClass('xl-projected',!!match.projected)
-        .attr('title',CatchXLMatchText(match)+' '+XLText('active-note')).text(text);
 }

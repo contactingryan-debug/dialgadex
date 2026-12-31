@@ -1,7 +1,7 @@
 /* Reuse the native calculator in isolation so navigation and settings remain responsive. */
 let jb_pkm, jb_fm, jb_cm, jb_max_id, jb_catch_profiles;
-importScripts('catch-xl.js?v=8643279b5516');
-importScripts('pokemon_enums.js?v=8fe935c402ff', 'settings.js?v=63f6908f18cb', 'data-rules.js?v=78117dc06886', 'pokemon_utils.js?v=7d5dade1055d', 'calc.js?v=82d416bf7549');
+importScripts('catch-xl.js?v=8c1ac934ed79');
+importScripts('pokemon_enums.js?v=8fe935c402ff', 'settings.js?v=63f6908f18cb', 'data-rules.js?v=78117dc06886', 'pokemon_utils.js?v=e0b79943b739', 'calc.js?v=82d416bf7549');
 
 function IsRaidLeaderboardMega(pokemon) {
     return IsMegaPrimalUltraForm(pokemon);

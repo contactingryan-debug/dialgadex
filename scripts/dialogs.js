@@ -745,13 +745,13 @@ function BindSearchStringDialog() {
  * TODO: Probably can generalize this and use it for search results, table results
  */
 function GetMonSearchIssue(parent, pkm_obj, form_issue = false, shadow_issue = false, fm_issue = null, cm_issue = null) {
-    let form_text = GetFormText(pkm_obj.id, pkm_obj.form).replace(/\s+Forme?/,"");
+    let form_text = PokemonNameParts(pkm_obj).label;
     if (form_text == "" && form_issue) form_text = pkm_obj.form;
 
     const leftside = $("<div></div>");
     leftside.append(SetPokemonIcon($('<span class="pokemon-icon"></span>'), pkm_obj.id, pkm_obj.form));
     leftside.append(" <span class='strongest-name'>"
-        + TranslatedSpeciesName(pkm_obj.id, pkm_obj.name, pkm_obj.shadow)
+        + PokemonDisplayTitle(pkm_obj, pkm_obj.shadow)
         +"</span>");
     
     if (form_text.length > 0 && !form_issue)

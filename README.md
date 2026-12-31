@@ -297,40 +297,43 @@ future release. Incomplete learnsets and Max Battle-only forms remain excluded.
 The roster includes both release states independently of the leaderboard's
 Unreleased toggle.
 
-Both the raid preview and Pokédex show six counters in two rows of three,
-strongest first.
-**Lv. 4 now** includes one Mega with Level 4 released if its Candy XL boost
-matches the Pokémon you catch. The best matching Mega takes its place in
-damage order. Without a confirmed match, the sixth slot goes to another
-ordinary or Shadow counter. **+ Unreleased** includes future counters and
-assumes all Megas eventually unlock Level 4. It shares the Unreleased
-setting with the Pokédex. The link `?bosses&unreleased` opens this mode.
+The raid preview and **Top 6** on the Pokédex use the same six counters,
+strongest first. Each form appears once with its best moveset. If both the
+regular and Shadow builds qualify, the stronger one gets the spot.
 
-Hover over a counter or focus it with the keyboard to see its name and
-moves below the party. Click anywhere on the tile or press Enter to open
-that form in the Pokédex. On touchscreens, tap once for moves and tap the
-same tile again to open the Pokédex. Tap a different tile to compare moves.
-The fast move appears first, followed by the charged move. Each icon shows
-the move’s type. An asterisk marks a move with limited availability.
+**Lv. 4 now** reserves one spot for the best matching Candy XL booster with
+Level 4 released. Without a confirmed match the team gets a sixth ordinary
+or Shadow counter. **Unreleased** adds future counters and assumes every
+Mega can reach Level 4. The raid preview and Pokédex share that setting.
+Open `?bosses&unreleased` to start with it enabled.
 
-The rainbow candy in the lower right marks the catch XL booster. A small
-clock on the candy means the boost is projected.
+The rainbow candy marks a boost for the Pokémon you catch. A clock on the
+candy marks a projected booster or Level 4 unlock. A projected encounter
+is labeled on the catch line. For example, a future Calyrex encounter
+can use the current Mega Delphox boost without a clock.
 
-The best non-Mega, including Shadows, sets the 100% damage benchmark.
-A Mega can exceed 100%. Only counters at **95% or higher** get an aura
-and a mint percentage. The cutoff uses the unrounded rating, so a value
-just below 95% can display as 95% without an aura.
+The strongest non-transformed build, including Shadows, sets the 100%
+benchmark. A Mega can exceed 100%. Only ratings of **95% or higher** get
+an aura and mint percentage. A value just below the cutoff can round up
+to 95% without earning an aura. The light under the sprite matches its
+charged move. Regular counters get rays, Shadows get violet flames and
+Megas get blue and pink rings. The flame, Mega symbol and qualifying XL
+candy stay visible at any rating.
 
-The glow under the Pokémon matches its charged move type. Regular counters
-get a burst of rays, Shadows get violet flames and Megas get blue and pink
-rings. The Shadow flame, Mega symbol and XL candy stay visible at any rating.
+In a raid preview, hover over a counter or focus it to see the moves.
+In the Pokédex, each animated card shows the fast move and charged move
+with type icons. An asterisk marks limited availability. Hover or focus
+to see the numeric rating. Click or press Enter to open the matching form.
+On touchscreens, tap once to inspect a card and again to open it. Back
+returns to the card in the list. Reduced motion uses still sprites.
 
-On a Pokémon’s page, **Movesets & filters** expands the full ratings grid,
-catch details and XL controls. Links ending in `#counters` open this section
-automatically. You can open the grid and change both XL filters without
-recalculating the ranking or losing your selection. Full-size counter sprites load
-only when the section opens. Select the sprite to open its Pokédex entry.
-Hover over a percentage or tap it once to inspect that moveset.
+Choose **All** for the full ranking, starting with 12 cards. **Show 12
+more** adds the next four rows. Several Megas can appear, including ones
+that do not boost this catch. **Filters** includes Unreleased, Shadow,
+Legendary, Elite Moves and Mixed Types. In All, the Mega, Super Max and
+XL filters update the existing list without recalculating damage.
+**Movesets & filters** and links ending in `#counters` open the filters
+with the party visible.
 
 Enamorus (Incarnate), Regidrago, and Regieleki use their later five-star raid
 profile (15,000 HP). Narrow, sourced corrections replace stale Elite tags;
@@ -630,16 +633,16 @@ Catch bonus profiles use ordinary Mega typing, with dedicated three-type rules
 for Primal Kyogre, Primal Groudon and Mega Rayquaza. Standard Mega/Primal profiles
 require at least High Level (2). Ultra Necrozma assumes Dragon/Psychic as an
 explicit user-approved projection, without inventing its level system or XL
-rate. This does not enable its placeholder learnset. Projected matches require
-Unreleased and carry P labels.
+rate. This does not enable its placeholder learnset. Projected booster
+profiles require Unreleased. A projected catch can use current boosters.
 
-Individual raid counter lists show catch details and XL badges and have an
-**XL boosting options only** filter with no strength threshold. Results use the
-selected metric and baseline from before XL filtering, then show the top ten
-compatible species. The Mega leaderboard uses its fixed 95% quality threshold.
-**Hide non-XL Megas / Primals / Ultras** is enabled by default, keeping regular
-counters alongside compatible transformations. Both filters preserve the same metric and baseline;
-when both are selected, XL boosting options only takes precedence.
+In the Pokédex **All** view, **XL boosting options only** shows compatible
+transformations at any rating. **Hide non-XL Megas / Primals / Ultras** also
+keeps ordinary and Shadow counters. Both options start off. XL-only takes
+precedence if both are selected. The optional **Super Max** filter limits
+transformations to those with Level 4 unlocked and a known boost profile.
+Unreleased assumes Level 4 for all transformations. These filters preserve
+the chosen metric and the best non-transformed benchmark.
 Catch-form rules, boost types, evidence, source links and unknown mappings are
 inspectable in Data Audit and Copy details. An active transformation is required
 at catch time; the feature predicts compatibility, not a guaranteed extra XL

@@ -79,7 +79,9 @@ try {
     await toggle.tap();
     assert.equal(await toggle.getAttribute('aria-expanded'),'false');
     assert.equal(await page.locator('#raid-lower-tiers').isVisible(),false);
-    await page.evaluate(()=>window.scrollTo(0,0));
+    // Settle the viewport before targeting the filter below the sticky header.
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+    await page.waitForFunction(()=>window.scrollY===0);
     assert.equal(await page.locator('#raid-super-max').isChecked(),true,'Super Max starts enabled.');
     assert(await page.evaluate(()=>raidLeaderboardResult.superMaxOnly
         &&raidLeaderboardResult.rows.every(r=>r.superMaxUnlocked)));
@@ -101,8 +103,10 @@ try {
         [382,'Primal Kyogre','Primal'],[800,'Necrozma','Ultra'],
     ].map(([id,name,form])=>RaidLeaderboardName({id,name,form},true).find('.raid-form').text())),
         ['','(X)','(Y)','(Primal)','(Ultra)']);
-    assert.equal(await page.evaluate(()=>RaidLeaderboardName({id:384,name:'Mega Rayquaza',form:'Mega'})
-        .find('.raid-form').text()),'(Mega)','Boss breakdowns must retain the fought Mega form.');
+    assert.deepEqual(await page.evaluate(()=>[
+        [384,'Mega Rayquaza','Mega'],[150,'Mega Mewtwo X','Mega'],[382,'Primal Kyogre','Mega'],
+    ].map(([id,name,form])=>RaidLeaderboardName({id,name,form}).text())),
+        ['Mega Rayquaza','Mega Mewtwo X','Primal Kyogre'],'Use the full transformation name in boss breakdowns.');
     for (const id of [382,383]) {
         const key=await page.evaluate(id=>raidLeaderboardResult.rows.find(r=>r.transformed&&r.id===id)?.key,id);
         if(!key)continue;

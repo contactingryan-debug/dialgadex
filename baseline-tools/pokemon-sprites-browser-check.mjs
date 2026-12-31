@@ -53,16 +53,17 @@ try {
     assert.equal(await dexParty.count(), 1, 'Put a compact party below the Pokédex profile.');
     await dexParty.locator('a').first().waitFor();
     assert.equal(await dexParty.locator('a').count(), 6);
-    assert.equal(await page.locator('#counters-details').evaluate(el => el.open), false);
-    assert.equal(await page.locator('#counters-grid .counter-art').count(), 0, 'Defer full-size art until requested.');
-    await page.locator('#counters-details > summary').press('Enter');
-    await page.locator('.counter-art .pokemon-sprite').first().waitFor({timeout:120000});
-    await page.locator('.counter-art .loading').first().waitFor({state:'detached'});
-    assert(await page.locator('#counters-grid > a').evaluateAll(cells => cells.length && cells.every(cell => {
+    assert.equal(await page.locator('#counters-filters').isVisible(), false);
+    await dexParty.locator('.counter-art .pokemon-sprite').first().waitFor({timeout:120000});
+    await dexParty.locator('.counter-art .loading').first().waitFor({state:'detached'});
+    assert(await dexParty.locator('a').evaluateAll(cells => cells.length === 6 && cells.every(cell => {
         const image = cell.querySelector('.pokemon-sprite')?.getBoundingClientRect();
-        const rating = cell.querySelector('.counter-ratings').getBoundingClientRect();
-        return image && rating.bottom <= image.top + 1 && image.width <= cell.clientWidth + 1;
-    })), 'Counter art must fit below each rating table.');
+        const art = cell.querySelector('.counter-art').getBoundingClientRect();
+        const move = cell.querySelector('.party-move').getBoundingClientRect();
+        return image && image.bottom <= art.bottom + 1 && art.bottom <= move.top && image.width <= cell.clientWidth + 1;
+    })), 'Keep the animated counter art inside its aura above the moves.');
+    await page.locator('#dex-all').press('Enter');
+    assert.equal(await dexParty.locator('.counter-art').count(), 12, 'Load the next six sprites only on expansion.');
 
     // Simulate failures on both mirrors. Never show normal colors with the shiny marker.
     const fail = route => route.fulfill({status:404});
@@ -95,17 +96,16 @@ try {
     await art('/black-white/animated/10034.gif');
     assert.equal(await selected.locator('.pokemon-img').count(), 1);
 
-    // The loading indicator should span the available columns without adding tracks.
-    await page.locator('#counters-details > summary').press('Enter');
-    await page.locator('#counters-grid .counter-art').first().waitFor();
+    // An empty ranking retains three columns and respects the motion preference.
+    await page.locator('#dex-party .counter-art').first().waitFor();
     await page.setViewportSize({width:375,height:812});
     await page.emulateMedia({reducedMotion:'reduce'});
     assert(await page.evaluate(() => {
-        const grid = document.getElementById('counters-grid');
+        const grid = document.getElementById('dex-party');
         const count = () => getComputedStyle(grid).gridTemplateColumns.split(' ').length;
         const before = count();
         ResetPokedexCounters();
-        return before < 10 && count() === before;
+        return before === 3 && count() === before;
     }));
     await page.locator('#counters-loading span').waitFor();
     assert(!await page.locator('#counters-loading img').isVisible());
@@ -142,7 +142,7 @@ try {
     await page.emulateMedia({reducedMotion:'reduce'});
     await go('?p=25&f=Horizons');
     await art('/pogo-256/pikachu-horizons.png');
-    await art('/pogo-256/pikachu-flying01.png', page.locator('#additional-containers').getByRole('link', {name:/Pikachu Flying/}));
+    await art('/pogo-256/pikachu-flying01.png', page.locator('#additional-containers').getByRole('link', {name:/Flying Pikachu/}));
     assert.equal(await page.locator('.pokemon-sprite[src$=".gif"]').count(), 0);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 
@@ -172,6 +172,7 @@ try {
         const boss = {...$('.boss-entry[data-key="150/Mega"]').data('boss'), _catchXLProjected:true};
         const roster = GetCalculationPokemon(true);
         const mega = roster.find(p => p.id === 150 && p.form === 'MegaY');
+        mega.super_max_released = false;
         const necrozma = {id:800, name:'Necrozma', form:'Dawn_wings', rat:100,
             fm:'Shadow Claw', fm_id:213, fm_type:'Ghost',
             cm:'Moongeist Beam', cm_id:405, cm_type:'Ghost', cm_is_elite:true};
@@ -184,9 +185,9 @@ try {
     const status = page.locator('#boss-party-status');
     const lines = async () => (await status.innerText()).trim().split(/\n+/);
     await party.getByRole('link', {name:/Necrozma.*100%/}).hover();
-    assert.deepEqual(await lines(), ['Necrozma (Dawn Wings)', 'Shadow Claw', 'Moongeist Beam*']);
+    assert.deepEqual(await lines(), ['Dawn Wings Necrozma', 'Shadow Claw', 'Moongeist Beam*']);
     await party.getByRole('link', {name:/XL \(Projected\)$/}).hover();
-    assert.deepEqual(await lines(), ['Mewtwo (Mega Y)', 'Psycho Cut', 'Shadow Ball*']);
+    assert.deepEqual(await lines(), ['Mega Mewtwo Y', 'Psycho Cut', 'Shadow Ball*']);
     assert.deepEqual(await status.getByRole('img').evaluateAll(icons => icons.map(icon => icon.ariaLabel)),
         ['Psychic', 'Ghost']);
     await party.getByRole('link', {name:/XL \(Projected\)$/}).press('Enter');

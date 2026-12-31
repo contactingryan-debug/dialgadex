@@ -29,24 +29,32 @@ function BuildPokedexLink(pokemon, options = {}) {
             if (options.beforeOpen(event, touch) === false) return;
         }
         history.pushState({}, '', this.getAttribute('href'));
-        CheckURLAndAct();
+        CheckURLAndAct({navigation:true});
     });
 }
 
 /**
  * Loads a Pokémon page.
  */
-async function LoadPokedex(pokedex_mon) {
+async function LoadPokedex(pokedex_mon, navigation = false) {
     if (!pokedex_mon || pokedex_mon.pokemon_id == 0) {
         LoadPokedexAndUpdateURL(GetPokeDexMon(1, "Normal", null, null));
         return;
     }
 
-    // A settings refresh can keep the current list open. A new visit starts compact.
-    const keepDetails = $("#counters-details[open]").is(":visible")
+    const sameForm = $('#pokedex-page').is(':visible')
         && current_pkm_obj?.id == pokedex_mon.pokemon_id && current_pkm_obj.form === pokedex_mon.form;
     if (!await LoadPage("pokedex-page")) return;
-    $('#counters-details').prop('open', keepDetails || location.hash === '#counters');
+    // A form can be its own counter. Back is a navigation even when the form is unchanged.
+    const saved = (navigation || !sameForm) && history.state?.dexCounters;
+    if (navigation || !sameForm) {
+        SetCounterMode(!!saved?.all);
+        SetCounterFilters(saved?.filters ?? (location.hash === '#counters'));
+        $('#dex-super-max, #counters-xl-only, #counters-hide-non-xl').prop('checked', false);
+        if (saved) {
+            for (const id of saved.checked) document.getElementById(id).checked = true;
+        }
+    }
 
     // sets the page title
     const pokemon_name = TranslatedSpeciesName(pokedex_mon.pokemon_id);
@@ -73,8 +81,6 @@ async function LoadPokedex(pokedex_mon) {
     const forms = GetPokemonForms(pokedex_mon.pokemon_id);
     const def_form = forms[0];
 
-    window.scrollTo(0,0);
-
     // Keep the selected form above the details and the species in Dex order below.
     $("#pokedex").empty().append(GetPokemonContainer(pokedex_mon.pokemon_id, false, pokedex_mon.form, {profile:true}));
     $("#main-container").append(GetPokemonContainer(pokedex_mon.pokemon_id, pokedex_mon.form === def_form, def_form));
@@ -100,7 +106,7 @@ async function LoadPokedex(pokedex_mon) {
         additional.append(GetPokemonContainer(pokedex_mon.pokemon_id, form === pokedex_mon.form, form));
     }
 
-    LoadPokedexData(pokedex_mon);
+    LoadPokedexData(pokedex_mon, saved);
 
     // Prevent Link
     return false;
@@ -111,7 +117,7 @@ async function LoadPokedex(pokedex_mon) {
  * pokemon being loaded.
  */
 function LoadPokedexAndUpdateURL(pokedex_mon) {
-    LoadPokedex(pokedex_mon);
+    LoadPokedex(pokedex_mon, true);
     UpdatePokedexURL(pokedex_mon);
 
     // Prevent Link
@@ -141,7 +147,7 @@ function UpdatePokedexURL(pokedex_mon) {
 /**
  * Loads one pokemon data for the Pokemon GO section.
  */
-async function LoadPokedexData(pokedex_mon) {
+async function LoadPokedexData(pokedex_mon, saved) {
     const pokemon = jb_pkm.find(entry =>
         entry.id == pokedex_mon.pokemon_id && entry.form == pokedex_mon.form);
     current_pkm_obj = pokemon;
@@ -149,11 +155,20 @@ async function LoadPokedexData(pokedex_mon) {
     $('#released').toggle(!!pokemon);
     if (!pokemon) return;
 
-    const counters = RefreshPokedexMatchups(pokemon);
-    if (location.hash === '#counters') {
+    const counters = RefreshPokedexMatchups(pokemon, saved?.count);
+    if (saved || location.hash === '#counters') {
         const page = pageRequest, request = pokedexCounterRequest;
         await counters;
-        if (page !== pageRequest || request !== pokedexCounterRequest || location.hash !== '#counters') return;
+        if (page !== pageRequest || request !== pokedexCounterRequest) return;
+        if (saved) {
+            const target = [...document.querySelectorAll('#dex-party a')].find(a => a.getAttribute('href') === saved.href);
+            if (target) {
+                target.focus({preventScroll:true});
+                window.scrollBy({top:target.getBoundingClientRect().top - saved.top, behavior:'instant'});
+                return;
+            }
+        }
+        if (location.hash !== '#counters') return;
         const section = document.getElementById('counters');
         if (section.offsetWidth) {
             section.tabIndex = -1;
@@ -231,39 +246,49 @@ async function LoadBestAgainst(pokemon) {
     }
 }
 
-function RefreshPokedexMatchups(pokemon) {
+function RefreshPokedexMatchups(pokemon, limit) {
     $('#best-against').prop('hidden', true).find('.card-body').empty();
     ResetPokedexCounters();
-    const counters = LoadPokedexCounters();
+    const counters = LoadPokedexCounters(limit);
     if (IsPokemonCalculationEligible(pokemon, GetIncludeUnreleased()))
         LoadBestAgainst(pokemon);
     return counters;
 }
 
-/**
- * Resets the pokemon go counters section for the current selected pokemon.
- */
 function ResetPokedexCounters() {
     pokedexCounterRequest++;
     pokedexCounterData = null;
-    $('#counters-popup').hide();
+    $('#dex-party').empty().attr('aria-busy', 'true');
+    $('#dex-more').prop('hidden', true);
     $('#counters-catch-note').empty();
-    $('#counters-xl-empty').prop('hidden', true);
     const message = GetTranslation('dex.counters.loading', 'Loading counters…');
-    const loading = $('<div id="counters-loading" role="status"></div>');
-    loading.append($('<img class="loading" src="imgs/loading.gif">').attr('alt', message),
-        $('<span></span>').text(message));
-    $('#counters-grid').empty().append(loading);
+    $('#dex-party-status').empty().append($('<span id="counters-loading"></span>').append(
+        $('<img class="loading" src="imgs/loading.gif">').attr('alt', message), $('<span></span>').text(message)));
 }
 
+function SetCounterFilters(open) {
+    $('#dex-filters').attr('aria-expanded', String(open));
+    $('#counters-filters').prop('hidden', !open);
+}
 
-/**
- * Loads best counters of selected pokemon.
- * Searches asynchronously through all the pokemon in the game and calculates
- * the best counters taking into account their effectiveness against the selected
- * mon and their resistance to the average of the selected mon's movesets.
- */
-async function LoadPokedexCounters() {
+function SetCounterMode(all) {
+    $('#dex-top').attr('aria-pressed', String(!all));
+    $('#dex-all').attr('aria-pressed', String(all));
+    $('.counters-xl-controls').prop('hidden', !all);
+    $('#dex-mode-help').text(all ? GetTranslation('dex.counters.all-help') : BossListText('party-help'));
+}
+
+function SaveCounterView(link) {
+    const checked = $('#dex-super-max:checked, #counters-xl-only:checked, #counters-hide-non-xl:checked')
+        .map((_, input) => input.id).get();
+    const dexCounters = {all:$('#dex-all').attr('aria-pressed') === 'true',
+        filters:!$('#counters-filters').prop('hidden'), checked, count:$('#dex-party li').length,
+        href:link.getAttribute('href'), top:link.getBoundingClientRect().top};
+    history.replaceState({...history.state, dexCounters}, '');
+}
+
+// Search once for both views. The Mega and XL controls only filter that ranking.
+async function LoadPokedexCounters(limit) {
     const request = ++pokedexCounterRequest;
     const boss = current_pkm_obj;
     const moves = GetPokemonDataQuality(boss).usable && !boss._raidRestriction && GetPokemonMoves(boss, 'Type-Match');
@@ -271,207 +296,95 @@ async function LoadPokedexCounters() {
         $('#counters').hide();
         return;
     }
-
-    $('#counters').show().attr('aria-label', GetTranslation('dex.counters.title'));
-    MoveFilterPopup('#counters-filters');
-    const show = PrepareRaidParty('dex', boss);
-    const search = {...GetSearchParms('Any', false), real_damage:true};
-    // Always consider XL boosters for the party. Apply the Mega filter only in the full list.
+    const title = GetTranslation('dex.counters.title');
+    $('#counters').show().attr('aria-label', title);
+    $('#dex-party').empty().attr({'aria-label':title, 'aria-description':BossListText('strength-help'), 'aria-busy':'true'});
+    const orderWeaknesses = PrepareRaidWeaknesses('dex', boss);
+    const search = {...GetSearchParms('Any', false), real_damage:true, suboptimal:false};
+    $('#counters-filters input[value]').each(function() { this.checked = search[this.value]; });
+    SetCounterMode($('#dex-all').attr('aria-pressed') === 'true');
+    $('#dex-unreleased').prop('checked', search.unreleased);
+    $('#dex-super-max').prop('disabled', search.unreleased);
     try {
         const counters = await GetStrongestVersus(GetEnemyParams(boss), {...search, mega:true});
         if (request !== pokedexCounterRequest || current_pkm_obj !== boss) return;
         const roster = GetCalculationPokemon(search.unreleased);
-        show(counters, roster, search.unreleased);
-        pokedexCounterData = {boss, roster, counters, search};
-        RenderCounterDetails();
+        orderWeaknesses(counters);
+        pokedexCounterData = {...RankRaidCounters(counters, roster, boss, settings_supermega_level, search.unreleased), search};
+        const {encounter} = pokedexCounterData;
+        $('#counters-catch-note').text(XLText('catch-label', {pokemon:RaidCatchEncounterText(encounter)}));
+        RenderPokedexCounters(limit);
     } catch (error) {
         if (request !== pokedexCounterRequest || current_pkm_obj !== boss) return;
-        show(null);
-        $('#counters-loading').text(BossListText('party-error'));
+        $('#dex-party').empty().attr('aria-busy', 'false');
+        $('#dex-party-status').text(BossListText('party-error'));
         console.error(error);
     }
 }
 
-// Wait for expansion before fetching full-size sprites or matching every move to a catch.
-function RenderCounterDetails() {
-    if (!pokedexCounterData || !document.getElementById('counters-details').open) return;
-    const {boss, roster, counters, search} = pokedexCounterData;
-    if (roster) {
-        const byKey = new Map(roster.map(p => [PokemonDataKey(p), p]));
-        const encounter = GetRaidCatchEncounter(boss, roster);
-        $('#counters-catch-note').text(XLText('catch-label', {pokemon:RaidCatchEncounterText(encounter)}));
-        for (const counter of counters) {
-            const pokemon = byKey.get(PokemonDataKey(counter)) || counter;
-            counter._catchEncounter = encounter;
-            counter._catchXL = GetCatchXLMatch(GetCatchXLBoostProfile(pokemon), encounter, settings_supermega_level, search.unreleased);
-        }
-        // Further XL filter changes need only the annotated ranking.
-        pokedexCounterData.roster = null;
-    }
-    const includeMegas = search.mega || $('#counters-xl-only').is(':checked');
-    ProcessAndSetCountersFromArray(includeMegas ? counters : counters.filter(counter => !IsMegaPrimalUltraForm(counter)));
-}
-
-/**
- * Processes the counters in the 'counters' array and sets them in the page.
- * Maximum 'max_counters' unique pokemon are displayed.
- * Maximum 'max_per_counter' movesets are displayed for each pokemon, but
- * movesets past the 'extra_moveset_cutoff' (ratio to top counter) are hidden.
- * 
- * The array contains the counters sorted in ascending order.
- */
-function ProcessAndSetCountersFromArray(counters, 
-    max_counters = 10, max_per_counter = 3, extra_moveset_cutoff = 0.7) {
-
-    // reverses counters arrays to be in descending order
-    counters = [...counters].reverse();
-
-    // Preserve the selected metric and baseline before narrowing to XL boosters.
-    const top_compare = GetComparisonMon(counters);
-    if ($('#counters-xl-only').is(':checked'))
-        counters = counters.filter(counter => counter._catchXL?.eligible === true);
-    else if ($('#counters-hide-non-xl').is(':checked'))
-        counters = counters.filter(counter => !IsMegaPrimalUltraForm(counter) || counter._catchXL?.eligible === true);
-    $('#counters-xl-empty').prop('hidden', counters.length > 0).text(XLText('counter-empty'));
-
-    // simplifies counters arrays into maps where each pokemon species is a key
-    let counters_s = new Map();
-    for (let counter of counters) {
-        const pok_uniq_id = GetUniqueIdentifier(counter, false, false);
-
-        if (!counters_s.has(pok_uniq_id))
-            counters_s.set(pok_uniq_id, [])
-        counters_s.get(pok_uniq_id).push(counter);
-    }
-
-    // converts simplified maps into one array containing arrays of counters
-    // for each pokemon species
-    const all_counters = Array.from(counters_s.values()).slice(0, max_counters);
-
-    // sets counters in the page
-
-    $("#counters-grid").empty();
-
-    for (let i = 0; i < all_counters.length; i++) { // for each counter...
-
-        let counter_0 = all_counters[i][0];
-
-        // sets counter's rating percentage span
-        const table_ratings = $("<table></table>");
-        for (let j = 0; j < all_counters[i].length && j < max_per_counter; j++) {
-            let counter = all_counters[i][j];
-
-            let rat_pct = 100 * counter.rat / top_compare;
-
-            if (j > 0 && rat_pct < extra_moveset_cutoff * 100)
-                continue;
-
-            const rat_pct_td = $("<td></td>");
-            rat_pct_td.append("<b>" + rat_pct.toFixed(0) + "</b><span style='font-size: 0.9em'>%</span>");
-
-            const rat_info_td = $("<td class=counters-rat-info></td>");
-            rat_info_td.html(((counter.mega)?"&nbsp;"+GetTranslation("dex.counters.mega-abbrev", " (M)"):"")
-                + ((counter.shadow)?"&nbsp;"+GetTranslation("dex.counters.shadow-abbrev", " (Sh)"):""));
-            if (rat_info_td.html() == "") rat_info_td.css("width", "25%");
-            const xlBadge=GetCatchXLBadge(counter._catchXL,true);
-            if (xlBadge) rat_info_td.append(xlBadge);
-            
-            const rat_tr = $("<tr class=counters-rat-row></tr>");
-            rat_tr.append(rat_pct_td);
-            rat_tr.append(rat_info_td);
-
-            if (Math.abs(rat_pct - 100) < 0.000001) {
-                rat_tr.addClass("contrast");
+function BuildPokedexCounter(counter) {
+    const name = PartyCounterName(counter);
+    const link = BuildPokedexLink(counter, {
+        level:counter.level,
+        beforeOpen(event, touch) {
+            if (touch && !link.hasClass('party-selected')) {
+                $('#dex-party .party-selected').removeClass('party-selected');
+                link.addClass('party-selected');
+                return false;
             }
-
-            rat_tr.data('counter', counter).on('pointerenter', function(event) {
-                if (event.pointerType === 'mouse') ShowCountersPopup(this, true, counter);
-            }).on('pointerleave', function(event) {
-                if (event.pointerType === 'mouse') ShowCountersPopup(this, false);
-            });
-            table_ratings.append(rat_tr);
+            SaveCounterView(link[0]);
         }
-
-        const label = [TranslatedSpeciesName(counter_0.id, counter_0.name),
-            GetFormText(counter_0.id, counter_0.form)].filter(Boolean).join(' ');
-        const tile = BuildPokedexLink(counter_0, {
-            label, level:counter_0.level,
-            beforeOpen(event, touch) {
-                const rating = event.target.closest('.counters-rat-row');
-                if (touch && rating && !rating.classList.contains('rat-selected')) {
-                    ShowCountersPopup(rating, true, $(rating).data('counter'), true);
-                    return false;
-                }
-            },
-        }).addClass('counter-link');
-
-        const div_img_wrapper = $('<div class="counter-art"></div>');
-        const loading = $('<img class="loading" src="imgs/loading.gif" alt="">');
-        div_img_wrapper.append(loading, BuildPokemonSprite(counter_0.id, counter_0.form, false, '',
-            () => loading.remove(), () => div_img_wrapper.text(label)));
-
-        const div_align_ratings = $("<div class='counter-ratings'></div>");
-        div_align_ratings.append(table_ratings);
-
-        $("#counters-grid").append(tile.append(div_align_ratings, div_img_wrapper));
-    }
+    }).addClass('counter-link');
+    const art = $('<span class="counter-art"></span>').appendTo(link);
+    const face = $('<span></span>').appendTo(art);
+    const loading = $('<img class="loading" src="imgs/loading.gif" alt="">');
+    face.append(loading, BuildPokemonSprite(counter.id, counter.form, false, '', () => loading.remove(), () => {
+        loading.remove();
+        SetPokemonIcon($('<span class="pokemon-icon"></span>').appendTo(face), counter.id, counter.form);
+    }));
+    const summary = DecoratePartyArt(art, face, counter, name);
+    const metric = settings_metric + ' ' + FormatDecimal(counter.rat,1,2,2);
+    face.append($('<span class="counter-metric"></span>').text(metric));
+    const fast = BuildPartyMove(counter.fm_id, counter.fm_type, counter.fm, counter.fm_is_elite);
+    const charged = BuildPartyMove(counter.cm_id, counter.cm_type, counter.cm, counter.cm_is_elite);
+    link.append($('<span class="party-name"></span>').text(name), fast, charged);
+    const moveDescription = move => [move.text(), move.children('.pokemon-type').attr('aria-label')].filter(Boolean).join(' ');
+    link.attr({'aria-label':summary, 'aria-description':[moveDescription(fast), moveDescription(charged), metric].join(' · ')});
+    return $('<li></li>').append(link);
 }
 
-/**
- * Shows or hides the popup of the counter whose rating percentage label is
- * currently being hovered.
- * 
- * Receives the object of the element being hovered, whether it should show or
- * hide the popup, and the counter object.
- */
-function ShowCountersPopup(hover_element, show, counter = null, touch = false) {
-
-    if (show && counter) {
-
-        // sets hover element's border for touch screens
-        if (touch) {
-            $(".counters-rat-row").removeClass("rat-selected");
-            $(hover_element).addClass("rat-selected");
-        }
-
-        // sets the popup's content
-
-        const form_text = GetFormText(counter.id, counter.form);
-
-        const name = "<p class='counter-name'>"
-            + TranslatedSpeciesName(counter.id, counter.name, counter.shadow)
-            + ((form_text.length > 0)
-                ? " <span class=small-text>(" + form_text + ")</span>" : "")
-            + "</p>"
-
-        $("#counters-popup").html(name
-            + "<p class='counter-metric'>" + settings_metric + " " + FormatDecimal(counter.rat,1,2,2) + "</p>"
-            + "<p class='counter-types'><span class='type-text bg-"
-                + ((counter.fm == "Hidden Power") ? "any-type" : counter.fm_type) + "'>"
-                + TranslatedMoveName(counter.fm_id, counter.fm_type, counter.fm) + ((counter.fm_is_elite) ? "*" : "")
-            + "</span> "
-            + "<span class='type-text bg-" + counter.cm_type + "'>"
-                + TranslatedMoveName(counter.cm_id, counter.cm_type, counter.cm) + ((counter.cm_is_elite) ? "*" : "") 
-            + "</span></p>");
-        if (counter._catchXL) $('#counters-popup').append($('<p class="counter-xl-note"></p>')
-            .text(XLText('catch-label',{pokemon:RaidCatchEncounterText(counter._catchEncounter)})+' · '+CatchXLMatchText(counter._catchXL)));
-
-        // sets popup's click callback for touch devices
-        $('#counters-popup').off('click');
-        if (touch) $('#counters-popup').on('click', () => hover_element.closest('a').click());
-
-        // Measure the translated moves and catch note before choosing a side of the rating.
-        const anchor = hover_element.getBoundingClientRect();
-        const popup = $('#counters-popup').show();
-        const {width, height} = popup[0].getBoundingClientRect();
-        const left = Math.max(8, Math.min(anchor.left + (anchor.width - width) / 2, document.documentElement.clientWidth - width - 8));
-        const top = anchor.bottom + height + 8 <= innerHeight ? anchor.bottom : anchor.top - height;
-        popup.offset({left:left + scrollX, top:Math.max(document.querySelector('header').getBoundingClientRect().bottom, top) + scrollY});
-
-    } else {
-        $(".counters-rat-row").removeClass("rat-selected");
-        // hides the popup
-        $("#counters-popup").css("display", "none");
+const DEX_BATCH_SIZE = 12;
+function RenderPokedexCounters(limit = DEX_BATCH_SIZE, append = false) {
+    if (!pokedexCounterData) return;
+    const {ranked, party, encounter, search} = pokedexCounterData;
+    const all = $('#dex-all').attr('aria-pressed') === 'true';
+    const xlOnly = $('#counters-xl-only').is(':checked');
+    const hideNonXL = $('#counters-hide-non-xl').is(':checked');
+    const superMax = !search.unreleased && $('#dex-super-max').is(':checked');
+    const mega = $('#dex-mega').is(':checked');
+    const entries = all ? ranked.filter(c => {
+        if (!IsMegaPrimalUltraForm(c)) return !xlOnly;
+        if (superMax && !c.unlocked) return false;
+        return xlOnly ? c.xl : mega && (!hideNonXL || c.xl);
+    }) : party;
+    const row = $('#dex-party');
+    const selected = row.find('.party-selected').attr('href');
+    if (!append) row.empty();
+    const start = row.children().length;
+    const end = Math.min(entries.length, Math.max(DEX_BATCH_SIZE, limit));
+    row.append(entries.slice(start, end).map(c => BuildPokedexCounter(c)[0])).attr('aria-busy','false');
+    if (selected && !append) row.find('a').filter((_, a) => a.getAttribute('href') === selected).addClass('party-selected');
+    const status = $('#dex-party-status').empty();
+    if (!entries.length) status.text(all && xlOnly ? XLText('counter-empty') : BossListText('party-error'));
+    else if (!all && !party.some(c => c.xl) && encounter.types.length) status.text(BossListText('no-xl'));
+    $('#dex-more').prop('hidden', end === entries.length).text(FormatTranslation('dex.counters.more',
+        {count:Math.min(DEX_BATCH_SIZE, entries.length - end)}));
+    $('#dex-filters').toggleClass('has-filters', search.unreleased || !search.shadow || !search.legendary
+        || !search.elite || !search.mixed || (all && (xlOnly || hideNonXL || superMax || !mega)));
+    if (append) {
+        const first = row.children().eq(start).find('a')[0];
+        first.focus({preventScroll:true});
+        first.scrollIntoView({block:'start', behavior:'instant'});
     }
 }
 
@@ -523,25 +436,32 @@ function UpdatePokemonStatsAndURL(edited = true) {
 }
 
 function BindPokeDex() {
-    BindRaidParty('dex');
-    BindRaidFilterDrawer('counters-filter-drawer');
-    $('#counters-details').on('toggle', function() {
-        if (pokedexCounterData?.roster) RenderCounterDetails();
+    $('#dex-filters').on('click', () => SetCounterFilters($('#counters-filters').prop('hidden')));
+    $('#dex-party-panel').on('keydown', event => {
+        if (event.key === 'Escape' && !$('#counters-filters').prop('hidden')) {
+            SetCounterFilters(false);
+            $('#dex-filters').trigger('focus');
+        }
     });
-    $('.counters-xl-controls input').on('change', RenderCounterDetails);
-    $('#dex-party-modes input').on('change', function() {
-        SetIncludeUnreleased(this.value === 'unreleased');
+    $('#dex-top, #dex-all').on('click', function() {
+        if (this.getAttribute('aria-pressed') === 'true') return;
+        SetCounterMode(this.id === 'dex-all');
+        RenderPokedexCounters();
+    });
+    $('#dex-more').on('click', () => RenderPokedexCounters($('#dex-party li').length + DEX_BATCH_SIZE, true));
+    $('#dex-unreleased').on('change', function() {
+        SetIncludeUnreleased(this.checked);
         CancelRaidLeaderboardLoad();
         RefreshPokedexMatchups(current_pkm_obj);
     });
-
-    // Options for Counters
-    $("#counters-filters").on("change", ":checkbox", function() {
-        if (current_pkm_obj) {
+    $('#counters-filters input[value]').on('change', function() {
+        $('#filter-settings input[value="' + this.value + '"]').prop('checked', this.checked);
+        if (this.value !== 'mega') {
             ResetPokedexCounters();
             LoadPokedexCounters();
         }
     });
+    $('.counters-xl-controls input').on('change', () => RenderPokedexCounters());
 }
 
 /**

@@ -237,19 +237,10 @@ function GetPokemonContainer(pokemon_id, is_selected, form = "Normal", {profile 
 
     const poke_obj = jb_pkm.find(e => e.id == pokemon_id && e.form == form);
 
-    let pokemon_name;
-    let can_be_shadow = false;
-    if (poke_obj) {
-        pokemon_name = TranslatedSpeciesName(pokemon_id, poke_obj.name);
-        can_be_shadow = poke_obj.shadow;
-    }
-    else {
-        pokemon_name = TranslatedSpeciesName(pokemon_id);
-    }
-    
-    const form_text = GetFormText(pokemon_id, form);
-
-    const label = [pokemon_name, form_text].filter(Boolean).join(' ');
+    const display = poke_obj || {id:pokemon_id, form};
+    const {title:pokemon_name, label:form_text} = PokemonNameParts(display);
+    const can_be_shadow = poke_obj?.shadow;
+    const label = PokemonDisplayName(display);
     const pokemon_container_div = profile ? $('<div class="pokemon-profile">')
         : BuildPokedexLink({id:pokemon_id, form}, {label}).addClass('pokemon-tile');
     const details = profile ? $('<div class="profile-details">') : pokemon_container_div;

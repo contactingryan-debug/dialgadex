@@ -1,5 +1,5 @@
 let currentLocale = 'en';
-const LOCALE_VERSION = "0be7e5b560ef";
+const LOCALE_VERSION = "4d4d74d5625f";
 let translationMap;
 let fallbackMap;
 
@@ -214,6 +214,46 @@ function TranslateElement(element) {
             $(this).append($(this).find(selector), " ");
         }
     });
+}
+
+function PokemonDisplayTitle(pokemon, shadow = false) {
+    return pokemon.form === 'Ultra' ? TranslatedFormName('Ultra')
+        : TranslatedSpeciesName(pokemon.id, pokemon.name, shadow);
+}
+
+// Split the display label once for profiles, search, raid previews and counter links.
+function PokemonNameParts(pokemon) {
+    const {id, form} = pokemon;
+    const title = PokemonDisplayTitle(pokemon);
+    // Base Arceus and Genesect need no extra label. Other Arceus forms use the type icon's name.
+    if (form === 'Normal' && (id === 493 || id === 649)) return {title, label:''};
+    if (id === 493 && POKEMON_TYPES.has(form)) return {title, label:TranslatedTypeName(form)};
+    if (IsMegaPrimalUltraForm(pokemon)) {
+        const label = id === 670 && form === 'Mega' ? TranslatedFormName('Eternal_flower') : '';
+        return {title, label};
+    }
+
+    // The form data uses the British key Defence. Keep the US spelling in English.
+    let label = GetFormText(id, id === 386 && form === 'Defense' ? 'Defence' : form);
+    if (id === 386 && form === 'Defense' && currentLocale === 'en') label = GetTranslation('boss-list.form-defense');
+    if (id === 386 && currentLocale === 'fr' && ['Attack','Speed'].includes(form))
+        label = GetTranslation('boss-list.form-' + form.toLowerCase());
+    // Some localized forms include the species at either end, e.g. Black Kyurem or Hoopa Unbound.
+    if (label.startsWith(title + ' ')) label = label.slice(title.length + 1);
+    if (label.endsWith(' ' + title)) label = label.slice(0, -title.length - 1);
+    if (currentLocale === 'en') label = label.replace(/ Forme?$/, '');
+    return {title, label};
+}
+
+// Keep the order of localized names that already contain the species.
+function PokemonDisplayName(pokemon) {
+    const {title, label} = PokemonNameParts(pokemon);
+    if (!label) return title;
+    const full = GetFormText(pokemon.id, pokemon.form);
+    if (full === title + ' ' + label || full === label + ' ' + title) return full;
+    if (currentLocale === 'en' && !['Hero','Normal','Attack','Defense','Speed'].includes(pokemon.form))
+        return label + ' ' + title;
+    return title + ' · ' + label;
 }
 
 /**

@@ -116,6 +116,11 @@
             "2w-tooltip": "Multiplicador de Daño x2.56"
         },
         "counters": {
+            "top": "Top 6",
+            "all-help": "Super Max limita las Megas a las que ya tienen el nivel 4. Con No lanzados, se supone que todas pueden alcanzarlo.",
+            "all": "Todos",
+            "filters": "Filtros",
+            "more": "Ver {count} más",
             "details": "Movimientos y filtros",
             "best-against": "Mejor contra",
             "loading": "Cargando contrarios…",

@@ -712,8 +712,8 @@ function GetRankingRow(row_i) {
     if (row_i < str_pokemons.length) {
         const p = str_pokemons[row_i];
 
-        const name = TranslatedSpeciesName(p.id, p.name, p.shadow);
-        const form_text = GetFormText(p.id, p.form).replace(/\s+Forme?/,"");
+        const name = PokemonDisplayTitle(p, p.shadow);
+        const form_text = PokemonNameParts(p).label;
         const legendary = p.class !== undefined;
 
         const tr = $("<tr></tr>");

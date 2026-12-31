@@ -4,30 +4,39 @@
     <div id=not-released class="center" data-i18n="dex.unreleased">Not found in the <b>Pokémon GO</b> files yet</div>
     <div id=released>
         <section id="counters">
-            <div id="dex-party-panel" class="party-panel"></div>
-            <details id="counters-details">
-                <summary><span data-i18n="dex.counters.details">Movesets &amp; filters</span></summary>
-                <div class="card">
-                    <div class="card-header">
-                        <p id="counters-catch-note"></p>
-                        <details id="counters-filter-drawer" class="drawer absolute-right v-middle">
-                            <summary aria-controls="counters-filters">
-                                <img class="drawer-icon" src="imgs/filter.svg" alt="Filters" data-i18n="filters.species.title">
-                            </summary>
-                            <div id="counters-filters" class="drawer-popup"></div>
-                        </details>
+            <div id="dex-party-panel" class="party-panel">
+                <p id="dex-weaknesses" class="party-weaknesses" aria-live="polite"></p>
+                <div class="counter-toolbar">
+                    <div class="counter-modes">
+                        <button type="button" id="dex-top" aria-pressed="true" aria-controls="dex-party" data-i18n="dex.counters.top">Top 6</button>
+                        <button type="button" id="dex-all" aria-pressed="false" aria-controls="dex-party" data-i18n="dex.counters.all">All</button>
                     </div>
-                    <div class="card-body">
-                        <div class="center" id="counters-popup"></div>
-                        <div class="counters-xl-controls">
-                            <label><input id="counters-xl-only" type="checkbox"><span data-i18n="catch-xl.counter-only">XL boosting options only</span></label>
-                            <label><input id="counters-hide-non-xl" type="checkbox" checked><span data-i18n="catch-xl.counter-hide-non-xl">Hide non-XL Megas / Primals / Ultras</span></label>
-                        </div>
-                        <p id="counters-xl-empty" hidden></p>
-                        <div id="counters-table"><div id="counters-grid"></div></div>
-                    </div>
+                    <button type="button" id="dex-filters" aria-expanded="false" aria-controls="counters-filters">
+                        <img src="imgs/filter.svg" alt="" width="17" height="17">
+                        <span data-i18n="dex.counters.filters">Filters</span>
+                    </button>
                 </div>
-            </details>
+                <div id="counters-filters" hidden>
+                    <div class="counter-options">
+                        <label><input type="checkbox" id="dex-unreleased"><span data-i18n="filters.species.unreleased">Unreleased</span></label>
+                        <label><input type="checkbox" id="dex-shadow" value="shadow"><span data-i18n="filters.species.shadow">Shadow</span></label>
+                        <label><input type="checkbox" id="dex-legendary" value="legendary"><span data-i18n="filters.species.legendary">Legendary</span></label>
+                        <label><input type="checkbox" value="elite"><span data-i18n="filters.moves.elite">Elite Moves*</span></label>
+                        <label><input type="checkbox" value="mixed"><span data-i18n="filters.moves.mixed">Mixed Types</span></label>
+                    </div>
+                    <div class="counters-xl-controls" hidden>
+                        <label><input id="dex-mega" value="mega" type="checkbox"><span data-i18n="filters.species.mega">Mega</span></label>
+                        <label><input id="dex-super-max" type="checkbox"><span data-i18n="raid-leaderboard.super-max">Super Max</span></label>
+                        <label><input id="counters-xl-only" type="checkbox"><span data-i18n="catch-xl.counter-only">XL boosting options only</span></label>
+                        <label><input id="counters-hide-non-xl" type="checkbox"><span data-i18n="catch-xl.counter-hide-non-xl">Hide non-XL Megas / Primals / Ultras</span></label>
+                    </div>
+                    <p id="dex-mode-help"></p>
+                </div>
+                <ol id="dex-party" class="raid-party"></ol>
+                <p id="dex-party-status" role="status"></p>
+                <button type="button" id="dex-more" aria-controls="dex-party" hidden></button>
+                <p id="counters-catch-note"></p>
+            </div>
         </section>
         <div class="card" id="best-against" hidden>
             <div class="card-header">

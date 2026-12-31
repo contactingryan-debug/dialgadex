@@ -185,10 +185,6 @@ dialog.card .card-body {
         width: 100% !important;
     }
     
-    #counters-grid {
-        grid-template-columns: repeat(5, 1fr);
-    }
-    
     #move-data-table tr > *:last-child {
         display: none;
     }
@@ -452,13 +448,6 @@ dialog.card .card-body {
         filter: brightness(0) invert(1);
     }
     
-    #counters-table { width: 98%; }
-    #counters-grid {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-    #counters-grid > * { min-height: 110px; }
-    #counters-grid .counter-ratings { font-size: 12px; }
-
     #additional-containers { column-gap: 0; }
     #additional-containers > .pokemon-tile { width: 25%; box-sizing: border-box; padding: 0 3px; }
     #additional-containers .img-container {

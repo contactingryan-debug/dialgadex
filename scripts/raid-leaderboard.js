@@ -77,7 +77,7 @@ function GetRaidLeaderboardSnapshot(includeMegas = GetRaidLeaderboardIncludeMega
         settings:GetRaidLeaderboardSettings(includeMegas, includeUnreleased)};
 }
 
-const RAID_WORKER_URL = 'scripts/raid-leaderboard-worker.js?v=a733532c4737';
+const RAID_WORKER_URL = 'scripts/raid-leaderboard-worker.js?v=26b52fd2573e';
 
 async function RaidFingerprint(value) {
     const bytes = new TextEncoder().encode(JSON.stringify(value, (key, item) =>
@@ -666,26 +666,24 @@ function RefreshRaidLeaderboardScores({unchanged, restore} = {}) {
 }
 
 function RaidLeaderboardName(pokemon, compactMega = false) {
-    let species = pokemon.name;
-    let form = GetFormText(pokemon.id, pokemon.form);
+    let {title, label:form} = PokemonNameParts(pokemon);
     if (pokemon.id === 905 && pokemon.form === 'Incarnate') form = '';
-    if (IsMegaPrimalUltraForm(pokemon)) {
-        species = species.replace(/^(?:Mega |Primal )/, '').replace(/ [XYZ]$/, '');
+    // Only the dedicated Mega rankings use the short X/Y/Z, Primal and Ultra labels.
+    if (compactMega && IsMegaPrimalUltraForm(pokemon)) {
+        const species = pokemon.name.replace(/^(?:Mega |Primal )/, '').replace(/ [XYZ]$/, '');
+        title = TranslatedSpeciesName(pokemon.id, species);
         if (pokemon.form === 'Primal' || pokemon.name.startsWith('Primal ')) form = GetTranslation('terms.primal', 'Primal');
-        else if (/^Mega/.test(pokemon.form)) {
-            const suffix = pokemon.name.match(/ [XYZ]$/)?.[0] || ({MegaY:' Y',MegaZ:' Z'}[pokemon.form] || '');
-            form = compactMega ? suffix.trim() : GetTranslation('terms.mega', 'Mega') + suffix;
-        } else if (pokemon.form === 'Ultra') form = 'Ultra';
+        else if (pokemon.form === 'Ultra') form = 'Ultra';
+        else form = pokemon.name.match(/ ([XYZ])$/)?.[1] || ({MegaY:'Y',MegaZ:'Z'}[pokemon.form] || '');
     }
-    const speciesText = TranslatedSpeciesName(pokemon.id, species);
-    const escapedSpecies = speciesText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    form = form.replace(/\bForme?\b/gi, '')
-        .replace(new RegExp('(^|\\s)' + escapedSpecies + '(?=\\s|$)', 'gi'), '$1')
-        .replace(/\s+/g, ' ').trim();
     const hiddenPowerType = GetRaidLeaderboardHiddenPowerType(pokemon);
     if (hiddenPowerType) form = [form, TranslatedTypeName(hiddenPowerType)].filter(Boolean).join(', ');
-    const name = $('<span class="raid-name"></span>').append($('<span class="raid-species"></span>')
-        .html(TranslatedSpeciesName(pokemon.id, species.replaceAll('&', '&amp;').replaceAll('<', '&lt;'), pokemon.shadow)));
+    const species = $('<span class="raid-species"></span>').text(title);
+    if (pokemon.shadow) species.html(FormatTranslation('terms.shadow-order', {
+        shadow:$('<span class="shadow-text"></span>').text(GetTranslation('terms.shadow', 'Shadow'))[0].outerHTML,
+        species:species.html(),
+    }, '{shadow} {species}'));
+    const name = $('<span class="raid-name"></span>').append(species);
     if (form) name.append(' ', $('<span class="raid-form"></span>').text('(' + form + ')'));
     return name;
 }

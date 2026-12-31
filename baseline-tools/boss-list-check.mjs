@@ -118,7 +118,7 @@ test('Boss names drop the Forme suffix while preserving meaningful form and Driv
     }
     useLocale('en');
     evaluate('fallbackMap=translationMap');
-    const parts = (id, form, name) => json(`BossListNameParts(${JSON.stringify({id,form,name})})`);
+    const parts = (id, form, name) => json(`PokemonNameParts(${JSON.stringify({id,form,name})})`);
     for (const [id, form, title, label] of [
         [905,'Incarnate','Enamorus','Incarnate'], [905,'Therian','Enamorus','Therian'],
         [642,'Incarnate','Thundurus','Incarnate'], [642,'Therian','Thundurus','Therian'],
@@ -128,6 +128,7 @@ test('Boss names drop the Forme suffix while preserving meaningful form and Driv
         [487,'Altered','Giratina','Altered'], [487,'Origin','Giratina','Origin'],
         [483,'Origin','Dialga','Origin'], [484,'Origin','Palkia','Origin'],
         [646,'Black','Kyurem','Black'], [720,'Unbound','Hoopa','Unbound'],
+        [647,'Resolute','Keldeo','Resolute'], [26,'Alola','Raichu','Alolan'],
         [386,'Normal','Deoxys','Normal'], [386,'Defense','Deoxys','Defense'],
         [386,'Attack','Deoxys','Attack'], [386,'Speed','Deoxys','Speed'],
         [649,'Normal','Genesect',''], [649,'Shock','Genesect','Shock Drive'],
@@ -139,7 +140,14 @@ test('Boss names drop the Forme suffix while preserving meaningful form and Driv
     assert.equal(evaluate('GetFormText(905, "Therian")'), 'Therian Forme', 'Keep the Pokédex label intact.');
     assert.equal(evaluate('GetFormText(493, "Electric")'), 'Electric-type');
     assert.equal(evaluate('GetFormText(649, "Normal")'), 'No Drive');
+    const name = (id, form, name) => evaluate(`PokemonDisplayName(${JSON.stringify({id,form,name})})`);
+    assert.equal(name(150,'Mega','Mega Mewtwo X'), 'Mega Mewtwo X');
+    assert.equal(name(646,'White','Kyurem'), 'White Kyurem');
+    assert.equal(name(800,'Dawn_wings','Necrozma'), 'Dawn Wings Necrozma');
+    assert.equal(name(720,'Unbound','Hoopa'), 'Hoopa Unbound');
+    assert.equal(name(800,'Ultra','Ultra Necrozma'), 'Ultra Necrozma');
     useLocale('es');
+    assert.equal(name(646,'White','Kyurem'), 'Kyurem Blanco');
     assert.equal(parts(493,'Electric').label, 'Eléctrico');
     assert.equal(parts(649,'Normal').label, '');
     assert.equal(parts(646,'White').label, 'Blanco');
@@ -214,7 +222,7 @@ function partyFixture() {
         const ranked = [fire, ...[1,2,3,4,5,6].map(id=>({id,form:'Normal'})),
             flying, {id:6,form:'Normal',shadow:true}, locked, dragon]
             .map((p,rat)=>({id:p.id,form:p.form,shadow:!!p.shadow,rat:rat+1}));
-        const partyAt = (level, future = false) => SelectBossParty(ranked,roster,boss,level,future);
+        const partyAt = (level, future = false) => RankRaidCounters(ranked,roster,boss,level,future).party;
     `);
     return {evaluate,json};
 }
@@ -223,7 +231,7 @@ test('a projected catch can use a current XL booster with Unreleased off', () =>
     const {evaluate,json} = partyFixture();
     evaluate('boss._catchXLProjected = true');
     assert.deepEqual(json('partyAt(4).map(p=>p.id)'),[6,18,5,4,3,2]);
-    assert.equal(evaluate('partyAt(4)[1].projected'),true);
+    assert.equal(evaluate('partyAt(4)[1].projected'),false, 'The catch is projected, the current booster is not.');
     assert.deepEqual(json('partyAt(1).map(p=>p.id)'),[6,5,4,3,2,1]);
     assert.equal(evaluate('partyAt(4,true)[0].id'),142);
 });
@@ -247,7 +255,7 @@ test('a lower matching Mega still makes the team and six attackers fill a party 
     assert.deepEqual(json('partyAt(1).map(p=>p.id)'),[6,5,4,3,2,1]);
     evaluate('fire.released = false');
     assert.deepEqual(json('partyAt(4).map(p=>p.id)'),[6,5,4,3,2,1]);
-    assert.deepEqual(json('SelectBossParty(ranked,[flying,dragon],boss,4,true).map(p=>p.id)'),[6,5,4,3,2,1]);
+    assert.deepEqual(json('RankRaidCounters(ranked,[flying,dragon],boss,4,true).party.map(p=>p.id)'),[6,5,4,3,2,1]);
 });
 
 test('Unreleased can put a projected Level 4 in first place without changing current eligibility', () => {
@@ -272,8 +280,8 @@ test('party highlights use the best non-Mega, including Shadows, even when a Meg
     assert.deepEqual(json('partyAt(4).slice(0,2).map(p=>[p.ratio,p.strong])'), [[1,true],[.95,true]]);
     evaluate('ranked[7].rat = 9.499');
     assert.equal(evaluate('partyAt(4)[1].strong'), false, 'Do not round up to the highlight threshold.');
-    assert.equal(evaluate('SelectBossParty([ranked[7]],roster,boss,4,false)[0].strong'), false);
-    assert.deepEqual(json('SelectBossParty([],roster,boss,4,false)'), []);
+    assert.equal(evaluate('RankRaidCounters([ranked[7]],roster,boss,4,false).party[0].strong'), false);
+    assert.deepEqual(json('RankRaidCounters([],roster,boss,4,false).party'), []);
 });
 
 test('party percentages round directly to whole numbers without changing highlights', () => {
@@ -303,4 +311,18 @@ test('weaknesses follow the first matching charged move in the full attacker lis
     assert.deepEqual(json('OrderBossWeaknesses(types,[])'), before[0]);
     assert.deepEqual(json('OrderBossWeaknesses([],counters)'), []);
     assert.deepEqual(json('[types,counters]'), before);
+});
+
+test('All keeps the best build for each form, all transformations and the same damage benchmark', () => {
+    const {evaluate, json} = partyFixture();
+    evaluate('ranked.unshift({...ranked[7], rat:.5})');
+    const all = 'RankRaidCounters(ranked,roster,boss,4,false).ranked';
+    assert.deepEqual(json(all + '.map(c=>c.id)'), [381,142,6,18,5,4,3,2,1,229]);
+    assert.deepEqual(json(all + '.filter(c=>c.xl).map(c=>c.id)'), [142,18,229]);
+    assert.deepEqual(json(all + '.filter(c=>c.unlocked).map(c=>c.id)'), [381,18,229]);
+    assert.deepEqual(json(all + '.filter(c=>c.strong).map(c=>c.id)'), [381,142,6]);
+    assert.deepEqual(json(all + '.slice(0,3).map(c=>c.ratio)'), [11/9,10/9,1]);
+    assert.equal(evaluate(all + '[2].shadow'), true);
+    evaluate('base.types = []');
+    assert.deepEqual(json(all + '.filter(c=>c.xl)'), [], 'Unknown catches cannot award candy.');
 });

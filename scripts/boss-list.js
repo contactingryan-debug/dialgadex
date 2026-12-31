@@ -75,32 +75,8 @@ function LoadBossCategoryIcon(tab, key) {
     image.src = 'https://raw.githubusercontent.com/' + repo + '/' + revision + '/' + file;
 }
 
-// Keep raid labels separate from the species and the full Pokédex form names.
-function BossListNameParts(pokemon) {
-    const {id, form} = pokemon;
-    const title = TranslatedSpeciesName(id, pokemon.name);
-    // Base Arceus and Genesect need no extra label. Other Arceus forms use the type icon's name.
-    if (form === 'Normal' && (id === 493 || id === 649)) return {title, label:''};
-    if (id === 493 && POKEMON_TYPES.has(form)) return {title, label:TranslatedTypeName(form)};
-    if (IsMegaPrimalUltraForm(pokemon)) {
-        const label = id === 670 && form === 'Mega' ? TranslatedFormName('Eternal_flower') : '';
-        return {title, label};
-    }
-
-    // The form data uses the British key Defence. Keep the US spelling in English.
-    let label = GetFormText(id, id === 386 && form === 'Defense' ? 'Defence' : form);
-    if (id === 386 && form === 'Defense' && currentLocale === 'en') label = BossListText('form-defense');
-    if (id === 386 && currentLocale === 'fr' && ['Attack','Speed'].includes(form))
-        label = BossListText('form-' + form.toLowerCase());
-    // Some localized forms include the species at either end, e.g. Black Kyurem or Hoopa Unbound.
-    if (label.startsWith(title + ' ')) label = label.slice(title.length + 1);
-    if (label.endsWith(' ' + title)) label = label.slice(0, -title.length - 1);
-    if (currentLocale === 'en') label = label.replace(/ Forme$/, '');
-    return {title, label};
-}
-
 function BossListPokemonName(pokemon) {
-    const {title, label} = BossListNameParts(pokemon);
+    const {title, label} = PokemonNameParts(pokemon);
     const name = $('<span class="raid-name boss-name">').append($('<span class="raid-species">').text(title));
     if (label) name.append(' ', $('<span class="raid-form">').text(label));
     return name;
@@ -203,41 +179,44 @@ function ShowBossListPopup(entry) {
     PositionBossListPopup();
 }
 
-// Walk the native ranking strongest first, preserving the Pokédex grouping and tie order.
-function SelectBossParty(counters, roster, boss, level, unreleased) {
+// Native ratings are ascending. Walking backwards also preserves the tie order.
+// Keep the best build per form, including the stronger of regular and Shadow.
+function RankRaidCounters(counters, roster, boss, level, unreleased) {
     const encounter = GetRaidCatchEncounter(boss, roster);
     const forms = new Map(roster.map(p => [PokemonDataKey(p), p]));
-    const party = [];
-    const attackers = new Set();
-    let hasBooster = false;
+    const best = counters.findLast(p => !IsMegaPrimalUltraForm(p))?.rat;
+    const seen = new Set();
+    const ranked = [];
     for (let i = counters.length - 1; i >= 0; --i) {
         const counter = counters[i];
-        if (IsMegaPrimalUltraForm(counter)) {
-            if (hasBooster) continue;
-            const pokemon = forms.get(PokemonDataKey(counter));
-            if (!pokemon) continue;
-            const unlocked = HasSuperMaxUnlocked(pokemon);
-            if (!unreleased && !unlocked) continue;
-            const match = GetCatchXLMatch(GetCatchXLBoostProfile(pokemon), encounter, level, unreleased);
-            if (match.eligible !== true) continue;
-            // Keep a sixth ordinary counter unless a matching booster is found farther down.
-            if (party.length === 6) party.pop();
-            party.push({...counter, projected:match.projected || !unlocked});
-            hasBooster = true;
-        } else if (party.length < 6) {
-            const key = GetUniqueIdentifier(counter, false, false);
-            if (attackers.has(key)) continue;
-            attackers.add(key);
-            party.push(counter);
-        }
-        if (party.length === 6 && hasBooster) break;
-    }
-    // The raid rankings use the strongest non-Mega (including Shadow) as 100%.
-    const best = party.find(p => !IsMegaPrimalUltraForm(p))?.rat;
-    return party.map(counter => {
+        const key = PokemonDataKey(counter);
+        if (seen.has(key)) continue;
+        seen.add(key);
         const ratio = best > 0 ? counter.rat / best : null;
-        return {...counter, ratio, strong:RaidAttackerPointValue(ratio) > 0};
-    });
+        const entry = {...counter, ratio, strong:RaidAttackerPointValue(ratio) > 0};
+        if (IsMegaPrimalUltraForm(counter)) {
+            const pokemon = forms.get(key);
+            entry.unlocked = !!pokemon && HasSuperMaxUnlocked(pokemon);
+            const profile = pokemon && GetCatchXLBoostProfile(pokemon);
+            entry.xl = GetCatchXLMatch(profile, encounter, level, unreleased).eligible === true;
+            // A predicted encounter alone says nothing about the booster's availability.
+            entry.projected = entry.xl && (profile.status === 'projected' || (unreleased && !entry.unlocked));
+        }
+        ranked.push(entry);
+    }
+
+    // Reserve one slot even when the best matching booster ranks below sixth.
+    const booster = ranked.find(c => c.xl && (unreleased || c.unlocked));
+    const party = [];
+    for (const counter of ranked) {
+        if (IsMegaPrimalUltraForm(counter) && counter !== booster) continue;
+        party.push(counter);
+        if (party.length === 6) {
+            if (booster && !party.includes(booster)) party[5] = booster;
+            break;
+        }
+    }
+    return {ranked, party, encounter};
 }
 
 function BossPartyPercent(counter) {
@@ -267,7 +246,7 @@ function OrderBossWeaknesses(types, counters) {
     return [...ordered, ...remaining];
 }
 
-// Each page owns its controls. The template, party selection and rendering are shared.
+// The compact preview has its own current / unreleased switch.
 function BindRaidParty(prefix) {
     const panel = $('#' + prefix + '-party-panel');
     panel.append(document.getElementById('raid-party-template').content.cloneNode(true));
@@ -290,16 +269,9 @@ function PrepareRaidParty(prefix, boss, onResize) {
     const row = $('#' + prefix + '-party').empty().attr({'aria-busy':'true', 'aria-label':label,
         'aria-description':BossListText('strength-help'), title:BossListText('strength-help')});
     const status = $('#' + prefix + '-party-status').empty();
-    const slots = Array.from({length:6}, () => $('<li></li>').appendTo(row));
+    const slots = Array.from({length:6}, () => $('<li class="party-art"></li>').appendTo(row));
     LoadPokemonIconSheet();
-    const weak = [...GetTypesEffectivenessAgainstTypes(boss.types)]
-        .filter(([, multiplier]) => multiplier > 1.01)
-        .sort((a, b) => b[1] - a[1])
-        .map(([type]) => type);
-    const weaknesses = $('#' + prefix + '-weaknesses').text(weak.length ? BossListText('weak', {types:''}).trim() : '');
-    const icons = new Map(weak.map(type => [type, BuildPokemonTypeBadge(type, {iconOnly:true})[0]]));
-    weaknesses.append(...icons.values());
-
+    const orderWeaknesses = PrepareRaidWeaknesses(prefix, boss);
     // A detached slot means a later selection replaced this request, even for the same form.
     return function show(counters, roster, unreleased) {
         if (!slots[0][0].isConnected) return;
@@ -309,22 +281,14 @@ function PrepareRaidParty(prefix, boss, onResize) {
                 status.text(BossListText('party-error'));
                 return;
             }
-            const order = OrderBossWeaknesses(weak, counters);
-            weaknesses.append(...order.map(type => icons.get(type)));
-            const party = SelectBossParty(counters, roster, boss, settings_supermega_level, unreleased);
+            orderWeaknesses(counters);
+            const {party, encounter} = RankRaidCounters(counters, roster, boss, settings_supermega_level, unreleased);
             if (!party.some(IsMegaPrimalUltraForm))
-                status.text(GetRaidCatchEncounter(boss, roster).status === 'unknown' ? XLText('unknown') : BossListText('no-xl'));
+                status.text(encounter.status === 'unknown' ? XLText('unknown') : BossListText('no-xl'));
+            else if (encounter.status === 'projected')
+                status.text(XLText('catch-label', {pokemon:RaidCatchEncounterText(encounter)}));
             party.forEach((counter, i) => {
-                const xl = IsMegaPrimalUltraForm(counter);
-                const badge = counter.projected ? 'XL (' + AuditText('projected') + ')' : 'XL';
-                const percent = BossPartyPercent(counter);
-                const name = RaidLeaderboardName(counter).text();
-                // A rounded 95% can fall just short of the aura. Convey that distinction without relying on color.
-                const damage = !counter.strong && Math.round(counter.ratio * 100) === 95
-                    ? BossListText('just-under', {percent}) : percent;
-                const detail = [damage, xl && badge].filter(Boolean).join(' · ');
-                slots[i].toggleClass('party-mega', xl).toggleClass('party-strong', counter.strong);
-                if (counter.strong && counter.cm_type) slots[i].attr('data-type', counter.cm_type);
+                const name = PartyCounterName(counter);
                 const link = BuildPokedexLink(counter, {
                     level:counter.level,
                     beforeOpen(event, touch) {
@@ -332,27 +296,13 @@ function PrepareRaidParty(prefix, boss, onResize) {
                             inspect();
                             return false;
                         }
-                        if (prefix === 'boss') SaveBossViewForBack(bossPreviewTarget);
+                        SaveBossViewForBack(bossPreviewTarget);
                     },
-                })
-                    .attr('aria-label', detail ? name + ' · ' + detail : name).appendTo(slots[i]);
+                }).appendTo(slots[i]);
                 const icon = $('<span class="pokemon-icon" aria-hidden="true"></span>').appendTo(link);
                 SetPokemonIcon(icon, counter.id, counter.form);
                 link.append($('<span class="party-name" aria-hidden="true"></span>').text(name));
-                if (xl) {
-                    const candy = $('<span class="party-xl" aria-hidden="true"></span>');
-                    candy.append($('<img alt="" src="imgs/rare-candy-xl.svg">').one('error', function() {
-                        this.replaceWith('XL');
-                    }));
-                    if (counter.projected) candy.append(
-                        '<svg class="xl-clock" viewBox="0 0 16 16" fill="#fffaff" stroke="#32194e">' +
-                        '<circle cx="8" cy="8" r="7.25" stroke-width="1.5"/>' +
-                        '<path d="M8 3.6V8l3.2 1.9" fill="none" stroke-width="2" stroke-linecap="round"/>' +
-                        '</svg>');
-                    link.append('<span class="mega-mark" aria-hidden="true"></span>', candy);
-                }
-                if (percent) link.append($('<span class="strength-mark" aria-hidden="true"></span>').text(percent));
-                if (counter.shadow) link.addClass('party-shadow');
+                link.attr('aria-label', DecoratePartyArt(slots[i], link, counter, name));
                 function inspect() {
                     if (link.hasClass('party-selected')) return;
                     row.find('.party-selected').removeClass('party-selected').removeAttr('aria-description title');
@@ -374,6 +324,51 @@ function PrepareRaidParty(prefix, boss, onResize) {
             onResize?.();
         }
     };
+}
+
+function PartyCounterName(counter) {
+    const species = PokemonDisplayName(counter);
+    return counter.shadow ? FormatTranslation('terms.shadow-order',
+        {shadow:GetTranslation('terms.shadow', 'Shadow'), species}, '{shadow} {species}') : species;
+}
+
+// Shared by the compact icon sheet and the larger animated Pokédex artwork.
+function DecoratePartyArt(slot, face, counter, name) {
+    const percent = BossPartyPercent(counter);
+    const damage = !counter.strong && Math.round(counter.ratio * 100) === 95
+        ? BossListText('just-under', {percent}) : percent;
+    const mega = IsMegaPrimalUltraForm(counter);
+    slot.addClass('party-art').toggleClass('party-mega', mega).toggleClass('party-strong', counter.strong);
+    if (counter.strong && counter.cm_type) slot.attr('data-type', counter.cm_type);
+    face.addClass('party-face').toggleClass('party-shadow', !!counter.shadow);
+    if (mega) face.append('<span class="mega-mark" aria-hidden="true"></span>');
+    if (counter.xl) {
+        const candy = $('<span class="party-xl" aria-hidden="true"></span>');
+        candy.append($('<img alt="" src="imgs/rare-candy-xl.svg">').one('error', function() {
+            this.replaceWith('XL');
+        }));
+        if (counter.projected) candy.append(
+            '<svg class="xl-clock" viewBox="0 0 16 16" fill="#fffaff" stroke="#32194e">' +
+            '<circle cx="8" cy="8" r="7.25" stroke-width="1.5"/>' +
+            '<path d="M8 3.6V8l3.2 1.9" fill="none" stroke-width="2" stroke-linecap="round"/>' +
+            '</svg>');
+        face.append(candy);
+    }
+    if (percent) face.append($('<span class="strength-mark" aria-hidden="true"></span>').text(percent));
+    const badge = counter.projected ? 'XL (' + AuditText('projected') + ')' : 'XL';
+    return [name, damage, counter.xl && badge].filter(Boolean).join(' · ');
+}
+
+function PrepareRaidWeaknesses(prefix, boss) {
+    const weak = [...GetTypesEffectivenessAgainstTypes(boss.types)]
+        .filter(([, multiplier]) => multiplier > 1.01)
+        .sort((a, b) => b[1] - a[1])
+        .map(([type]) => type);
+    const weaknesses = $('#' + prefix + '-weaknesses').text(weak.length ? BossListText('weak', {types:''}).trim() : '');
+    const icons = new Map(weak.map(type => [type, BuildPokemonTypeBadge(type, {iconOnly:true})[0]]));
+    weaknesses.append(...icons.values());
+
+    return counters => weaknesses.append(...OrderBossWeaknesses(weak, counters).map(type => icons.get(type)));
 }
 
 let bossPartyTimer;

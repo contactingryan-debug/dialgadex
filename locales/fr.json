@@ -116,6 +116,11 @@
             "2w-tooltip": "Multiplicateur de dégâts x2.56"
         },
         "counters": {
+            "top": "Top 6",
+            "all-help": "Super Max limite les Méga-Évolutions à celles dont le niveau 4 est disponible. Avec Non sortis, toutes sont supposées pouvoir atteindre le niveau 4.",
+            "all": "Tous",
+            "filters": "Filtres",
+            "more": "Voir {count} de plus",
             "details": "Capacités et filtres",
             "best-against": "Efficace contre",
             "loading": "Chargement des contres…",

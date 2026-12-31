@@ -140,13 +140,6 @@
         }
     }
     /*
-     * PokeDex Counters
-     */
-    .counter-ratings tr.counters-rat-row {
-        text-shadow: 0px 0px 5px black;
-    }
-
-    /*
      * Type Matrix/Chart
      */
     #type-matrix tbody > tr > *:nth-child(n+3) {

@@ -789,3 +789,15 @@ The calculation formulas and upstream data sources are unchanged.
   existing checks for current availability.
 - Preserve the original fit inputs during temporary boosts and show the
   number of verified powers alongside estimates.
+
+## December 30, 2026 — Pokédex raid counters
+
+- Combine the party and moveset list in a three-column grid with animated
+  sprites, move type icons and the raid preview's 95% highlights.
+- Keep one best build per form. Start with six counters and at most one
+  compatible Level 4 booster. Expand to all forms in groups of 12 with
+  optional Super Max and XL filters.
+- Show the projection clock on future boosters and label projected catches
+  separately. Use the short raid form names in profiles and counter links.
+- Preserve the expanded list and counter position on Back, including
+  matchups where a Pokémon counters itself.

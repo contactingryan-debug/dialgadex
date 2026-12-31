@@ -15,7 +15,7 @@ let raidPreloadPending = false;
 const raidFileSettings = [false, true].map(unreleased => GetRaidLeaderboardSettings(false, unreleased));
 
 const pages = [
-    {id: 'pokedex-page', template_path: 'templates/pokedex.html?v=e827a92ebf7f', binder: BindPokeDex},
+    {id: 'pokedex-page', template_path: 'templates/pokedex.html?v=5e1464a1885f', binder: BindPokeDex},
     {id: 'strongest', template_path: 'templates/rankings.html?v=889850049abc', binder: BindRankings},
     {id: 'raid-leaderboard', template_path: 'templates/raid-leaderboard.html?v=708b6dd3f0c6', binder: BindRaidLeaderboard},
     {id: 'boss-list', template_path: 'templates/boss-list.html?v=d8ce799ccf5d', binder: BindBossList},
@@ -32,7 +32,7 @@ const pages = [
  */
 async function Main() {
     // when going back or forward in the browser history
-    window.onpopstate = function() { CheckURLAndAct(); }
+    window.onpopstate = function() { CheckURLAndAct({navigation:true}); }
 
     // Bind Event Handlers
     BindAll();
@@ -212,17 +212,7 @@ function OnDocumentClick(event)  {
 
     let target = $(event.target);
 
-    // if not clicking the counters rating pct or the counters popup...
-    if (!$(target).closest("#counters-popup").length
-            && !$(target).closest(".counters-rat-row").length) {
-        // hides the counters popup if visible
-        if ($("#counter-popup").css("display") != "none")
-            ShowCountersPopup(this, false);
-        // removes rat pcts borders
-        let rat_pcts = $(".counter-rat-pct > a");
-        for (rat_pct of rat_pcts)
-            $(rat_pct).css("border", "none");
-    }
+    if (!target.closest('#dex-party-panel').length) $('#dex-party .party-selected').removeClass('party-selected');
 
     // if clicking a drawer show only the associated popup
     if ($(target).closest(".drawer").length) {
@@ -254,7 +244,7 @@ function OnDocumentClick(event)  {
  * Checks whether the current url contains search parameters that dictate
  * what to do. If it finds something, it does it.
  */
-function CheckURLAndAct() {
+function CheckURLAndAct({navigation = false} = {}) {
 
     const params = new URLSearchParams(location.search);
     if (params.has('gbl')) {
@@ -273,7 +263,7 @@ function CheckURLAndAct() {
     // if url has pokemon params...
     if (params.has("p")) {
         // loads pokemon
-        LoadPokedex(ParsePokedexURL(params));
+        LoadPokedex(ParsePokedexURL(params), navigation);
 
         return;
     }
@@ -457,11 +447,9 @@ async function LoadPage(pageName) {
     $('#footer-links, #footer-trademark').css('display', pageName === 'boss-list' ? 'none' : '');
     $("#footer").css("display", (!!pageName ? "revert" : "none"));
 
-    window.scrollTo({
-        top: 0,
-        left: 0,
-        behavior: "smooth",
-    });
+    // Keep native history scrolling from racing the restored counter position.
+    document.documentElement.style.scrollBehavior = pageName === 'pokedex-page' ? 'auto' : '';
+    window.scrollTo(0, 0);
     if (pageName !== 'raid-leaderboard') PreloadRaidPage();
     return true;
 }
@@ -496,8 +484,11 @@ let pokemonSearch;
  */
 function InitializePokemonSearch() {
     // Keep localized labels out of calculation inputs and reuse the same listeners.
-    const search_values = jb_pkm.map(({id, form, types, name}) =>
-        ({id, form, types, search_name:TranslatedSpeciesName(id, name)}));
+    const search_values = jb_pkm.map(pokemon => {
+        const {id, form, types} = pokemon;
+        const {title, label} = PokemonNameParts(pokemon);
+        return {id, form, types, search_name:title, formLabel:label};
+    });
 
     let idSet = new Set(Array.from({ length: jb_max_id }, (_, i) => i + 1));
     search_values.forEach(e => { 
@@ -533,8 +524,6 @@ function InitializePokemonSearch() {
             const sanitize = (str) => String(str).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2018-\u2019]/g, "'").normalize("NFC");
 
             const sanQuery = sanitize(query);
-            const pokeName = record.search_name + ((record.form !== "Normal") ? " (" + GetFormText(record.id, record.form).replace(/\s+Forme?/,"") + ")" : "");
-
             const idSearch = sanQuery.match(/#?(\d+).*/);
             if (idSearch && idSearch.length >= 2) {
                 const pokemon_id = record.id;
@@ -550,14 +539,18 @@ function InitializePokemonSearch() {
                     return {match_type: 'name', match_value: record.search_name.replace(matchPart, "<mark>" + matchPart + "</mark>")};
                 }
 
-                if (record.form !== "Normal") {
-                    const formName = GetFormText(record.id, record.form).replace(/\s+Forme?/,"");
+                if (record.formLabel) {
+                    const formName = record.formLabel;
                     const sanPokeForm = sanitize(formName);
                     match = sanPokeForm.indexOf(sanQuery);
                     if (~match) {
                         const matchPart = formName.substring(match, match + query.length);
                         return {match_type: 'form', match_value: formName.replace(matchPart, "<mark>" + matchPart + "</mark>")};
                     }
+                    // Full names such as "White Kyurem" remain searchable.
+                    if (sanitize(record.search_name + ' ' + formName).includes(sanQuery)
+                            || sanitize(formName + ' ' + record.search_name).includes(sanQuery))
+                        return {match_type:'form', match_value:'<mark>' + formName + '</mark>'};
                 }
             }
         },
@@ -588,13 +581,13 @@ function InitializePokemonSearch() {
                 $(item).append(nameTD);
 
                 // Add Form
-                if (data.value.form !== "Normal"
-                    && data.value.form !== "Mega" && data.value.form !== "MegaY" && data.value.form !== "MegaZ") {
+                if (data.value.formLabel) {
                     const formSpan = $("<span class='poke-form-name'></span>");
-                    formSpan.html(" (" + ((data.match.match_type == "form") ? data.match.match_value : GetFormText(data.value.id, data.value.form).replace(/\s+Forme?/,"")) + ")");
+                    const label = data.match.match_type === "form" ? data.match.match_value : data.value.formLabel;
+                    formSpan.html(" (" + label + ")");
                     nameTD.append(formSpan);
                 }
-                
+
                 // Add types
                 for (type of data.value.types) {
                     $(item).append($("<td><img src='imgs/types/"

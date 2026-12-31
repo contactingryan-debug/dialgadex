@@ -80,22 +80,23 @@ try {
     await page.evaluate(()=>{
         const search=GetStrongestVersus;
         window.counterSearches=0;
-        GetStrongestVersus=(...args)=>{ window.counterSearches++; return search(...args); };
-        const render=ProcessAndSetCountersFromArray;
-        window.counterRenders=0;
-        ProcessAndSetCountersFromArray=function(counters,...args){
-            window.counterInputs=counters;
-            render(counters,...args);window.counterRenders++;
+        GetStrongestVersus=async(...args)=>{
+            window.counterSearches++;
+            window.counterInputs=await search(...args);
+            return window.counterInputs;
         };
+        const render=RenderPokedexCounters;
+        window.counterRenders=0;
+        RenderPokedexCounters=(...args)=>{render(...args);window.counterRenders++;};
         SetXLStrongThreshold(100);
         LoadPokedexAndUpdateURL(GetPokeDexMon(150,'Normal'));
     });
-    await page.locator('#dex-party a').first().tap();
-    await page.locator('#counters-details > summary').click();
-    await page.waitForFunction(()=>window.counterRenders>0&&!document.querySelector('#counters-loading'),null,{timeout:120000});
+    await page.locator('#dex-party a').first().waitFor();
+    await page.locator('#dex-all').click();
+    await page.locator('#dex-filters').click();
     assert.equal(await page.locator('#counters-xl-threshold').count(),0);
     assert.match(await page.locator('.counters-xl-controls').innerText(),/XL boosting options only/);
-    assert.equal(await page.locator('#counters-hide-non-xl').isChecked(),true);
+    assert.equal(await page.locator('#counters-hide-non-xl').isChecked(),false);
     async function setCounterFilter(selector,checked) {
         const before=await page.evaluate(()=>window.counterRenders);
         await page.locator(selector).setChecked(checked);
@@ -107,32 +108,36 @@ try {
             const reference=all.find(p=>!IsMegaPrimalUltraForm(p)).rat;
             const baseline=GetComparisonMon(all);
             if(baseline!==reference)throw new Error('Best must use the non-Mega reference before XL filtering.');
+            const roster=GetCalculationPokemon(false);
+            const encounter=GetRaidCatchEncounter(current_pkm_obj,roster);
+            const forms=new Map(roster.map(p=>[PokemonDataKey(p),p]));
             const groups=new Map();
-            const filtered=all.filter(p=>mode==='only' ? p._catchXL?.eligible===true
-                : mode==='mixed' ? !IsMegaPrimalUltraForm(p)||p._catchXL?.eligible===true : true);
-            for(const p of filtered) {
+            for(const p of all) {
                 const key=GetUniqueIdentifier(p,false,false);
-                if(!groups.has(key))groups.set(key,[]);
-                groups.get(key).push(p);
+                if(groups.has(key))continue;
+                const form=forms.get(PokemonDataKey(p));
+                const mega=IsMegaPrimalUltraForm(form);
+                const xl=GetCatchXLMatch(GetCatchXLBoostProfile(form),encounter,settings_supermega_level,false).eligible===true;
+                if(mode==='only'&&!xl||mode==='mixed'&&mega&&!xl||mode==='super'&&mega&&!HasSuperMaxUnlocked(form))continue;
+                groups.set(key,[p.id,p.form,Math.round(100*p.rat/baseline),xl,p.rat/baseline>=.95]);
+                if(groups.size===12)break;
             }
-            const visible=[...groups.values()].slice(0,10).flatMap(group=>group.slice(0,3)
-                .filter((p,i)=>i===0||p.rat/baseline>=.7));
-            return {percentages:visible.map(p=>Number((100*p.rat/baseline).toFixed(0))),
-                badges:visible.filter(p=>p._catchXL?.eligible===true).length,
-                ordinary:visible.filter(p=>!IsMegaPrimalUltraForm(p)).length,
-                hasNonXLTransforms:all.some(p=>IsMegaPrimalUltraForm(p)&&p._catchXL?.eligible!==true)};
+            return [...groups.values()];
         },mode);
-        const actual=await page.locator('#counters-grid .counters-rat-row td:first-child b')
-            .evaluateAll(elements=>elements.map(el=>Number(el.textContent)));
-        assert.deepEqual(actual,expected.percentages,'XL filtering must preserve native metric ordering and the full-pool baseline.');
-        if(mode==='only')assert(actual.some(p=>p<95),'Compatible options below the former strength threshold must remain visible.');
-        if(mode==='mixed'){assert(expected.ordinary>0,'The mixed filter must keep regular counters.');assert(expected.hasNonXLTransforms);}
-        assert.equal(await page.locator('#counters-grid .xl-badge').count(),expected.badges);
+        const actual=await page.locator('#dex-party a').evaluateAll(links=>links.map(link=>{
+            const params=new URL(link.href).searchParams;
+            return [Number(params.get('p')),params.get('f'),parseInt(link.querySelector('.strength-mark').textContent),
+                !!link.querySelector('.party-xl'),!!link.querySelector('.party-strong')];
+        }));
+        assert.deepEqual(actual,expected,'Keep the native order, unrounded cutoff and prefilter baseline.');
+        if(mode==='only')assert(actual.some(p=>p[2]<95),'Compatible options below the strength threshold must remain visible.');
+        if(mode==='mixed')assert(actual.some(p=>!p[3]),'The mixed filter must keep regular counters.');
         return actual;
     }
-    await checkXLCounters('mixed');
-    await setCounterFilter('#counters-hide-non-xl',false);
     const allCounters=await checkXLCounters('all');
+    await setCounterFilter('#dex-super-max',true);
+    await checkXLCounters('super');
+    await setCounterFilter('#dex-super-max',false);
     await setCounterFilter('#counters-hide-non-xl',true);
     await checkXLCounters('mixed');
     for(const width of [320,390,900]){await page.setViewportSize({width,height:844});await fits();}
@@ -140,6 +145,7 @@ try {
     assert.deepEqual(await checkXLCounters('all'),allCounters,'Clearing the filter must restore the original counters.');
     await setCounterFilter('#counters-hide-non-xl',true);
     await setCounterFilter('#counters-xl-only',true);
+    await page.locator('#dex-party a').first().tap();
     const bothFilters=await checkXLCounters();
     await setCounterFilter('#counters-hide-non-xl',false);
     assert.deepEqual(await checkXLCounters(),bothFilters,'XL-only must take precedence when both filters are selected.');

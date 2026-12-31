@@ -116,6 +116,11 @@
             "2w-tooltip": "Damage Multiplier x2.56"
         },
         "counters": {
+            "top": "Top 6",
+            "all-help": "Super Max limits Megas to those with Level 4 unlocked. Unreleased assumes all Megas can reach Level 4.",
+            "all": "All",
+            "filters": "Filters",
+            "more": "Show {count} more",
             "details": "Movesets & filters",
             "best-against": "Best Against",
             "loading": "Loading counters…",

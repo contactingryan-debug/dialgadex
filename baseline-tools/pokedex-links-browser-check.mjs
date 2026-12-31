@@ -95,9 +95,9 @@ test('Pokédex party links support Enter and Back', async t => {
     await checkLink(tile.locator('.strength-mark'), 800, 'Dawn_wings');
     // WebKit on macOS uses Option-Tab to include links in keyboard navigation.
     const optionTab = process.platform === 'darwin' && browser.browserType() === webkit;
-    await page.locator('#pokedex .img-container').press(optionTab ? 'Alt+Tab' : 'Tab');
+    await page.locator('#dex-filters').press(optionTab ? 'Alt+Tab' : 'Tab');
     assert(await tile.locator('a').evaluate(el => el === document.activeElement));
-    assert.deepEqual(await page.locator('#dex-party-status .party-move').allTextContents(),
+    assert.deepEqual(await tile.locator('.party-move').allTextContents(),
         ['Shadow Claw', 'Moongeist Beam*']);
     await page.keyboard.press('Enter');
     await checkProfile(page, 800, 'Dawn_wings');
@@ -117,26 +117,26 @@ test('the alternate form artwork navigates without switching shiny colors', asyn
 
 test('the full list links the artwork, ratings and space beside them', async t => {
     const page = await visit(t, '?p=150&f=Normal#counters');
-    const sprite = page.locator('#counters-grid .counter-art').first();
-    await checkLink(sprite, 800, 'Dawn_wings');
-    const cell = page.locator('#counters-grid > *').first();
-    await checkLink(cell.locator('.counters-rat-row').first(), 800, 'Dawn_wings');
+    await page.locator('#dex-all').click();
+    const cell = page.locator('#dex-party a[href*="p=800&f=Dawn_wings"]').first();
+    await checkLink(cell.locator('.counter-art'), 800, 'Dawn_wings');
+    await checkLink(cell.locator('.strength-mark'), 800, 'Dawn_wings');
     await cell.click({position:{x:3,y:5}});
     await checkProfile(page, 800, 'Dawn_wings');
 });
 
 test('touch distinguishes a moves preview from following a party or rating link', async t => {
     const page = await visit(t, '?p=150&f=Normal#counters', true);
-    const first = page.locator('#counters-grid .counters-rat-row').first();
+    const first = page.locator('#dex-party .strength-mark').first();
     await first.tap();
-    await page.locator('#counters-popup').waitFor();
+    await page.locator('#dex-party .party-selected .counter-metric').waitFor();
     await first.tap();
     await checkProfile(page, 800, 'Dawn_wings');
     await page.goBack();
     await checkProfile(page, 150, 'Normal');
     const tile = page.locator('#dex-party-panel ' + dawn);
     await tile.tap();
-    await page.locator('#dex-party-status .party-move').first().waitFor();
+    await tile.locator('.party-selected .counter-metric').waitFor();
     await tile.tap();
     await checkProfile(page, 800, 'Dawn_wings');
 });

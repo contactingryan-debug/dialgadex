@@ -22,7 +22,7 @@ try {
     assert.equal(await page.locator('#pokedex-details + #pokedex-navigation #main-container a:has(.pokemon-name)')
         .getAttribute('href'), '?p=398&f=Normal');
     assert.deepEqual(await page.locator('#pokedex-details .card-title').allTextContents(), ['Best Against']);
-    assert.equal(await page.locator('#counters-details').evaluate(el => el.open), true,
+    assert.equal(await page.locator('#counters-filters').isVisible(), true,
         'A direct #counters link also opens movesets and filters.');
     assert.equal(await page.locator('#pokedex-page .footnotes, #pokemon-data-details').count(), 0);
     assert.equal(await page.evaluate(() => GetRaidLeaderboardIncludeMegas()), false);
@@ -92,32 +92,34 @@ try {
     await compare(false);
     assert.equal(await page.locator('#main-container .container-selected').count(), 1);
     assert.equal(await page.locator('#pokedex h1').innerText(), 'Mewtwo');
-    await page.locator('#counters-details > summary').click();
-    await page.locator('#counters-grid .counter-ratings').first().waitFor();
-    for (const selector of ['#counters-grid', '#additional-containers']) {
-        const grid = page.locator(selector).first();
-        assert(await grid.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
-        const first = grid.locator(':scope > *').first();
-        assert(Math.abs((await first.boundingBox()).width / (await grid.boundingBox()).width - .25) < .01);
-    }
-    const filters = page.locator('#counters-filter-drawer > summary');
+    const forms = page.locator('#additional-containers');
+    assert(await forms.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    assert(Math.abs((await forms.locator(':scope > *').first().boundingBox()).width /
+        (await forms.boundingBox()).width - .25) < .01);
+    const filters = page.locator('#dex-filters');
     await filters.press('Enter');
     await page.locator('#counters-filters').waitFor();
     await filters.press('Escape');
     assert.equal(await page.locator('#counters-filters').isVisible(), false);
-    const cells = page.locator('#counters-grid > a');
-    for (const index of [0, 3]) {
-        const rating = cells.nth(index).locator('.counters-rat-row').first();
-        await rating.hover();
-        const popup = page.locator('#counters-popup');
-        await popup.waitFor();
-        assert(await popup.evaluate(el => {
-            const box = el.getBoundingClientRect();
-            return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight
-                && el.scrollWidth <= el.clientWidth + 1 && el.querySelectorAll('.counter-types .type-text').length === 2;
-        }), 'Keep both moves and the catch note on screen at either edge of the grid.');
-        await page.mouse.move(1, 1);
+    const grid = page.locator('#dex-party');
+    for (const width of [320,360,390,768,1120]) {
+        await page.setViewportSize({width,height:800});
+        assert(await grid.evaluate(el => el.scrollWidth <= el.clientWidth + 1
+            && getComputedStyle(el).gridTemplateColumns.split(' ').length === 3));
+        for (const index of [0,2,5]) {
+            const cell = grid.locator('a').nth(index);
+            await cell.hover();
+            await cell.locator('.counter-metric').waitFor();
+            assert(await cell.evaluate(el => {
+                const box = el.getBoundingClientRect();
+                const metric = el.querySelector('.counter-metric').getBoundingClientRect();
+                const percent = el.querySelector('.strength-mark').getBoundingClientRect();
+                return box.left >= 0 && box.right <= innerWidth && metric.left >= percent.right
+                    && el.scrollWidth <= el.clientWidth + 1 && el.querySelectorAll('.party-move').length === 2;
+            }), 'Keep the two moves and the raw metric in bounds without covering the percentage.');
+        }
     }
+    await page.setViewportSize({width:360,height:800});
     assert.equal(await page.locator('#containers-father .img-container:visible').count(), 3);
     await page.evaluate(() => LoadPokedexAndUpdateURL(GetPokeDexMon(800, 'Dawn_wings')));
     await page.waitForFunction(() => current_pkm_obj.id === 800 && document.querySelector('#best-against a'));

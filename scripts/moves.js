@@ -317,8 +317,7 @@ function SetMoveTable(sort_info) {
             //users.sort((a,b)=>b.stats.baseAttack-a.stats.baseAttack);
             for (let i=Math.min(users.length,MAX_USERS)-1; i>=0; i--) {
                 const user = users[i];
-                const label = [TranslatedSpeciesName(user.id, user.name), GetFormText(user.id, user.form)]
-                    .filter(Boolean).join(' ');
+                const label = PokemonDisplayName(user);
                 const link = BuildPokedexLink(user, {label}).addClass('pokemon-icon').attr('data-name', label);
                 td_users.append(SetPokemonIcon(link, user.id, user.form));
             }
