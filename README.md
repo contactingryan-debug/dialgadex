@@ -169,9 +169,10 @@ Both views use the selected form's battle types. If the images cannot load
 from GitHub or jsDelivr, colored markers keep their place.
 
 Both views reveal weaknesses and attackers together using a single ranking.
-The strongest regular or Shadow attacker with a matching charged move
-determines each weakness’s position. Mega, Primal and Ultra forms do not
-influence the order.
+The “Weak to” row follows the first appearance of each matching charged
+move type in the displayed counters, including Megas and other transformations.
+It updates when you switch between Top 6 and All, change filters or show
+another batch of counters.
 Weaknesses without a matching counter follow in type-effectiveness order.
 If the calculation fails, all weaknesses appear in type-effectiveness order.
 

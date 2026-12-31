@@ -294,11 +294,11 @@ test('party percentages round directly to whole numbers without changing highlig
     assert.equal(evaluate('percent(.9058)'), '91%');
 });
 
-test('weaknesses follow the first matching charged move in the full attacker list', () => {
+test('weaknesses follow visible charged moves in display order, including transformations', () => {
     const {evaluate,json} = fixture(false);
     evaluate(`
         const types = ['Bug','Ghost','Dark','Fairy','Steel'];
-        // Ascending counter order. Only the charged move of an ordinary or Shadow attacker counts.
+        // First to last as displayed. Ignore repeated types, neutral moves and fast moves.
         const counters = [
             {cm_type:'Bug'}, {cm_type:'Dark'}, {cm_type:'Dark'}, {cm_type:'Dark'},
             {cm_type:'Dark'}, {cm_type:'Dark'}, {cm_type:'Ghost',shadow:true,fm_type:'Bug'},
@@ -307,7 +307,9 @@ test('weaknesses follow the first matching charged move in the full attacker lis
         ];
     `);
     const before = json('[types,counters]');
-    assert.deepEqual(json('OrderBossWeaknesses(types,counters)'), ['Ghost','Dark','Bug','Fairy','Steel']);
+    assert.deepEqual(json('OrderBossWeaknesses(types,counters)'), ['Bug','Dark','Ghost','Steel','Fairy']);
+    assert.deepEqual(json('OrderBossWeaknesses(types,counters.slice(6,9))'), ['Ghost','Steel','Bug','Dark','Fairy']);
+    assert.deepEqual(json('OrderBossWeaknesses(types,counters.slice(-2))'), ['Bug','Fairy','Ghost','Dark','Steel']);
     assert.deepEqual(json('OrderBossWeaknesses(types,[])'), before[0]);
     assert.deepEqual(json('OrderBossWeaknesses([],counters)'), []);
     assert.deepEqual(json('[types,counters]'), before);

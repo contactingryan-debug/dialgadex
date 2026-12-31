@@ -309,8 +309,8 @@ async function LoadPokedexCounters(limit) {
         const counters = await GetStrongestVersus(GetEnemyParams(boss), {...search, mega:true});
         if (request !== pokedexCounterRequest || current_pkm_obj !== boss) return;
         const roster = GetCalculationPokemon(search.unreleased);
-        orderWeaknesses(counters);
-        pokedexCounterData = {...RankRaidCounters(counters, roster, boss, settings_supermega_level, search.unreleased), search};
+        pokedexCounterData = {...RankRaidCounters(counters, roster, boss, settings_supermega_level, search.unreleased),
+            search, orderWeaknesses};
         const {encounter} = pokedexCounterData;
         $('#counters-catch-note').text(XLText('catch-label', {pokemon:RaidCatchEncounterText(encounter)}));
         RenderPokedexCounters(limit);
@@ -356,7 +356,7 @@ function BuildPokedexCounter(counter) {
 const DEX_BATCH_SIZE = 12;
 function RenderPokedexCounters(limit = DEX_BATCH_SIZE, append = false) {
     if (!pokedexCounterData) return;
-    const {ranked, party, encounter, search} = pokedexCounterData;
+    const {ranked, party, encounter, search, orderWeaknesses} = pokedexCounterData;
     const all = $('#dex-all').attr('aria-pressed') === 'true';
     const xlOnly = $('#counters-xl-only').is(':checked');
     const hideNonXL = $('#counters-hide-non-xl').is(':checked');
@@ -372,6 +372,7 @@ function RenderPokedexCounters(limit = DEX_BATCH_SIZE, append = false) {
     if (!append) row.empty();
     const start = row.children().length;
     const end = Math.min(entries.length, Math.max(DEX_BATCH_SIZE, limit));
+    orderWeaknesses(entries.slice(0, end));
     row.append(entries.slice(start, end).map(c => BuildPokedexCounter(c)[0])).attr('aria-busy','false');
     if (selected && !append) row.find('a').filter((_, a) => a.getAttribute('href') === selected).addClass('party-selected');
     const status = $('#dex-party-status').empty();

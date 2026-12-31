@@ -81,6 +81,26 @@ try {
         assert.equal(await page.locator('#pokedex h1').innerText(), id === 646 ? 'Kyurem' : name);
         if (id === 646) assert.equal(await page.locator('.profile-form').innerText(), 'White');
     }
+    await visit('?p=898&f=Normal');
+    const checkWeaknesses = async () => {
+        await grid.locator('a').first().waitFor();
+        const {actual, expected} = await page.evaluate(() => {
+            const weaknesses = [...GetTypesEffectivenessAgainstTypes(current_pkm_obj.types)]
+                .filter(([, multiplier]) => multiplier > 1.01)
+                .sort((a, b) => b[1] - a[1]).map(([type]) => type);
+            const attacks = [...document.querySelectorAll('#dex-party a')].map(link =>
+                link.querySelector('.party-move:last-child .pokemon-type')?.dataset.type);
+            const expected = [...new Set([...attacks.filter(type => weaknesses.includes(type)), ...weaknesses])];
+            return {actual:[...document.querySelectorAll('#dex-weaknesses .pokemon-type')].map(el => el.dataset.type), expected};
+        });
+        assert.deepEqual(actual, expected, 'Weakness icons must follow the charged moves currently shown.');
+    };
+    await checkWeaknesses();
+    for (const button of ['#dex-all', '#dex-more', '#dex-filters', '#dex-mega',
+        '#counters-xl-only', '#dex-top', '#dex-shadow', '#dex-unreleased']) {
+        await page.locator(button).tap();
+        await checkWeaknesses();
+    }
     assert.deepEqual(errors, []);
     console.log('Pokédex Top 6, expanded ranking, counter labels, filters and booster projections passed.');
 } finally { await browser.close(); }

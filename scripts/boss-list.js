@@ -231,17 +231,14 @@ function BuildPartyMove(id, type, name, elite) {
     return move;
 }
 
-// GetStrongestVersus returns ascending ratings. The first charged move of each
-// weakness in the full attacker list determines its place, even beyond the preview.
+// Use displayed counters in reading order. Leave unrepresented weaknesses
+// in their original type-effectiveness order after the matching charged moves.
 function OrderBossWeaknesses(types, counters) {
     const remaining = new Set(types);
     const ordered = [];
-    for (let i = counters.length - 1; i >= 0 && remaining.size; --i) {
-        const counter = counters[i];
-        if (remaining.has(counter.cm_type) && !IsMegaPrimalUltraForm(counter)) {
-            ordered.push(counter.cm_type);
-            remaining.delete(counter.cm_type);
-        }
+    for (const {cm_type} of counters) {
+        if (remaining.delete(cm_type)) ordered.push(cm_type);
+        if (!remaining.size) break;
     }
     return [...ordered, ...remaining];
 }
@@ -281,8 +278,8 @@ function PrepareRaidParty(prefix, boss, onResize) {
                 status.text(BossListText('party-error'));
                 return;
             }
-            orderWeaknesses(counters);
             const {party, encounter} = RankRaidCounters(counters, roster, boss, settings_supermega_level, unreleased);
+            orderWeaknesses(party);
             if (!party.some(IsMegaPrimalUltraForm))
                 status.text(encounter.status === 'unknown' ? XLText('unknown') : BossListText('no-xl'));
             else if (encounter.status === 'projected')
